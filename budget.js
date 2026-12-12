@@ -62,6 +62,94 @@ function overdraft(){const t=sheet('마통');if(!t)return null;const n=col(t,/�
   const L=t.rows.filter(x=>x[n]).map((x,i)=>({name:String(x[n]),limit:num(x[l]),used:Math.max(0,num(x[u])||0),rate:num(x[r]),ord:isNaN(num(x[o]))?99+i:num(x[o])})).sort((a,b)=>a.ord-b.ord);
   return {list:L,used:L.reduce((a,x)=>a+x.used,0)}}
 window.overdraft=()=>data&&overdraft();
+
+// ── 적립 계산(시트 '적립 계산' 탭) + 자주 보는 것 ──
+const ymOf=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+const ymAdd=(ym,k)=>{const [y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+k,1);return ymOf(d)};
+function planRows(){const t=sheet('적립 계산');if(!t)return null;const k=col(t,/구분/),n=col(t,/항목/),a=col(t,/금액/),s=col(t,/시작/),e=col(t,/끝/),r=col(t,/반복/);
+  return t.rows.filter(x=>x[k]&&x[n]).map(x=>({kind:String(x[k]).trim(),name:String(x[n]),amt:num(x[a]),start:String(x[s]||'').slice(0,7),end:String(x[e]||'').slice(0,7),rep:String(x[r]||'')}))}
+function planAt(R,ym){let inc=0,exp=0,slack=0,lump=0;const lumps=[];
+  for(const x of R){if(isNaN(x.amt))continue;if(x.start&&ym<x.start)continue;if(x.end&&ym>x.end)continue;
+    if(x.kind==='목돈'){const hit=/매년/.test(x.rep)?ym.slice(5)===(x.start||ym).slice(5):ym===x.start;if(hit){lump+=x.amt;lumps.push(x)}continue}
+    if(x.kind==='수입')inc+=x.amt;else if(x.kind==='지출')exp+=x.amt;else if(x.kind==='여유')slack+=x.amt}
+  return {inc,exp,slack,lump,lumps,surplus:inc-exp-slack}}
+function savingPlan(){
+  const R=planRows();if(!R)return null;const set=nm=>{const x=R.find(r=>r.kind==='설정'&&r.name.includes(nm));return x?x.amt:NaN};
+  const ym=ymOf(new Date()),now=planAt(R,ym),auto=Math.max(0,Math.floor(now.surplus/10)*10);
+  const ret=isNaN(set('수익률'))?5:set('수익률'),birth=set('출생'),rAge=isNaN(set('은퇴'))?60:set('은퇴');
+  const G=goals().find(g=>/은퇴|금융자산/.test(g.name)),goal=G?G.go:NaN,P0=G?G.cu:NaN;
+  const O=overdraft(),HUR=7;
+  // 달마다: 남는 돈(+목돈) → 마통 규칙대로 갚고 나머지 투자, 모자라면 마통이 늘어남
+  let P=isNaN(P0)?0:P0;const D=(O?O.list:[]).map(x=>({...x}));const r=Math.pow(1+ret/100,1/12)-1;
+  let eta=null,free=D.every(x=>!x.used)?ym:null;const path=[];
+  for(let i=0;i<600;i++){const m=ymAdd(ym,i),A=planAt(R,m);
+    D.forEach(d=>{d.used*=1+(isNaN(d.rate)?0:d.rate)/1200});P*=1+r;
+    let s=A.surplus,l=A.lump;
+    for(const d of D){if(l<=0)break;const p=Math.min(d.used,l);d.used-=p;l-=p}
+    if(s<0){let need=-s;for(const d of D.slice().reverse()){const room=(isNaN(d.limit)?0:d.limit)-d.used;const t=Math.min(need,Math.max(0,room));d.used+=t;need-=t}P-=need;s=0}
+    for(const d of D){if(s<=0||d.used<=0)continue;const hi=d.rate>=HUR||d.rate>Math.min(...D.map(x=>x.rate));const p=Math.min(d.used,hi?s:s/2);d.used-=p;s-=p;if(!hi)break}
+    P+=s+l;const debt=D.reduce((a,d)=>a+d.used,0);if(!free&&debt<1)free=m;
+    path.push([m,P,debt,s+l]);if(!eta&&!isNaN(goal)&&P>=goal){eta=m;if(m>='2027-12')break}}
+  let need=null,retYM=null;
+  if(!isNaN(birth)&&!isNaN(goal)){retYM=`${birth+rAge}-12`;const n=(birth+rAge-new Date().getFullYear())*12+(12-new Date().getMonth());const f=Math.pow(1+r,n);need=n>0?Math.max(0,(goal-(P0||0)*f)*r/(f-1)):null}
+  return {R,ym,now,auto,ret,birth,rAge,goal,P0,eta,free,path,need,retYM,next12:Array.from({length:12},(_,i)=>{const m=ymAdd(ym,i),A=planAt(R,m);return [m,A.surplus,A.lump]})};
+}
+window.savingPlan=()=>data&&savingPlan();
+
+function payday(){const f=fixed().find(x=>/월급/.test(x.name)&&x.kind==='수입');return f?f.day:25}
+function acctFlows(){
+  const t=new Date(),t0=new Date(t.getFullYear(),t.getMonth(),t.getDate()),pd=payday();
+  let e=new Date(t.getFullYear(),t.getMonth(),pd);if(e<t0)e=new Date(t.getFullYear(),t.getMonth()+1,pd);
+  const L=fixedIn(t0,e).filter(f=>!(/월급/.test(f.name)&&f.kind==='수입')),A={};
+  const g=k=>A[k]=A[k]||{name:k,out:0,inn:0,items:[]};
+  for(const f of L){if(f.kind==='이체'){const [a,b]=String(f.acct).split(/→|->/).map(s=>s.trim());if(a){g(a).out+=f.amt;g(a).items.push(f)}if(b){g(b).inn+=f.amt;g(b).items.push(f)}}
+    else if(f.kind==='수입'){g(f.acct||'기타').inn+=f.amt;g(f.acct||'기타').items.push(f)}else{g(f.acct||'기타').out+=f.amt;g(f.acct||'기타').items.push(f)}}
+  const bt=sheet('계좌'),bal={};if(bt){const n=col(bt,/이름/),b=col(bt,/잔고/),d=col(bt,/기준/);bt.rows.forEach(r=>{if(r[n]&&!isNaN(num(r[b])))bal[String(r[n]).trim()]={v:num(r[b]),d:r[d]}})}
+  return {end:e,list:Object.values(A).map(x=>({...x,bal:bal[x.name]})).sort((a,b)=>(b.out-b.inn)-(a.out-a.inn))}}
+function rateCheck(){
+  const t=sheet('금리특약');if(!t)return null;const n=col(t,/항목/),b=col(t,/기준/),c=col(t,/감면/),a=col(t,/자동/),m=col(t,/직접/);
+  const now=new Date(),apply=new Date(now.getFullYear(),now.getMonth()+1,1),m1=ymOf(new Date(apply.getFullYear(),apply.getMonth()-1,1)),m2=ymOf(new Date(apply.getFullYear(),apply.getMonth()-2,1));
+  const sp=spendRows().filter(x=>x.ds.slice(0,7)===m1||x.ds.slice(0,7)===m2),lastD=spendRows().reduce((a,x)=>x.ds>a?x.ds:a,'');
+  const card=sp.filter(x=>/BLISS/.test(x.pay)||String(x.pay).trim()==='네이버페이 간편결제').reduce((s,x)=>s+x.amt,0);
+  const sal=fixed().filter(f=>/급여/.test(f.name)&&f.kind==='이체').reduce((s,f)=>s+f.amt,0)*2;
+  let base=NaN,loan=NaN;const items=[];
+  t.rows.forEach(r=>{const nm=String(r[n]||'');if(/기본 금리/.test(nm)){base=num(r[b]);return}if(/대출 원금/.test(nm)){loan=num(r[b])*1e4;return}if(!nm)return;
+    const th=num(r[b])*1e4,cut=num(r[c]),man=String(r[m]||'').trim().toUpperCase(),auto=String(r[a]||'');let val=null,ok=null,how='';
+    if(/카드/.test(auto)){val=card;ok=card>=th;how=`${m2.slice(5)}월+${m1.slice(5)}월 지출 탭(${lastD}까지)`}
+    else if(/급여/.test(auto)){val=sal;ok=sal>=th;how='고정지출 탭 예정 기준'}
+    if(man==='O')ok=true;else if(man==='X')ok=false;if(man)how='직접 확인';
+    items.push({nm,th,cut,val,ok,how})});
+  const miss=items.filter(x=>x.ok!==true).reduce((s,x)=>s+(isNaN(x.cut)?0:x.cut),0),rate=base+items.filter(x=>x.ok===false).reduce((s,x)=>s+x.cut,0);
+  const days=new Date(apply.getFullYear(),apply.getMonth()+1,0).getDate();
+  return {items,base,rate,worst:base+miss,apply:ymOf(apply),days,interest:loan*rate/100*days/365,worstInt:loan*(base+miss)/100*days/365}}
+function momStatus(){const t=sheet('순자산');if(!t)return null;const i=col(t,/받을 돈/);if(i<0)return null;
+  const rows=t.rows.filter(r=>!isNaN(num(r[i]))).map(r=>[String(r[0]).slice(0,10),num(r[i])]);const lab=String(t.head[i]).replace(/받을 돈/,'').trim(),f=fixed().find(x=>lab&&x.name.includes(lab)&&x.kind==='수입');
+  return {rows,last:rows[rows.length-1],prev:rows[rows.length-2],fixed:f,head:String(t.head[i])}}
+function renderFaq(){
+  const box=$('bfaq');if(!box)return;let h='';
+  const F=acctFlows();
+  h+=`<section class="card"><h3>월급(${F.end.getMonth()+1}/${F.end.getDate()}) 전까지 계좌별로 나갈 돈</h3><ul class="list">${F.list.map(a=>{const net=a.out-a.inn,need=a.bal?Math.max(0,net-a.bal.v):null;
+    return `<li><span class="n">${esc(a.name)}<small>${a.items.map(f=>`${f.date.getMonth()+1}/${f.date.getDate()} ${esc(f.name)}`).join(', ')}</small></span><span class="r"><b class="${net>0?'':'up'}">${net>0?'−':'+'}${krw(Math.abs(net))}</b><small>${a.bal?(need>0?`잔고 ${krw(a.bal.v)} · <b class="dn">${krw(need)} 채우기</b>`:`잔고 ${krw(a.bal.v)} · 충분`):'잔고는 계좌 탭에'}</small></span></li>`}).join('')}</ul>
+   <p class="note">고정지출 탭 기준(카드값은 지난 청구액). 계좌 탭에 잔고를 넣으면 채울 금액까지 계산해요.</p></section>`;
+  const C=rateCheck();
+  if(C)h+=`<section class="card"><h3>대출 금리특약 · ${C.apply.slice(5)}월 적용분</h3><ul class="list">${C.items.map(x=>`<li><span class="n">${esc(x.nm)} <small>${krw(x.th)} 이상, ${x.cut}%p · ${esc(x.how||'확인 필요')}</small></span><span class="r"><b class="${x.ok===true?'up':x.ok===false?'dn':''}">${x.ok===true?'충족':x.ok===false?'미충족':'확인 필요'}</b><small>${x.val!=null?krw(x.val):''}</small></span></li>`).join('')}</ul>
+   <p>예상 금리 <b>${C.rate.toFixed(3)}%</b> · ${C.apply.slice(5)}월 이자 약 <b>${krw(C.interest)}</b>${C.worst>C.rate?` (확인 안 된 것까지 못 채우면 ${C.worst.toFixed(3)}%, ${krw(C.worstInt)})`:''}</p>
+   <p class="note">금리특약 탭의 '직접 확인'에 O/X를 넣으면 그 값으로 봐요. 확인 방법은 시트 메모에 있어요.</p></section>`;
+  const M=momStatus();
+  if(M&&M.last)h+=`<section class="card"><h3>${esc(M.head.replace(/받을 돈/,'').trim()||'받을 돈')} 정산</h3><div class="ch"><b>받을 돈 ${man(M.last[1])}</b><span>${M.last[0]} 기록${M.prev?` · 직전 대비 ${M.last[1]-M.prev[1]>=0?'+':''}${man(M.last[1]-M.prev[1])}`:''}</span></div>
+   <ul class="list">${M.rows.slice(-6).reverse().map(r=>`<li><span class="n">${r[0]}</span><span class="r"><b>${man(r[1])}</b></span></li>`).join('')}</ul>
+   <p class="note">${M.fixed?`매달 ${M.fixed.day}일 ${krw(M.fixed.amt)} 들어오는 걸로 잡혀 있어요. `:''}순자산 탭 '${esc(M.head)}' 열 기준.</p></section>`;
+  const S=savingPlan();
+  if(S){const n=S.now;h+=`<section class="card"><h3>이번 달 적립 가능액</h3><div class="ch"><b>${man(S.auto)}</b><span>${n.surplus<0?`매달 ${man(-n.surplus)} 모자라요`:''}</span></div>
+   <ul class="list">${S.R.filter(x=>['수입','지출','여유'].includes(x.kind)&&!isNaN(x.amt)&&(!x.start||S.ym>=x.start)&&(!x.end||S.ym<=x.end)).map(x=>`<li><span class="n">${esc(x.name)}</span><span class="r"><b class="${x.kind==='수입'?'up':''}">${x.kind==='수입'?'+':'−'}${man(x.amt)}</b></span></li>`).join('')}</ul>
+   <details><summary class="note">생활비 ${man(budgets().reduce((a,x)=>a+x.amt,0)/1e4)} 항목별(1년 평균)</summary><ul class="list">${budgets().map(x=>`<li><span class="n">${esc(x.cat)}</span><span class="r"><b>−${krw(x.amt)}</b></span></li>`).join('')}</ul></details>
+   <h3>2027년 말까지 달마다 남는 돈 (만원)</h3>
+   <div class="scroll"><table class="fc"><thead><tr><th>달</th><th>수입</th><th>생활비·고정</th><th>여유</th><th>목돈</th><th>남는 돈</th><th>적립</th><th>마통 잔액</th></tr></thead><tbody>${S.path.filter(r=>r[0]<='2027-12').map(r=>{const A=planAt(S.R,r[0]);const left=A.surplus+A.lump;return `<tr><td>${r[0].slice(2).replace('-','.')}</td><td>${Math.round(A.inc)}</td><td>−${Math.round(A.exp)}</td><td>−${Math.round(A.slack)}</td><td>${A.lump?'+'+Math.round(A.lump):''}</td><td class="${left<0?'dn':'up'}">${left>=0?'+':''}${Math.round(left)}</td><td>${Math.round(r[3]||0)}</td><td>${Math.round(r[2])}</td></tr>`}).join('')}</tbody></table></div>
+   <p class="note">남는 돈 = 수입 − 생활비(항목별 1년 평균) − 대출·할부·관리비·보험 − 여유 30만 + 목돈. 남으면 마통 규칙대로 갚고 나머지를 적립, 모자라면 마통이 늘어나요.</p>
+   <p class="note">적립 계산 탭에서 고쳐요. 모자라는 달은 마통이 늘어나는 걸로, 목돈(PI·PS)은 마통부터 갚는 걸로 계산해요.</p></section>`}
+  box.innerHTML=h;
+}
+
 window.budgetSummary=()=>{
   if(!data)return null;const P=period(0),sp=spendRows().filter(x=>x.date>=P.s&&x.date<=P.e),bs=budgets();
   const t=new Date(),t0=new Date(t.getFullYear(),t.getMonth(),t.getDate()),t7=new Date(t0);t7.setDate(t7.getDate()+7);
@@ -74,6 +162,7 @@ window.barHTML=bar;
 function render(){
   if(!data){$('bview').hidden=true;window.renderHome&&renderHome();return}
   $('bview').hidden=false;
+  try{renderFaq()}catch(e){console.error(e)}
   const P=period(offset);$('plabel').textContent=P.label;$('pnext').disabled=offset>=0;
   const all=spendRows(),sp=all.filter(x=>x.date>=P.s&&x.date<=P.e).sort((a,b)=>b.date-a.date||b.row-a.row),bs=budgets();
   const spent=sp.reduce((a,x)=>a+x.amt,0),budget=bs.reduce((a,x)=>a+x.amt,0);
@@ -109,7 +198,7 @@ function render(){
   if(M){const ys=M.head.slice(1),cs=['--mut','--l2','--q'];$('bmonthly').innerHTML=`<div class="leg">${ys.map((y,k)=>`<span><i style="background:var(${cs[k%3]})"></i>${esc(y)}</span>`).join('')}</div><div class="chart" id="mc"></div>`;
     bars($('mc'),M.rows.map(r=>String(r[0])),ys.map((y,k)=>({c:cs[k%3],v:M.rows.map(r=>num(r[k+1]))})))}
   else $('bmonthly').innerHTML='';
-  const known=['예산','지출','고정지출','목표','순자산','월별 생활비','보유'];
+  const known=['예산','지출','고정지출','목표','순자산','월별 생활비','보유','마통','금리특약','계좌','적립 계산','연말정산'];
   $('bextra').innerHTML=(data.sheets||[]).filter(s=>!known.includes(s.name)).map(s=>{const v=(s.values||[]).filter(r=>r.some(c=>c!==''));if(!v.length)return '';
     return `<h2>${esc(s.name)}</h2><div class="scroll"><table><thead><tr>${v[0].map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${v.slice(1).map(r=>`<tr>${v[0].map((_,i)=>`<td>${i&&!isNaN(num(r[i]))?num(r[i]).toLocaleString('ko-KR'):esc(r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}).join('');
   window.renderHome&&renderHome();window.renderHold&&renderHold();

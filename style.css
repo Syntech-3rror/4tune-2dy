@@ -148,3 +148,5 @@ h3.note{margin:14px 0 4px;font-size:13px;font-weight:700}
 .today .list li{align-items:center}
 .btn.sm{padding:4px 10px;font-size:12px;margin-left:8px}
 .today .warn{color:var(--l3);font-weight:700;margin:8px 0 0}
+
+.fc{font-size:12px}.fc td,.fc th{padding:5px 6px;text-align:right;white-space:nowrap}.fc td:first-child,.fc th:first-child{text-align:left}

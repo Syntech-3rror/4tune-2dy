@@ -250,14 +250,14 @@ function drawDip(t){
 // 규칙: 기본 = 월 적립액 전부를 200·1000일선 신호 종목(QQQ/QLD/TQQQ)으로.
 // QLD 주봉 120주선 아래면 +50%, 200주선 아래면 +100%를 QLD로 추가.
 // 하락장 5지표(SPY·QQQ 중 많은 쪽) 3개 이상이면 +50%, 4개 이상이면 +100%를 신호 종목으로 추가.
-function monthlyAmt(){try{const c=JSON.parse(localStorage.getItem('retire')||'{}');return c.save>0?c.save:100}catch(e){return 100}}
+function monthlyAmt(){const SP=window.savingPlan&&window.savingPlan();if(SP)return SP.auto;try{const c=JSON.parse(localStorage.getItem('retire')||'{}');return c.save>0?c.save:100}catch(e){return 100}}
 const HURDLE=7; // 마통 금리와 비교할 기대수익(연 %)
 function buyPlan(){
   const C=monthlyAmt(),S=signalInfo(),q=D.quotes||{},fx=q['KRW=X']?q['KRW=X'].price:0;
   const O=window.overdraft&&window.overdraft(),debt=O&&O.used>0?O.list.filter(x=>x.used>0):[];
   const L=[],R=[];let inv=C,rule='';
-  if(debt.length){const d=debt[0],hi=d.rate>=HURDLE||/하나/.test(d.name);
-    const pay=Math.min(d.used,hi?C:C/2);R.push({id:'loan',sym:d.name+' 갚기',man:pay,why:hi?`금리 ${d.rate}%라 적립액 전부 먼저 갚기`:`금리 ${d.rate}% < 기대수익 ${HURDLE}%라 절반 갚기`,loan:true});inv=C-pay;
+  if(debt.length){const d=debt[0],hi=d.rate>=HURDLE||d.rate>Math.min(...O.list.map(x=>x.rate));
+    const pay=Math.min(d.used,hi?C:C/2);if(pay>0)R.push({id:'loan',sym:d.name+' 갚기',man:pay,why:hi?`금리 ${d.rate}%라 적립액 전부 먼저 갚기`:`금리 ${d.rate}% < 기대수익 ${HURDLE}%라 절반 갚기`,loan:true});inv=C-pay;
     rule=`마통 ${Math.round(O.used).toLocaleString('ko-KR')}만 쓰는 중이라 추가 매수는 쉬어요.`}
   if(inv>0)L.push({id:'ma',sym:S.name,man:inv,why:'200·1000일선 기본 적립'});
   if(!debt.length){
@@ -275,14 +275,14 @@ function renderBuy(){
   box.innerHTML=`<div class="ch"><b>이번 달 적립일 · 투자 ${manTxt(P.total)}원${P.repay?` + 마통 ${manTxt(P.repay)}원`:''}</b><span>다음 적립일 ${signalInfo().next}</span></div>
    <ul class="list">${P.R.map(x=>`<li><span class="n"><b>${x.sym}</b><small>${x.why}</small></span><span class="r"><b>${manTxt(x.man)}원</b></span></li>`).join('')}${P.items.map(x=>`<li><span class="n"><b>${x.sym}</b><small>$${x.price.toFixed(2)} · 환율 ${P.fx.toFixed(0)}원</small></span><span class="r"><b>${manTxt(x.man)}원</b><small>약 ${x.sh!=null?(x.sh<10?Math.floor(x.sh*10)/10:Math.floor(x.sh)):'-'}주</small></span></li>`).join('')}</ul>
    <p class="note">${P.R.concat(P.L).map(x=>`${x.why} ${manTxt(x.man)}`).join(' + ')}${P.rule?' '+P.rule:''}</p>
-   <label class="note">월 적립액(만원) <input id="bamt" type="number" inputmode="numeric" value="${P.C}" style="width:90px"></label>
+   <p class="note">${P.C?`월 적립액 ${manTxt(P.C)}원은 가계부 시트 '적립 계산' 탭에서 자동 계산돼요.`:'이번 달은 적립 가능액이 0원이에요(가계부 시트 \'적립 계산\' 탭). 남는 돈이 생기면 자동으로 늘어나요.'}</p>
    <details><summary class="note">나누는 규칙</summary><ul class="nowl">
-    <li>마통을 쓰는 동안: 갚는 순서 1번(하나)부터. 그 마통 금리가 ${HURDLE}% 이상이거나 하나 마통이면 적립액 전부를 갚고, ${HURDLE}%보다 낮으면(우리) 절반 갚고 절반 투자해요. 추가 매수는 마통을 다 갚을 때까지 쉬어요. 레버리지 ETF는 −50% 이상 빠질 수 있어서, 빚을 내 사는 셈이 되는 걸 줄이려는 거예요.</li><li>PS·PI·상금 같은 목돈은 마통부터 갚아요. 마통 숫자는 시트 '마통' 탭에서 읽어요.</li>
+    <li>마통을 쓰는 동안: 갚는 순서 1번부터. 그 마통 금리가 ${HURDLE}% 이상이거나 금리가 더 낮은 마통이 따로 있으면 적립액 전부를 갚고, 가장 낮은 금리 마통만 남으면 절반 갚고 절반 투자해요. 추가 매수는 마통을 다 갚을 때까지 쉬어요. 레버리지 ETF는 −50% 이상 빠질 수 있어서, 빚을 내 사는 셈이 되는 걸 줄이려는 거예요.</li><li>PS·PI·상금 같은 목돈은 마통부터 갚아요. 마통 숫자는 시트 '마통' 탭에서 읽어요.</li>
     <li>기본(마통 없을 때): 월 적립액 전부를 200·1000일선 신호 종목(QQQ, QLD, TQQQ 중 하나)으로 사요.</li>
     <li>QLD 주봉이 120주선 아래면 적립액의 50%, 200주선 아래면 100%를 QLD로 더 사요.</li>
     <li>하락장 5지표가 SPY·QQQ 중 한쪽이라도 3개 이상이면 50%, 4개 이상이면 100%를 신호 종목으로 더 사요.</li>
     <li>추가분은 비상금·마통 여유가 있을 때만. 주 수는 전날 종가와 환율로 계산한 대략값이에요(소수점 매수가 안 되면 내림).</li></ul></details>`;
-  $('bamt').onchange=()=>{let c={};try{c=JSON.parse(localStorage.getItem('retire')||'{}')}catch(e){}c.save=+$('bamt').value||100;localStorage.setItem('retire',JSON.stringify(c));renderTable();renderBuy();window.renderHome&&renderHome()};
+  if($('bamt'))$('bamt').onchange=()=>{let c={};try{c=JSON.parse(localStorage.getItem('retire')||'{}')}catch(e){}c.save=+$('bamt').value||100;localStorage.setItem('retire',JSON.stringify(c));renderTable();renderBuy();window.renderHome&&renderHome()};
 }
 
 // ── 오늘 살 것 ──

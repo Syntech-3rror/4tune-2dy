@@ -22,7 +22,7 @@ window.renderHome=()=>{
       h+=`<b class="num">${K2(tot)}</b><ul class="list">${T.acts.map(a=>`<li><span class="n"><b>${a.sym}</b><small>${esc(a.why)}</small></span><span class="r"><b>${K2(a.man)}</b><small>${a.loan?'계좌로 넣기':shs(a)+' · $'+a.price.toFixed(2)}</small></span><button class="btn ghost sm" onclick="markBought('${a.key}')">샀어요</button></li>`).join('')}</ul>
       <small>${T.isDay?'오늘 밤 미국장에서 사요(한국 시간 23:30 개장).':'추가 매수 신호예요. 여유 자금이 있을 때만.'} 주 수는 전날 종가·환율 기준 대략값.</small>`}
     else{const nx=T.P.R.map(x=>`${x.sym} ${K2(x.man)}`).concat(T.P.items.map(x=>`${x.sym} ${K2(x.man)}(${shs(x)})`)).join(' + ');
-      h+=T.isDay?`<b class="num">오늘 적립 끝</b><small>다음 적립일은 내일 아침 데이터가 갱신되면 보여요.</small>`:`<b class="num">살 것 없음</b><small>다음 적립일 ${T.next} (${T.dleft}일 뒤)에 ${nx}</small>`}
+      h+=!nx?`<b class="num">살 것 없음</b><small>이번 달은 적립 가능액이 0원이에요. 수입·지출은 가계부 탭 '이번 달 적립 가능액'에서 볼 수 있어요.</small>`:T.isDay?`<b class="num">오늘 적립 끝</b><small>다음 적립일은 내일 아침 데이터가 갱신되면 보여요.</small>`:`<b class="num">살 것 없음</b><small>다음 적립일 ${T.next} (${T.dleft}일 뒤)에 ${nx}</small>`}
     if(T.ath)h+=`<p class="warn">오늘 QQQ 종가 신고가예요. 갖고 있는 QLD·TQQQ를 전부 QQQ로 바꾸는 날이에요.</p>`;
     $('h-today').innerHTML=h}
   const B=window.budgetSummary&&budgetSummary();
@@ -46,27 +46,17 @@ window.renderHome=()=>{
 // 은퇴 목표: 금융자산(현금·예금·청약·투자 열) 진행률과 도달 예상
 const RK='retire';
 function retireCfg(){try{return Object.assign({save:100,ret:5},JSON.parse(localStorage.getItem(RK)||'{}'))}catch(e){return {save:100,ret:5}}}
-function finOf(head,row){let s=0,n=0;head.forEach((h,i)=>{if(/현금|예금|적금|청약|투자|주식|연금|ISA|코인/i.test(h)&&!/빚|대출|집|엄마|순자산/.test(h)){const v=parseFloat(String(row[i]).replace(/,/g,''));if(!isNaN(v)){s+=v;n++}}});return n?s:NaN}
+function finOf(head,row){let s=0,n=0;head.forEach((h,i)=>{if(/현금|예금|적금|청약|투자|주식|연금|ISA|코인/i.test(h)&&!/빚|대출|집|받을|순자산/.test(h)){const v=parseFloat(String(row[i]).replace(/,/g,''));if(!isNaN(v)){s+=v;n++}}});return n?s:NaN}
 function monthsTo(P,goal,C,yr){const r=Math.pow(1+yr/100,1/12)-1;let v=P;for(let m=0;m<=720;m++){if(v>=goal)return m;v=v*(1+r)+C}return null}
 window.renderRetire=()=>{
-  const box=$('h-ret'),B=window.budgetSummary&&budgetSummary();if(!box||!B||!B.nw)return;
-  const M=window.fmtMan,c=retireCfg(),G=B.goals.find(g=>/은퇴|금융자산/.test(g.name));if(!c.goal)c.goal=G?G.go:0;if(!c.goal){box.innerHTML='<p class="note">시트 \'목표\' 탭에 이름에 \'은퇴\'가 들어간 줄을 넣으면 그 목표로 계산해요.</p>';return}
-  const hd=B.nw.head,rows=B.nw.rows;
-  const pts=rows.map(r=>[String(r[0]).slice(0,10),finOf(hd,r)]).filter(p=>!isNaN(p[1]));if(!pts.length){box.innerHTML='<p class="note">순자산 탭에 현금·예금, 청약, 투자 열이 있어야 해요.</p>';return}
-  const [ld,P]=pts[pts.length-1],p=Math.max(0,Math.min(1,P/c.goal));
-  const mo=monthsTo(P,c.goal,c.save,c.ret),now=new Date(ld+'T00:00:00');
-  const eta=mo==null?'60년 넘게 걸려요':(()=>{const d=new Date(now);d.setMonth(d.getMonth()+mo);return `${d.getFullYear()}년 ${d.getMonth()+1}월 (${Math.floor(mo/12)}년 ${mo%12}개월 뒤)`})();
-  // 기록으로 본 실제 속도(90일 이상 쌓이면)
-  let pace='';const [fd,F]=pts[0],days=(Date.parse(ld)-Date.parse(fd))/864e5;
-  if(days>=90){const per=(P-F)/(days/30.44);pace=`기록상 실제로는 한 달에 ${per>=0?'+':''}${M(per)}씩 늘었어요.`}
-  else pace=`기록이 ${Math.round(days)}일치라 실제 속도는 90일이 쌓이면 보여 드려요.`;
-  const need=[5,7,10].map(y=>{const r=Math.pow(1+y/100,1/12)-1,n=12*20,f=Math.pow(1+r,n);return [y,Math.max(0,(c.goal-P*f)*r/(f-1))]});
-  box.innerHTML=`<div class="ch"><b>금융자산 ${M(P)}</b><span>목표 ${M(c.goal)}</span></div>${window.barHTML(p)}
-   <p><b>${(p*100).toFixed(1)}%</b> 왔어요. 매달 ${M(c.save)}씩 넣고 연 ${c.ret}% 불어나면 <b>${eta}</b>에 닿아요.</p>
-   <p class="note">${pace} 20년 안에 닿으려면 한 달에 ${need.map(x=>`연 ${x[0]}%면 ${M(x[1])}`).join(', ')}씩 필요해요.</p>
-   <div class="chips"><label>목표(만원)<input id="rg" type="number" inputmode="numeric" value="${c.goal}"></label><label>월 적립(만원)<input id="rs" type="number" inputmode="numeric" value="${c.save}"></label><label>연 수익률(%)<input id="rr" type="number" step="0.5" value="${c.ret}"></label></div>
-   <p class="note">금융자산 = 시트 '순자산' 탭의 현금과 예금 + 청약 + 투자(${ld} 기록). 집 몫, 엄마 받을 돈, 빚은 뺐어요. 숫자는 이 기기에만 있어요.</p>`;
-  ['rg','rs','rr'].forEach(id=>$(id).onchange=()=>{localStorage.setItem(RK,JSON.stringify({goal:+$('rg').value||0,save:+$('rs').value||0,ret:+$('rr').value||0}));window.renderRetire()});
+  const box=$('h-ret'),S=window.savingPlan&&savingPlan();if(!box||!S)return;
+  const M=window.fmtMan;if(isNaN(S.goal)){box.innerHTML='<p class="note">시트 \'목표\' 탭에 이름에 \'은퇴\'가 들어간 줄을 넣으면 그 목표로 계산해요.</p>';return}
+  const P=S.P0||0,p=Math.max(0,Math.min(1,P/S.goal)),ymTxt=m=>`${m.slice(0,4)}년 ${+m.slice(5)}월`;
+  const yrs=m=>{const [a,b]=m.split('-').map(Number),[c,d]=S.ym.split('-').map(Number);const k=(a-c)*12+(b-d);return `${Math.floor(k/12)}년 ${k%12}개월 뒤`};
+  box.innerHTML=`<div class="ch"><b>금융자산 ${M(P)}</b><span>목표 ${M(S.goal)}</span></div>${window.barHTML(p)}
+   <p><b>${(p*100).toFixed(1)}%</b> 왔어요. 이번 달 적립 가능액은 <b>${M(S.auto)}</b>${S.now.surplus<0?`(매달 ${M(-S.now.surplus)} 모자람)`:''}이에요.</p>
+   <p>지금 계획(적립 계산 탭)대로면 ${S.free?`마통은 <b>${ymTxt(S.free)}</b>에 다 갚고, `:''}15억엔 ${S.eta?`<b>${ymTxt(S.eta)}</b>(${yrs(S.eta)})`:'50년 안에 못'} 닿아요. 연 ${S.ret}% 가정.</p>
+   <p class="note">${S.need!=null?`${S.birth+S.rAge}년(${S.rAge}세) 은퇴까지 닿으려면 지금부터 매달 ${M(S.need)}씩 필요해요.`:`적립 계산 탭에 출생연도를 넣으면 ${S.rAge}세 은퇴까지 매달 얼마가 필요한지 보여 드려요.`} 남는 돈은 매달 여유분을 뺀 금액이고, 목돈(PI·PS)은 마통부터 갚는 걸로 쳐요.</p>`;
 };
 
 window.renderHold=()=>{
