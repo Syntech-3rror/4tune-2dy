@@ -1,7 +1,7 @@
 {
-  "name": "QQQ 이평선 적립 전략",
-  "short_name": "QQQ 전략",
-  "description": "QQQ 200일선·1000일선 매수 신호와 백테스트, 가계부",
+  "name": "가계부 + 투자",
+  "short_name": "가계부+투자",
+  "description": "가계부와 QQQ 이평선 적립 전략",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",
