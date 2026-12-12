@@ -85,7 +85,7 @@
 const show=t=>{for(const k of ['strategy','budget']){document.getElementById('tab-'+k).hidden=k!==t;document.getElementById('tb-'+k).setAttribute('aria-selected',k===t)}
   if(t==='budget')window.openBudget&&openBudget();else window.drawStrategy&&drawStrategy();};
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{location.hash=b.dataset.tab});
-const fromHash=()=>show(location.hash==='#budget'?'budget':'strategy');
+const fromHash=()=>show(location.hash.startsWith('#budget')?'budget':'strategy');
 addEventListener('hashchange',fromHash);fromHash();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 }

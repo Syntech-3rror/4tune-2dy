@@ -82,6 +82,10 @@ $('bedit').onclick=()=>{$('burl').value=localStorage.getItem(LS.url)||'';$('bkey
 $('breload').onclick=load;
 $('bforget').onclick=()=>{Object.values(LS).forEach(k=>localStorage.removeItem(k));data=null;$('bsheets').innerHTML='';$('bview').hidden=true;$('burl').value='';$('bkey').value='';showSetup(true);setStatus('이 기기에서 연결 정보와 받아 둔 가계부를 지웠어요.')};
 
+// 설정 링크(#budget?u=…&k=…)로 열면 연결 주소와 키를 이 기기에 저장하고 주소창에서 지운다. # 뒤는 서버로 안 감.
+{const h=location.hash,i=h.indexOf('?');if(h.startsWith('#budget')&&i>0){const q=new URLSearchParams(h.slice(i+1));
+  if(q.get('u'))localStorage.setItem(LS.url,q.get('u'));if(q.get('k'))localStorage.setItem(LS.key,q.get('k'));
+  history.replaceState(null,'',location.pathname+'#budget')}}
 let loaded=false;
 window.openBudget=()=>{if(!loaded){loaded=true;const c=localStorage.getItem(LS.cache);if(c){data=JSON.parse(c)}load()}render()};
 }
