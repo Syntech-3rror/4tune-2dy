@@ -45,7 +45,7 @@ window.renderHome=()=>{
 
 // 은퇴 목표: 금융자산(현금·예금·청약·투자 열) 진행률과 도달 예상
 const RK='retire';
-function retireCfg(){try{return Object.assign({save:100,ret:7},JSON.parse(localStorage.getItem(RK)||'{}'))}catch(e){return {save:100,ret:7}}}
+function retireCfg(){try{return Object.assign({save:100,ret:5},JSON.parse(localStorage.getItem(RK)||'{}'))}catch(e){return {save:100,ret:5}}}
 function finOf(head,row){let s=0,n=0;head.forEach((h,i)=>{if(/현금|예금|적금|청약|투자|주식|연금|ISA|코인/i.test(h)&&!/빚|대출|집|엄마|순자산/.test(h)){const v=parseFloat(String(row[i]).replace(/,/g,''));if(!isNaN(v)){s+=v;n++}}});return n?s:NaN}
 function monthsTo(P,goal,C,yr){const r=Math.pow(1+yr/100,1/12)-1;let v=P;for(let m=0;m<=720;m++){if(v>=goal)return m;v=v*(1+r)+C}return null}
 window.renderRetire=()=>{
