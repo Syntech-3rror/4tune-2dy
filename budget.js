@@ -150,6 +150,33 @@ function renderFaq(){
   box.innerHTML=h;
 }
 
+
+// ── 연말정산(시트 '연말정산' 탭) + 카드 소득공제는 지출 탭으로 계산 ──
+function taxCard(gross,mr,extra){
+  const y=String(new Date().getFullYear()),sp=spendRows().filter(x=>x.ds.startsWith(y)),last=sp.reduce((a,x)=>x.ds>a?x.ds:a,'');
+  const isDeb=p=>/체크|통장|예금/.test(p),skip=p=>/포인트/.test(p);
+  let C=0,K=0;sp.forEach(x=>{if(skip(x.pay))return;if(isDeb(x.pay))K+=x.amt;else C+=x.amt});
+  const T=gross*0.25,lim=(gross>7000e4?250e4:300e4)+extra;
+  let ded=0;if(C+K>T){ded=C>=T?(C-T)*0.15+K*0.3:(K-(T-C))*0.3}const capped=Math.min(ded,lim);
+  const tip=C+K<T?`문턱까지 ${krw(T-C-K)} 더 써야 공제가 시작돼요. 남은 달은 어떤 카드든 같아요.`:capped>=lim?'공제 한도를 다 채웠어요. 남은 달은 혜택 큰 신용카드를 써도 돼요.':`문턱을 넘었으니 남은 달은 체크카드(30%)가 신용카드(15%)보다 2배 유리해요. 체크로 100만 쓰면 약 ${krw(30e4*mr)} 돌려받아요.`;
+  return {C,K,T,lim,ded:capped,save:capped*mr,tip,last}}
+function renderTax(){
+  const box=$('btax'),t=sheet('연말정산');if(!box)return;if(!t){box.innerHTML='<p class="note">시트에 \'연말정산\' 탭을 만들면 보여요.</p>';return}
+  const k=col(t,/구분/),n=col(t,/항목/),s=col(t,/절세/),d=col(t,/마감/),w=col(t,/할 일/),m=col(t,/조건|메모/);
+  const set=re=>{const r=t.rows.find(x=>x[k]==='설정'&&re.test(String(x[n])));return r?num(r[s]):NaN};
+  const gross=set(/총급여/)*1e4,mr=(set(/세율/)||26.4)/100,extra=(set(/추가한도/)||0)*1e4;
+  let h='';
+  if(!isNaN(gross)){const c=taxCard(gross,mr,extra);
+    h+=`<section class="card"><h3>카드 소득공제 (${c.last}까지)</h3><div class="ch"><b>공제 ${krw(c.ded)} · 약 ${krw(c.save)} 환급</b><span>한도 ${krw(c.lim)}</span></div>
+     ${bar(Math.min(1,(c.C+c.K)/c.T))}<p class="note">쓴 돈 ${krw(c.C+c.K)}(신용 ${krw(c.C)} · 체크·현금 ${krw(c.K)}) / 문턱 총급여 25% ${krw(c.T)}</p><p>${c.tip}</p></section>`}
+  const today=ymOf(new Date())+'-'+String(new Date().getDate()).padStart(2,'0');
+  const rows=t.rows.filter(x=>x[k]==='할일'&&x[n]);
+  h+=`<section class="card"><h3>할 일</h3><ul class="list">${rows.map(x=>{const due=String(x[d]||''),soon=due&&due<='9999'&&due.slice(0,7)===today.slice(0,7);
+    return `<li><span class="n"><b>${esc(x[n])}</b><small>${esc(x[w]||'')}${x[m]?' · '+esc(x[m]):''}</small></span><span class="r"><b class="up">${esc(x[s]||'')}${/^\d+(\.\d+)?$/.test(String(x[s]||'').trim())?'만':''}</b><small class="${soon?'dn':''}">${esc(due)}</small></span></li>`}).join('')}</ul>
+   <p class="note">${t.rows.filter(x=>x[k]==='참고').map(x=>`${esc(x[n])}: ${esc(x[m]||'')}`).join(' · ')}</p></section>`;
+  box.innerHTML=h;
+}
+
 window.budgetSummary=()=>{
   if(!data)return null;const P=period(0),sp=spendRows().filter(x=>x.date>=P.s&&x.date<=P.e),bs=budgets();
   const t=new Date(),t0=new Date(t.getFullYear(),t.getMonth(),t.getDate()),t7=new Date(t0);t7.setDate(t7.getDate()+7);
@@ -163,6 +190,7 @@ function render(){
   if(!data){$('bview').hidden=true;window.renderHome&&renderHome();return}
   $('bview').hidden=false;
   try{renderFaq()}catch(e){console.error(e)}
+  try{renderTax()}catch(e){console.error(e)}
   const P=period(offset);$('plabel').textContent=P.label;$('pnext').disabled=offset>=0;
   const all=spendRows(),sp=all.filter(x=>x.date>=P.s&&x.date<=P.e).sort((a,b)=>b.date-a.date||b.row-a.row),bs=budgets();
   const spent=sp.reduce((a,x)=>a+x.amt,0),budget=bs.reduce((a,x)=>a+x.amt,0);
