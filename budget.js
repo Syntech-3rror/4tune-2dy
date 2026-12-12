@@ -40,7 +40,7 @@ function chart(box,rows,ci,label){
   const vs=pts.map(p=>p[1]);let lo=Math.min(0,...vs),hi=Math.max(...vs);if(hi===lo)hi=lo+1;
   const fx=i=>m.l+i/(pts.length-1)*(W-m.l-m.r),fy=v=>H-m.b-(v-lo)/(hi-lo)*(H-m.t-m.b);
   let g='';const n=4;for(let k=0;k<=n;k++){const v=lo+(hi-lo)*k/n,y=fy(v);g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="${css('--line')}"/><text x="${m.l-6}" y="${y+4}" text-anchor="end">${Math.round(v).toLocaleString('ko-KR')}</text>`}
-  const every=Math.ceil(pts.length/6);pts.forEach((p,i)=>{if(i%every===0||i===pts.length-1)g+=`<text x="${fx(i)}" y="${H-8}" text-anchor="middle">${esc(String(p[0]).slice(0,10))}</text>`});
+  const every=Math.ceil(pts.length/6);pts.forEach((p,i)=>{if(i%every===0||i===pts.length-1)g+=`<text x="${fx(i)}" y="${H-8}" text-anchor="${i===pts.length-1?'end':i===0?'start':'middle'}">${esc(String(p[0]).slice(0,10))}</text>`});
   const d=pts.map((p,i)=>(i?'L':'M')+fx(i).toFixed(1)+' '+fy(p[1]).toFixed(1)).join('');
   g+=`<path d="${d}" fill="none" stroke="${css('--q')}" stroke-width="2.2"/>`;
   g+=pts.map((p,i)=>`<circle cx="${fx(i)}" cy="${fy(p[1])}" r="3.5" fill="${css('--q')}"><title>${esc(p[0])} ${esc(label)} ${p[1].toLocaleString('ko-KR')}</title></circle>`).join('');
@@ -57,7 +57,7 @@ function render(){
     const sec=document.createElement('section');sec.className='bsheet';
     let h=`<h2>${esc(s.name)}</h2>`;
     if(numCols.length&&rows.length){
-      const last=rows[rows.length-1],prev=rows[rows.length-2],ci=numCols[numCols.length-1];
+      const ci=numCols[numCols.length-1],filled=rows.filter(r=>!isNaN(num(r[ci]))),last=filled[filled.length-1]||rows[rows.length-1],prev=filled[filled.length-2];
       const v=num(last[ci]),pv=prev?num(prev[ci]):NaN;
       h+=`<div class="figs"><div class="fig key"><span>${esc(head[ci])} · ${esc(last[0])}</span><b>${fmt(last[ci])}</b>${!isNaN(pv)&&!isNaN(v)?`<small>직전(${esc(prev[0])}) 대비 ${(v-pv>=0?'+':'')+(v-pv).toLocaleString('ko-KR',{maximumFractionDigits:1})}</small>`:''}</div></div>`;
     }
