@@ -251,26 +251,34 @@ function drawDip(t){
 // QLD 주봉 120주선 아래면 +50%, 200주선 아래면 +100%를 QLD로 추가.
 // 하락장 5지표(SPY·QQQ 중 많은 쪽) 3개 이상이면 +50%, 4개 이상이면 +100%를 신호 종목으로 추가.
 function monthlyAmt(){try{const c=JSON.parse(localStorage.getItem('retire')||'{}');return c.save>0?c.save:100}catch(e){return 100}}
+const HURDLE=7; // 마통 금리와 비교할 기대수익(연 %)
 function buyPlan(){
   const C=monthlyAmt(),S=signalInfo(),q=D.quotes||{},fx=q['KRW=X']?q['KRW=X'].price:0;
-  const L=[{id:'ma',sym:S.name,man:C,why:'200·1000일선 기본 적립'}];
-  const Q=D.qldw;if(Q&&Q.zone!=='above')L.push({id:'qw',sym:'QLD',man:C*(Q.zone==='below'?1:.5),why:Q.zone==='below'?'QLD 주봉 200주선 아래 추가':'QLD 주봉 120주선 아래 추가'});
-  if(D.dips){const n=Math.max(...['SPY','QQQ'].filter(t=>D.dips[t]).map(t=>dipChecks(t).filter(x=>x[3]).length));
-    if(n>=3){const k=n>=4?1:.5;L.push({id:'dip',sym:S.name,man:C*k,why:`하락장 지표 ${n}/5 추가`})}}
+  const O=window.overdraft&&window.overdraft(),debt=O&&O.used>0?O.list.filter(x=>x.used>0):[];
+  const L=[],R=[];let inv=C,rule='';
+  if(debt.length){const d=debt[0],hi=d.rate>=HURDLE||/하나/.test(d.name);
+    const pay=Math.min(d.used,hi?C:C/2);R.push({id:'loan',sym:d.name+' 갚기',man:pay,why:hi?`금리 ${d.rate}%라 적립액 전부 먼저 갚기`:`금리 ${d.rate}% < 기대수익 ${HURDLE}%라 절반 갚기`,loan:true});inv=C-pay;
+    rule=`마통 ${Math.round(O.used).toLocaleString('ko-KR')}만 쓰는 중이라 추가 매수는 쉬어요.`}
+  if(inv>0)L.push({id:'ma',sym:S.name,man:inv,why:'200·1000일선 기본 적립'});
+  if(!debt.length){
+    const Q=D.qldw;if(Q&&Q.zone!=='above')L.push({id:'qw',sym:'QLD',man:C*(Q.zone==='below'?1:.5),why:Q.zone==='below'?'QLD 주봉 200주선 아래 추가':'QLD 주봉 120주선 아래 추가'});
+    if(D.dips){const n=Math.max(...['SPY','QQQ'].filter(t=>D.dips[t]).map(t=>dipChecks(t).filter(x=>x[3]).length));
+      if(n>=3){const k=n>=4?1:.5;L.push({id:'dip',sym:S.name,man:C*k,why:`하락장 지표 ${n}/5 추가`})}}}
   const by={};L.forEach(x=>{by[x.sym]=(by[x.sym]||0)+x.man});
   const items=Object.entries(by).map(([sym,man])=>{const p=q[sym]?q[sym].price:0,sh=p&&fx?man*1e4/(p*fx):null;return {sym,man,price:p,sh}});
-  return {C,L,items,fx,total:items.reduce((a,x)=>a+x.man,0)};
+  return {C,L,R,O,rule,items,fx,total:items.reduce((a,x)=>a+x.man,0),repay:R.reduce((a,x)=>a+x.man,0)};
 }
 window.buyPlan=()=>D&&buyPlan();
 const manTxt=x=>Math.round(x).toLocaleString('ko-KR')+'만';
 function renderBuy(){
   const P=buyPlan(),box=$('buy');if(!box)return;
-  box.innerHTML=`<div class="ch"><b>이번 달 적립일에 살 것 · 합계 ${manTxt(P.total)}원</b><span>다음 적립일 ${signalInfo().next}</span></div>
-   <ul class="list">${P.items.map(x=>`<li><span class="n"><b>${x.sym}</b><small>$${x.price.toFixed(2)} · 환율 ${P.fx.toFixed(0)}원</small></span><span class="r"><b>${manTxt(x.man)}원</b><small>약 ${x.sh!=null?(x.sh<10?Math.floor(x.sh*10)/10:Math.floor(x.sh)):'-'}주</small></span></li>`).join('')}</ul>
-   <p class="note">${P.L.map(x=>`${x.why} ${manTxt(x.man)}`).join(' + ')}</p>
+  box.innerHTML=`<div class="ch"><b>이번 달 적립일 · 투자 ${manTxt(P.total)}원${P.repay?` + 마통 ${manTxt(P.repay)}원`:''}</b><span>다음 적립일 ${signalInfo().next}</span></div>
+   <ul class="list">${P.R.map(x=>`<li><span class="n"><b>${x.sym}</b><small>${x.why}</small></span><span class="r"><b>${manTxt(x.man)}원</b></span></li>`).join('')}${P.items.map(x=>`<li><span class="n"><b>${x.sym}</b><small>$${x.price.toFixed(2)} · 환율 ${P.fx.toFixed(0)}원</small></span><span class="r"><b>${manTxt(x.man)}원</b><small>약 ${x.sh!=null?(x.sh<10?Math.floor(x.sh*10)/10:Math.floor(x.sh)):'-'}주</small></span></li>`).join('')}</ul>
+   <p class="note">${P.R.concat(P.L).map(x=>`${x.why} ${manTxt(x.man)}`).join(' + ')}${P.rule?' '+P.rule:''}</p>
    <label class="note">월 적립액(만원) <input id="bamt" type="number" inputmode="numeric" value="${P.C}" style="width:90px"></label>
    <details><summary class="note">나누는 규칙</summary><ul class="nowl">
-    <li>기본: 월 적립액 전부를 200·1000일선 신호 종목(QQQ, QLD, TQQQ 중 하나)으로 사요.</li>
+    <li>마통을 쓰는 동안: 갚는 순서 1번(하나)부터. 그 마통 금리가 ${HURDLE}% 이상이거나 하나 마통이면 적립액 전부를 갚고, ${HURDLE}%보다 낮으면(우리) 절반 갚고 절반 투자해요. 추가 매수는 마통을 다 갚을 때까지 쉬어요. 레버리지 ETF는 −50% 이상 빠질 수 있어서, 빚을 내 사는 셈이 되는 걸 줄이려는 거예요.</li><li>PS·PI·상금 같은 목돈은 마통부터 갚아요. 마통 숫자는 시트 '마통' 탭에서 읽어요.</li>
+    <li>기본(마통 없을 때): 월 적립액 전부를 200·1000일선 신호 종목(QQQ, QLD, TQQQ 중 하나)으로 사요.</li>
     <li>QLD 주봉이 120주선 아래면 적립액의 50%, 200주선 아래면 100%를 QLD로 더 사요.</li>
     <li>하락장 5지표가 SPY·QQQ 중 한쪽이라도 3개 이상이면 50%, 4개 이상이면 100%를 신호 종목으로 더 사요.</li>
     <li>추가분은 비상금·마통 여유가 있을 때만. 주 수는 전날 종가와 환율로 계산한 대략값이에요(소수점 매수가 안 되면 내림).</li></ul></details>`;
@@ -286,13 +294,13 @@ function todayPlan(){
   const P=buyPlan(),S=signalInfo(),today=ymdL(new Date()),mon=today.slice(0,7),done=boughtGet()[mon]||{};
   const q=D.quotes||{},fx=P.fx,sh=(sym,man)=>{const p=q[sym]?q[sym].price:0;return p&&fx?man*1e4/(p*fx):null};
   let acts=[];const isDay=today===S.next;
-  if(isDay)acts=P.L.map(x=>({key:'base-'+x.id,sym:x.sym,man:x.man,why:x.why}));
+  if(isDay)acts=P.R.concat(P.L).map(x=>({key:'base-'+x.id,sym:x.sym,man:x.man,why:x.why,loan:x.loan}));
   else{
     const Q=D.qldw,ex=P.L.find(x=>x.id==='qw');
     if(ex&&Q.changes.length&&Q.changes[Q.changes.length-1][0]===Q.date)acts.push({key:'qw-'+Q.date,sym:'QLD',man:ex.man,why:'이번 주 QLD 주봉이 '+(Q.zone==='below'?'200주선':'120주선')+' 아래로 새로 들어옴'});
     const dx=P.L.find(x=>x.id==='dip');if(dx)acts.push({key:'dip',sym:dx.sym,man:dx.man,why:dx.why+' (이번 달 한 번)'});
   }
-  acts=acts.filter(a=>!done[a.key]).map(a=>Object.assign(a,{sh:sh(a.sym,a.man),price:q[a.sym]?q[a.sym].price:0}));
+  acts=acts.filter(a=>!done[a.key]).map(a=>Object.assign(a,{sh:a.loan?null:sh(a.sym,a.man),price:q[a.sym]?q[a.sym].price:0}));
   const ath=S.d===S.athd;
   return {today,isDay,acts,ath,next:S.next,P,S,dleft:Math.round((Date.parse(S.next)-Date.parse(today))/864e5)};
 }
@@ -308,5 +316,5 @@ const ro=new ResizeObserver(()=>draw());ro.observe($('c2'));
 new MutationObserver(()=>draw()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
 fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{D=j;window.MARKET=j;$('load').remove();$('st').max=j.meta.last.slice(0,7);status();run();renderTable();renderBuy();showSel(false);dispatchEvent(new Event('market'))}).catch(e=>{$('load').textContent='데이터를 불러오지 못했어요: '+e.message});
-window.drawStrategy=()=>{if(D){renderTable();showSel(false)}};
+window.drawStrategy=()=>{if(D){renderTable();renderBuy();showSel(false)}};
 }

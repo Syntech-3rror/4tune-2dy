@@ -58,6 +58,10 @@ function holdings(){const t=sheet('보유');if(!t)return null;const q=window.MAR
   const total=items.reduce((a,x)=>a+x.v,0),withCost=items.filter(x=>!isNaN(x.cost));
   return {items:items.sort((a,b)=>b.v-a.v),total,cost:withCost.reduce((a,x)=>a+x.cost,0),costV:withCost.reduce((a,x)=>a+x.v,0),fx}}
 window.holdings=()=>data&&holdings();
+function overdraft(){const t=sheet('마통');if(!t)return null;const n=col(t,/이름/),l=col(t,/한도/),u=col(t,/사용/),r=col(t,/금리/),o=col(t,/순서/);
+  const L=t.rows.filter(x=>x[n]).map((x,i)=>({name:String(x[n]),limit:num(x[l]),used:Math.max(0,num(x[u])||0),rate:num(x[r]),ord:isNaN(num(x[o]))?99+i:num(x[o])})).sort((a,b)=>a.ord-b.ord);
+  return {list:L,used:L.reduce((a,x)=>a+x.used,0)}}
+window.overdraft=()=>data&&overdraft();
 window.budgetSummary=()=>{
   if(!data)return null;const P=period(0),sp=spendRows().filter(x=>x.date>=P.s&&x.date<=P.e),bs=budgets();
   const t=new Date(),t0=new Date(t.getFullYear(),t.getMonth(),t.getDate()),t7=new Date(t0);t7.setDate(t7.getDate()+7);
