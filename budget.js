@@ -1,4 +1,4 @@
-// 가계부: 사용자의 비공개 구글시트(Apps Script 웹앱)를 이 기기에서만 읽고 쓴다.
+// 가계부: 사용자의 비공개 구글시트(Apps Script 웹앱)를 이 기기에서만 읽는다(쓰기 없음). 지출은 뱅크샐러드 내보내기로 시트에 채운다.
 // 연결 주소·키·받아 둔 데이터는 이 기기 localStorage에만 있다. 공개 저장소에는 가계부 숫자가 없다.
 {
 const $=id=>document.getElementById(id);
@@ -68,8 +68,8 @@ const bar=(p,cls)=>`<div class="bar ${cls||''}"><i style="width:${Math.max(0,Mat
 window.barHTML=bar;
 
 function render(){
-  if(!data){$('bview').hidden=true;$('fab').hidden=true;window.renderHome&&renderHome();return}
-  $('bview').hidden=false;$('fab').hidden=false;
+  if(!data){$('bview').hidden=true;window.renderHome&&renderHome();return}
+  $('bview').hidden=false;
   const P=period(offset);$('plabel').textContent=P.label;$('pnext').disabled=offset>=0;
   const all=spendRows(),sp=all.filter(x=>x.date>=P.s&&x.date<=P.e).sort((a,b)=>b.date-a.date||b.row-a.row),bs=budgets();
   const spent=sp.reduce((a,x)=>a+x.amt,0),budget=bs.reduce((a,x)=>a+x.amt,0);
@@ -79,7 +79,7 @@ function render(){
   const F=[['key','쓴 돈',krw(spent),budget?`예산 ${krw(budget)}의 ${Math.round(spent/budget*100)}%`:'예산 탭을 채우면 비교해요'],
     ['','남은 예산',budget?krw(budget-spent):'–',offset===0&&budget?`${daysLeft}일 남음 · 하루 ${krw(Math.max(0,(budget-spent)/Math.max(1,daysLeft)))}`:''],
     ['','무지출',`${Math.max(0,elapsed-spentDays.size)}일`,`${elapsed}일 중`],
-    ['','기록',`${sp.length}건`,sp.length?`건당 ${krw(spent/sp.length)}`:'＋ 버튼으로 입력']];
+    ['','기록',`${sp.length}건`,sp.length?`건당 ${krw(spent/sp.length)}`:'']];
   $('bsum').innerHTML=F.map(f=>`<div class="fig ${f[0]}"><span>${f[1]}</span><b>${f[2]}</b><small>${f[3]}</small></div>`).join('');
   const by={};for(const x of sp)by[x.cat]=(by[x.cat]||0)+x.amt;
   const cats=[...bs.map(b=>b.cat),...Object.keys(by).filter(c=>!bs.some(b=>b.cat===c))];
@@ -89,7 +89,7 @@ function render(){
   const fx=fixedIn(P.s,P.e),inc=fx.filter(f=>f.kind==='수입').reduce((a,f)=>a+f.amt,0),out=fx.filter(f=>f.kind!=='수입').reduce((a,f)=>a+f.amt,0);
   $('bfixed').innerHTML=fx.length?fx.map(f=>`<li class="${f.date<t0?'past':''}"><span class="d">${f.date.getMonth()+1}/${f.date.getDate()}</span><span class="n">${esc(f.name)}<small>${esc(f.acct)}</small></span><b class="${f.kind==='수입'?'up':''}">${f.kind==='수입'?'+':'−'}${krw(f.amt)}</b></li>`).join('')+
     `<li class="sum"><span class="d"></span><span class="n">합계</span><b>+${krw(inc)} / −${krw(out)}</b></li>`:'<li class="note">시트 \'고정지출\' 탭을 채우면 보여요.</li>';
-  $('bspend').innerHTML=sp.length?sp.slice(0,80).map(x=>`<li><span class="d">${x.date.getMonth()+1}/${x.date.getDate()}</span><span class="n">${esc(x.memo||x.cat)}<small>${esc(x.cat)}${x.pay?' · '+esc(x.pay):''}</small></span><b>${won(x.amt)}</b><button class="icon del" data-row="${x.row}" data-date="${x.ds}" data-amt="${x.amt}" aria-label="삭제">×</button></li>`).join(''):'<li class="note">이 기간 지출 기록이 없어요. 오른쪽 아래 ＋로 입력해요.</li>';
+  $('bspend').innerHTML=sp.length?sp.slice(0,80).map(x=>`<li><span class="d">${x.date.getMonth()+1}/${x.date.getDate()}</span><span class="n">${esc(x.memo||x.cat)}<small>${esc(x.cat)}${x.pay?' · '+esc(x.pay):''}</small></span><b>${won(x.amt)}</b></li>`).join(''):'<li class="note">이 기간 지출 기록이 없어요. 뱅크샐러드 내보내기 파일을 올려 주시면 시트에 채워 넣어요.</li>';
   const N=netWorth();
   if(N){const parts=N.head.map((h,i)=>({h,i,v:num(N.last[i])})).filter(o=>o.i>0&&o.i!==N.ni&&!isNaN(o.v));
     const pos=parts.filter(o=>o.v>0),neg=parts.filter(o=>o.v<0),tot=pos.reduce((a,o)=>a+o.v,0),pal=['--q','--l2','--l3','--g1','--g2','--g3'];
@@ -131,25 +131,6 @@ function bars(box,labels,series){
     g+=`<text x="${m.l+gw*i+gw/2}" y="${H-6}" text-anchor="middle">${esc(l.replace('월',''))}</text>`});
   box.innerHTML=`<svg height="${H}">${g}</svg><p class="note">단위 만원</p>`;
 }
-
-// 지출 입력
-$('fab').onclick=()=>{const bs=budgets(),all=spendRows();
-  $('fCat').innerHTML=[...new Set([...bs.map(b=>b.cat),...all.map(x=>x.cat),'기타'])].map(c=>`<option>${esc(c)}</option>`).join('');
-  $('memoList').innerHTML=[...new Set(all.map(x=>x.memo).filter(Boolean))].slice(-50).map(m=>`<option value="${esc(m)}">`).join('');
-  $('payList').innerHTML=[...new Set([...all.map(x=>x.pay),...fixed().filter(f=>/카드|BLISS/.test(f.name)).map(f=>f.name)].filter(Boolean))].map(m=>`<option value="${esc(m)}">`).join('');
-  $('fDate').value=ymd(new Date());$('fAmt').value='';$('fMemo').value='';$('fErr').textContent='';$('addDlg').showModal();setTimeout(()=>$('fAmt').focus(),50)};
-$('fAmt').oninput=e=>{const n=e.target.value.replace(/[^0-9]/g,'');e.target.value=n?(+n).toLocaleString('ko-KR'):''};
-$('addForm').onsubmit=async e=>{
-  if(e.submitter?.value!=='save')return;e.preventDefault();
-  const amount=+$('fAmt').value.replace(/[^0-9]/g,'');if(!amount){$('fErr').textContent='금액을 넣어 주세요.';return}
-  $('fSave').disabled=true;$('fErr').textContent='저장하는 중…';
-  try{if(data&&data.version!==2)throw new Error('시트의 Apps Script를 새 버전으로 다시 배포해야 입력돼요');
-    await api({action:'add',date:$('fDate').value,cat:$('fCat').value,amount,memo:$('fMemo').value,pay:$('fPay').value});
-    $('addDlg').close();await load()}
-  catch(err){$('fErr').textContent='저장하지 못했어요: '+err.message}
-  finally{$('fSave').disabled=false}};
-$('bspend').onclick=async e=>{const b=e.target.closest('.del');if(!b)return;if(!confirm('이 지출을 시트에서 지울까요?'))return;
-  try{await api({action:'delete',row:b.dataset.row,date:b.dataset.date,amount:b.dataset.amt});await load()}catch(err){setStatus('지우지 못했어요: '+err.message,true)}};
 
 // 설정
 $('bsave').onclick=()=>{const url=$('burl').value.trim(),key=$('bkey').value.trim();

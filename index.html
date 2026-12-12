@@ -66,19 +66,6 @@
   <div id="bextra"></div>
  </div>
  <div class="row end"><button class="btn ghost" id="breload">새로 불러오기</button><button class="btn ghost" id="bedit">설정</button></div>
- <button class="fab" id="fab" hidden aria-label="지출 입력">＋</button>
- <dialog id="addDlg">
-  <form method="dialog" id="addForm">
-   <h3>지출 입력</h3>
-   <label>금액(원)<input id="fAmt" inputmode="numeric" required autocomplete="off" placeholder="0"></label>
-   <label>분류<select id="fCat"></select></label>
-   <label>날짜<input id="fDate" type="date" required></label>
-   <label>메모<input id="fMemo" autocomplete="off" list="memoList"></label><datalist id="memoList"></datalist>
-   <label>결제수단<input id="fPay" autocomplete="off" list="payList"></label><datalist id="payList"></datalist>
-   <p class="note err" id="fErr"></p>
-   <div class="row"><button class="btn" id="fSave" value="save">저장</button><button class="btn ghost" value="cancel" formnovalidate>취소</button></div>
-  </form>
- </dialog>
 </section>
 
 <!-- 투자 -->
