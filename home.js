@@ -10,10 +10,21 @@ window.renderHome=()=>{
   // 적립 종목
   const S=window.signalInfo&&signalInfo();
   if(S){const c={QQQ:'--q',QLD:'--l2',TQQQ:'--l3'}[S.name];$('h-sig').querySelector('.num').innerHTML=`<span class="tag" style="background:var(${c})">${S.name}</span>`;
-    $('h-sig').querySelector('small').textContent=`QQQ $${S.px.toFixed(2)} · 200일선 ${pc(S.px/S.m2-1)} · 신고가 ${pc(S.px/S.ath-1)}`;}
+    const BP=window.buyPlan&&buyPlan();$('h-sig').querySelector('small').textContent=BP?BP.items.map(x=>`${x.sym} ${Math.round(x.man).toLocaleString('ko-KR')}만원(약 ${x.sh!=null?(x.sh<10?Math.floor(x.sh*10)/10:Math.floor(x.sh)):'-'}주)`).join(' + ')+` · ${S.next}`:`QQQ $${S.px.toFixed(2)} · 200일선 ${pc(S.px/S.m2-1)}`;}
   const Q=window.qldWeekly&&qldWeekly();
   if(Q){const z={above:['대기','--mut'],between:['매수 구간','--l2'],below:['강한 매수','--l3']}[Q.zone];$('h-qw').querySelector('.num').innerHTML=`<span class="tag" style="background:var(${z[1]})">${z[0]}</span>`;
     $('h-qw').querySelector('small').textContent=`QLD $${Q.close.toFixed(2)} · 120주선 ${pc(Q.close/Q.ma120-1)} · 200주선 ${pc(Q.close/Q.ma200-1)}`}
+
+  const T=window.todayPlan&&todayPlan();
+  if(T){const K2=x=>Math.round(x).toLocaleString('ko-KR')+'만원',shs=x=>x.sh!=null?`약 ${x.sh<10?Math.floor(x.sh*10)/10:Math.floor(x.sh)}주`:'';
+    let h=`<span class="lbl">오늘 살 것 · ${T.today}</span>`;
+    if(T.acts.length){const tot=T.acts.reduce((a,x)=>a+x.man,0);
+      h+=`<b class="num">${K2(tot)}</b><ul class="list">${T.acts.map(a=>`<li><span class="n"><b>${a.sym}</b><small>${esc(a.why)}</small></span><span class="r"><b>${K2(a.man)}</b><small>${shs(a)} · $${a.price.toFixed(2)}</small></span><button class="btn ghost sm" onclick="markBought('${a.key}')">샀어요</button></li>`).join('')}</ul>
+      <small>${T.isDay?'오늘 밤 미국장에서 사요(한국 시간 23:30 개장).':'추가 매수 신호예요. 여유 자금이 있을 때만.'} 주 수는 전날 종가·환율 기준 대략값.</small>`}
+    else{const nx=T.P.items.map(x=>`${x.sym} ${K2(x.man)}(${shs(x)})`).join(' + ');
+      h+=T.isDay?`<b class="num">오늘 적립 끝</b><small>다음 적립일은 내일 아침 데이터가 갱신되면 보여요.</small>`:`<b class="num">살 것 없음</b><small>다음 적립일 ${T.next} (${T.dleft}일 뒤)에 ${nx}</small>`}
+    if(T.ath)h+=`<p class="warn">오늘 QQQ 종가 신고가예요. 갖고 있는 QLD·TQQQ를 전부 QQQ로 바꾸는 날이에요.</p>`;
+    $('h-today').innerHTML=h}
   const B=window.budgetSummary&&budgetSummary();
   if(!B){return}
   // 이번 달 지출

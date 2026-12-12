@@ -24,9 +24,10 @@
 
 <!-- 홈 -->
 <section id="tab-home" class="tab">
+ <section class="card today" id="h-today"><span class="lbl">오늘 살 것</span><p class="note">시세를 불러오는 중…</p></section>
  <div class="cards">
   <a class="card big" href="#budget" id="h-spend"><span class="lbl">이번 달 쓴 돈</span><b class="num">–</b><div class="bar"><i></i></div><small>가계부를 연결하면 보여요</small></a>
-  <a class="card" href="#invest" id="h-sig"><span class="lbl">이번 달 적립 종목</span><b class="num">–</b><small></small></a>
+  <a class="card" href="#invest" id="h-sig"><span class="lbl">이번 달 적립</span><b class="num">–</b><small></small></a>
   <a class="card" href="#invest" id="h-qw"><span class="lbl">QLD 주봉</span><b class="num">–</b><small></small></a>
   <a class="card" href="#budget" id="h-nw"><span class="lbl">순자산</span><b class="num">–</b><small></small></a>
   <a class="card" href="#invest" id="h-hold"><span class="lbl">투자 평가액</span><b class="num">–</b><small></small></a>
@@ -73,8 +74,9 @@
 
 <!-- 투자 -->
 <section id="tab-invest" class="tab" hidden>
- <h2 class="first">전략별 지금 포지션</h2>
- <div class="scroll"><table class="stbl"><thead><tr><th>전략</th><th>지금</th><th>근거</th></tr></thead><tbody id="stbl"></tbody></table></div>
+ <section class="card" id="buy"><p class="note">시세를 불러오는 중…</p></section>
+ <h2>전략별 지금 포지션</h2>
+ <div class="scroll"><table class="stbl"><thead><tr><th>전략</th><th>지금</th><th>이번 달</th><th>근거</th></tr></thead><tbody id="stbl"></tbody></table></div>
  <p class="note">줄을 누르면 아래에 그 전략의 그래프가 나와요.</p>
  <div id="p-ma" class="sp">
   <h2 class="sph">QQQ 200·1000일선 적립</h2>

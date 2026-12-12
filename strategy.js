@@ -206,8 +206,8 @@ function strategies(){
 }
 let SEL=localStorage.getItem('strat.sel')||'ma';
 function renderTable(){
-  const L=strategies();if(!L.find(s=>s.id===SEL))SEL='ma';
-  $('stbl').innerHTML=L.map(s=>`<tr data-id="${s.id}" class="${s.id===SEL?'sel':''}"><td>${s.name}</td><td><span class="tag" style="background:var(${s.cls})">${s.pos}</span></td><td><small>${s.why}</small></td></tr>`).join('');
+  const L=strategies();if(!L.find(s=>s.id===SEL))SEL='ma';const P=buyPlan(),amt=id=>{const m=P.L.filter(x=>x.id===id||(id==='SPY'||id==='QQQ')&&x.id==='dip');return m.length?`<b>${m.map(x=>x.sym+' '+manTxt(x.man)).join('<br>')}</b>`:'<small>없음</small>'};
+  $('stbl').innerHTML=L.map(s=>`<tr data-id="${s.id}" class="${s.id===SEL?'sel':''}"><td>${s.name}</td><td><span class="tag" style="background:var(${s.cls})">${s.pos}</span></td><td>${amt(s.id)}</td><td><small>${s.why}</small></td></tr>`).join('');
   $('stbl').querySelectorAll('tr').forEach(tr=>tr.onclick=()=>{SEL=tr.dataset.id;localStorage.setItem('strat.sel',SEL);renderTable();showSel(true)});
   window.strategyList=L;
 }
@@ -246,6 +246,59 @@ function drawDip(t){
   const mn=Math.min(X.dd_th*1.3,...S.map(r=>r[4]));sub('x',4,Math.floor(mn/5)*5,0,X.dd_th,v=>(+v).toFixed(0)+'%','--l2');
 }
 
+// ── 이번 달 살 것: 월 적립액을 전략 신호대로 나눔 ──
+// 규칙: 기본 = 월 적립액 전부를 200·1000일선 신호 종목(QQQ/QLD/TQQQ)으로.
+// QLD 주봉 120주선 아래면 +50%, 200주선 아래면 +100%를 QLD로 추가.
+// 하락장 5지표(SPY·QQQ 중 많은 쪽) 3개 이상이면 +50%, 4개 이상이면 +100%를 신호 종목으로 추가.
+function monthlyAmt(){try{const c=JSON.parse(localStorage.getItem('retire')||'{}');return c.save>0?c.save:100}catch(e){return 100}}
+function buyPlan(){
+  const C=monthlyAmt(),S=signalInfo(),q=D.quotes||{},fx=q['KRW=X']?q['KRW=X'].price:0;
+  const L=[{id:'ma',sym:S.name,man:C,why:'200·1000일선 기본 적립'}];
+  const Q=D.qldw;if(Q&&Q.zone!=='above')L.push({id:'qw',sym:'QLD',man:C*(Q.zone==='below'?1:.5),why:Q.zone==='below'?'QLD 주봉 200주선 아래 추가':'QLD 주봉 120주선 아래 추가'});
+  if(D.dips){const n=Math.max(...['SPY','QQQ'].filter(t=>D.dips[t]).map(t=>dipChecks(t).filter(x=>x[3]).length));
+    if(n>=3){const k=n>=4?1:.5;L.push({id:'dip',sym:S.name,man:C*k,why:`하락장 지표 ${n}/5 추가`})}}
+  const by={};L.forEach(x=>{by[x.sym]=(by[x.sym]||0)+x.man});
+  const items=Object.entries(by).map(([sym,man])=>{const p=q[sym]?q[sym].price:0,sh=p&&fx?man*1e4/(p*fx):null;return {sym,man,price:p,sh}});
+  return {C,L,items,fx,total:items.reduce((a,x)=>a+x.man,0)};
+}
+window.buyPlan=()=>D&&buyPlan();
+const manTxt=x=>Math.round(x).toLocaleString('ko-KR')+'만';
+function renderBuy(){
+  const P=buyPlan(),box=$('buy');if(!box)return;
+  box.innerHTML=`<div class="ch"><b>이번 달 적립일에 살 것 · 합계 ${manTxt(P.total)}원</b><span>다음 적립일 ${signalInfo().next}</span></div>
+   <ul class="list">${P.items.map(x=>`<li><span class="n"><b>${x.sym}</b><small>$${x.price.toFixed(2)} · 환율 ${P.fx.toFixed(0)}원</small></span><span class="r"><b>${manTxt(x.man)}원</b><small>약 ${x.sh!=null?(x.sh<10?Math.floor(x.sh*10)/10:Math.floor(x.sh)):'-'}주</small></span></li>`).join('')}</ul>
+   <p class="note">${P.L.map(x=>`${x.why} ${manTxt(x.man)}`).join(' + ')}</p>
+   <label class="note">월 적립액(만원) <input id="bamt" type="number" inputmode="numeric" value="${P.C}" style="width:90px"></label>
+   <details><summary class="note">나누는 규칙</summary><ul class="nowl">
+    <li>기본: 월 적립액 전부를 200·1000일선 신호 종목(QQQ, QLD, TQQQ 중 하나)으로 사요.</li>
+    <li>QLD 주봉이 120주선 아래면 적립액의 50%, 200주선 아래면 100%를 QLD로 더 사요.</li>
+    <li>하락장 5지표가 SPY·QQQ 중 한쪽이라도 3개 이상이면 50%, 4개 이상이면 100%를 신호 종목으로 더 사요.</li>
+    <li>추가분은 비상금·마통 여유가 있을 때만. 주 수는 전날 종가와 환율로 계산한 대략값이에요(소수점 매수가 안 되면 내림).</li></ul></details>`;
+  $('bamt').onchange=()=>{let c={};try{c=JSON.parse(localStorage.getItem('retire')||'{}')}catch(e){}c.save=+$('bamt').value||100;localStorage.setItem('retire',JSON.stringify(c));renderTable();renderBuy();window.renderHome&&renderHome()};
+}
+
+// ── 오늘 살 것 ──
+// 적립일(매월 첫 거래일, 미국장 기준) 당일: 월 적립 계획 전체(buyPlan).
+// 그 밖의 날: QLD 주봉이 이번 주 새로 매수 구간에 들어왔거나 하락장 지표 3개 이상이면 그 추가분만(달마다 한 번, '샀어요'로 끔).
+const ymdL=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function boughtGet(){try{return JSON.parse(localStorage.getItem('bought')||'{}')}catch(e){return {}}}
+function todayPlan(){
+  const P=buyPlan(),S=signalInfo(),today=ymdL(new Date()),mon=today.slice(0,7),done=boughtGet()[mon]||{};
+  const q=D.quotes||{},fx=P.fx,sh=(sym,man)=>{const p=q[sym]?q[sym].price:0;return p&&fx?man*1e4/(p*fx):null};
+  let acts=[];const isDay=today===S.next;
+  if(isDay)acts=P.L.map(x=>({key:'base-'+x.id,sym:x.sym,man:x.man,why:x.why}));
+  else{
+    const Q=D.qldw,ex=P.L.find(x=>x.id==='qw');
+    if(ex&&Q.changes.length&&Q.changes[Q.changes.length-1][0]===Q.date)acts.push({key:'qw-'+Q.date,sym:'QLD',man:ex.man,why:'이번 주 QLD 주봉이 '+(Q.zone==='below'?'200주선':'120주선')+' 아래로 새로 들어옴'});
+    const dx=P.L.find(x=>x.id==='dip');if(dx)acts.push({key:'dip',sym:dx.sym,man:dx.man,why:dx.why+' (이번 달 한 번)'});
+  }
+  acts=acts.filter(a=>!done[a.key]).map(a=>Object.assign(a,{sh:sh(a.sym,a.man),price:q[a.sym]?q[a.sym].price:0}));
+  const ath=S.d===S.athd;
+  return {today,isDay,acts,ath,next:S.next,P,S,dleft:Math.round((Date.parse(S.next)-Date.parse(today))/864e5)};
+}
+window.todayPlan=()=>D&&todayPlan();
+window.markBought=k=>{const b=boughtGet(),m=ymdL(new Date()).slice(0,7);(b[m]=b[m]||{})[k]=1;localStorage.setItem('bought',JSON.stringify(b));window.renderHome&&renderHome()};
+
 const opts=[['2000-01','2000년 1월 (닷컴 고점)'],['2003-01','2003년 1월'],['2007-11','2007년 11월 (금융위기 직전)'],['2010-03','2010년 3월 (TQQQ 상장 후)'],['2015-01','2015년 1월'],['2020-01','2020년 1월'],['2022-01','2022년 1월'],['2024-01','2024년 1월']];
 $('presets').innerHTML=opts.map(o=>`<button class="chip" data-v="${o[0]}">${o[1].replace(/ \(.*\)/,'')}</button>`).join('');
 $('presets').onclick=e=>{const b=e.target.closest('button');if(b){$('st').value=b.dataset.v;run()}};
@@ -254,6 +307,6 @@ $('st').onchange=run;$('amt').oninput=run;$('tax').onchange=run;
 const ro=new ResizeObserver(()=>draw());ro.observe($('c2'));
 new MutationObserver(()=>draw()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
-fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{D=j;window.MARKET=j;$('load').remove();$('st').max=j.meta.last.slice(0,7);status();run();renderTable();showSel(false);dispatchEvent(new Event('market'))}).catch(e=>{$('load').textContent='데이터를 불러오지 못했어요: '+e.message});
+fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{D=j;window.MARKET=j;$('load').remove();$('st').max=j.meta.last.slice(0,7);status();run();renderTable();renderBuy();showSel(false);dispatchEvent(new Event('market'))}).catch(e=>{$('load').textContent='데이터를 불러오지 못했어요: '+e.message});
 window.drawStrategy=()=>{if(D){renderTable();showSel(false)}};
 }
