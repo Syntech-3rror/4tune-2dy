@@ -27,7 +27,35 @@ window.renderHome=()=>{
   // 다가오는 7일
   const today=new Date();today.setHours(0,0,0,0);
   $('h-due').innerHTML=B.due.length?B.due.map(f=>{const dd=Math.round((f.date-today)/864e5);return `<li><span class="d">${dd===0?'오늘':dd===1?'내일':(f.date.getMonth()+1)+'/'+f.date.getDate()}</span><span class="n">${esc(f.name)}<small>${esc(f.acct)}</small></span><b class="${f.kind==='수입'?'up':''}">${f.kind==='수입'?'+':'−'}${K(f.amt)}</b></li>`}).join(''):'<li class="note">7일 안에 정해진 결제나 입금이 없어요.</li>';
-  $('h-goal').innerHTML=B.goals.length?B.goals.map(g=>`<div class="cat"><div class="ch"><b>${esc(g.name)}</b><span>${M(g.cu)} → ${M(g.go)}</span></div>${barHTML(g.p)}</div>`).join(''):'<p class="note">시트 \'목표\' 탭을 채우면 보여요.</p>';
+  $('h-goal').innerHTML=B.goals.filter(g=>!/은퇴|금융자산/.test(g.name)).length?B.goals.filter(g=>!/은퇴|금융자산/.test(g.name)).map(g=>`<div class="cat"><div class="ch"><b>${esc(g.name)}</b><span>${M(g.cu)} → ${M(g.go)}</span></div>${barHTML(g.p)}</div>`).join(''):'<p class="note">시트 \'목표\' 탭을 채우면 보여요.</p>';
+  window.renderRetire&&window.renderRetire();
+};
+
+
+// 은퇴 목표: 금융자산(현금·예금·청약·투자 열) 진행률과 도달 예상
+const RK='retire';
+function retireCfg(){try{return Object.assign({save:100,ret:7},JSON.parse(localStorage.getItem(RK)||'{}'))}catch(e){return {save:100,ret:7}}}
+function finOf(head,row){let s=0,n=0;head.forEach((h,i)=>{if(/현금|예금|적금|청약|투자|주식|연금|ISA|코인/i.test(h)&&!/빚|대출|집|엄마|순자산/.test(h)){const v=parseFloat(String(row[i]).replace(/,/g,''));if(!isNaN(v)){s+=v;n++}}});return n?s:NaN}
+function monthsTo(P,goal,C,yr){const r=Math.pow(1+yr/100,1/12)-1;let v=P;for(let m=0;m<=720;m++){if(v>=goal)return m;v=v*(1+r)+C}return null}
+window.renderRetire=()=>{
+  const box=$('h-ret'),B=window.budgetSummary&&budgetSummary();if(!box||!B||!B.nw)return;
+  const M=window.fmtMan,c=retireCfg(),G=B.goals.find(g=>/은퇴|금융자산/.test(g.name));if(!c.goal)c.goal=G?G.go:0;if(!c.goal){box.innerHTML='<p class="note">시트 \'목표\' 탭에 이름에 \'은퇴\'가 들어간 줄을 넣으면 그 목표로 계산해요.</p>';return}
+  const hd=B.nw.head,rows=B.nw.rows;
+  const pts=rows.map(r=>[String(r[0]).slice(0,10),finOf(hd,r)]).filter(p=>!isNaN(p[1]));if(!pts.length){box.innerHTML='<p class="note">순자산 탭에 현금·예금, 청약, 투자 열이 있어야 해요.</p>';return}
+  const [ld,P]=pts[pts.length-1],p=Math.max(0,Math.min(1,P/c.goal));
+  const mo=monthsTo(P,c.goal,c.save,c.ret),now=new Date(ld+'T00:00:00');
+  const eta=mo==null?'60년 넘게 걸려요':(()=>{const d=new Date(now);d.setMonth(d.getMonth()+mo);return `${d.getFullYear()}년 ${d.getMonth()+1}월 (${Math.floor(mo/12)}년 ${mo%12}개월 뒤)`})();
+  // 기록으로 본 실제 속도(90일 이상 쌓이면)
+  let pace='';const [fd,F]=pts[0],days=(Date.parse(ld)-Date.parse(fd))/864e5;
+  if(days>=90){const per=(P-F)/(days/30.44);pace=`기록상 실제로는 한 달에 ${per>=0?'+':''}${M(per)}씩 늘었어요.`}
+  else pace=`기록이 ${Math.round(days)}일치라 실제 속도는 90일이 쌓이면 보여 드려요.`;
+  const need=[5,7,10].map(y=>{const r=Math.pow(1+y/100,1/12)-1,n=12*20,f=Math.pow(1+r,n);return [y,Math.max(0,(c.goal-P*f)*r/(f-1))]});
+  box.innerHTML=`<div class="ch"><b>금융자산 ${M(P)}</b><span>목표 ${M(c.goal)}</span></div>${window.barHTML(p)}
+   <p><b>${(p*100).toFixed(1)}%</b> 왔어요. 매달 ${M(c.save)}씩 넣고 연 ${c.ret}% 불어나면 <b>${eta}</b>에 닿아요.</p>
+   <p class="note">${pace} 20년 안에 닿으려면 한 달에 ${need.map(x=>`연 ${x[0]}%면 ${M(x[1])}`).join(', ')}씩 필요해요.</p>
+   <div class="chips"><label>목표(만원)<input id="rg" type="number" inputmode="numeric" value="${c.goal}"></label><label>월 적립(만원)<input id="rs" type="number" inputmode="numeric" value="${c.save}"></label><label>연 수익률(%)<input id="rr" type="number" step="0.5" value="${c.ret}"></label></div>
+   <p class="note">금융자산 = 시트 '순자산' 탭의 현금과 예금 + 청약 + 투자(${ld} 기록). 집 몫, 엄마 받을 돈, 빚은 뺐어요. 숫자는 이 기기에만 있어요.</p>`;
+  ['rg','rs','rr'].forEach(id=>$(id).onchange=()=>{localStorage.setItem(RK,JSON.stringify({goal:+$('rg').value||0,save:+$('rs').value||0,ret:+$('rr').value||0}));window.renderRetire()});
 };
 
 window.renderHold=()=>{

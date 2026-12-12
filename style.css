@@ -134,3 +134,11 @@ th,td{padding:8px 8px}
 a{color:var(--q)}
 [hidden]{display:none!important}
 #qw details{margin-top:8px}#qw table{font-size:13px}
+.stbl tbody tr{cursor:pointer}
+.stbl tbody tr.sel{background:var(--l2t)}
+.stbl tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--l2);font-weight:800}
+.stbl td small{color:var(--mut);font-size:12px;line-height:1.35;display:block}
+.stbl .tag{white-space:nowrap;font-size:13px}
+.sph{margin-top:18px}
+h3.note{margin:14px 0 4px;font-size:13px;font-weight:700}
+.stbl td:first-child{min-width:108px}

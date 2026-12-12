@@ -183,6 +183,69 @@ function run(){
   ].map(t=>`<li>${t}</li>`).join('');
   draw();
 }
+
+// ── 전략 표 + 선택한 전략 그래프 ──
+const DIPN={SPY:'SPY 하락장 5지표',QQQ:'QQQ 하락장 5지표'};
+function dipChecks(t){
+  const X=D.dips[t],F=D.dips.FG,V=D.dips.VIX;
+  return [
+   ['공포탐욕 지수','20 미만',F?F.score.toFixed(0)+(F.rating?` (${{'extreme fear':'극단적 공포',fear:'공포',neutral:'중립',greed:'탐욕','extreme greed':'극단적 탐욕'}[F.rating]||F.rating})`:''):'못 받음',F?F.score<20:false],
+   ['VIX','30 이상',V?V.close.toFixed(2):'-',V?V.close>=30:false],
+   [`${t} RSI(14)`,'30 이하',X.rsi.toFixed(1),X.rsi<=30],
+   [`${t} 200일선`,'아래로 이탈',`$${X.close.toFixed(2)} / $${X.ma200.toFixed(2)} (${((X.close/X.ma200-1)*100).toFixed(1)}%)`,X.close<X.ma200],
+   [`${t} 고점 대비`,`${X.dd_th}% 이하`,`${X.dd.toFixed(1)}% (고점 $${X.ath.toFixed(2)})`,X.dd<=X.dd_th]];
+}
+function strategies(){
+  const L=[];const S=signalInfo();
+  const g=(a,b)=>((a/b-1)*100).toFixed(1)+'%';
+  L.push({id:'ma',name:'QQQ 200·1000일선 적립',pos:`${S.name} 적립`,cls:{Q:'--q',L2:'--l2',L3:'--l3'}[S.k],why:`QQQ $${S.px.toFixed(2)}, 200일선 대비 ${g(S.px,S.m2)}, 1000일선 대비 ${g(S.px,S.m1)}`});
+  const Q=D.qldw;if(Q){const z=QZ[Q.zone];L.push({id:'qw',name:'QLD 주봉 120·200주선',pos:z[0],cls:z[2],why:`QLD $${Q.close.toFixed(2)}, 120주선 대비 ${g(Q.close,Q.ma120)}, 200주선 대비 ${g(Q.close,Q.ma200)}`})}
+  if(D.dips)['SPY','QQQ'].forEach(t=>{if(!D.dips[t])return;const c=dipChecks(t),n=c.filter(x=>x[3]).length;
+    L.push({id:t,name:DIPN[t],pos:n>=3?`강한 매수 신호 (${n}/5)`:n>=1?`일부 충족 (${n}/5)`:'신호 없음 (0/5)',cls:n>=3?'--l3':n>=1?'--l2':'--mut',why:c.filter(x=>x[3]).map(x=>x[0]).join(', ')||'충족한 지표 없음'})});
+  return L;
+}
+let SEL=localStorage.getItem('strat.sel')||'ma';
+function renderTable(){
+  const L=strategies();if(!L.find(s=>s.id===SEL))SEL='ma';
+  $('stbl').innerHTML=L.map(s=>`<tr data-id="${s.id}" class="${s.id===SEL?'sel':''}"><td>${s.name}</td><td><span class="tag" style="background:var(${s.cls})">${s.pos}</span></td><td><small>${s.why}</small></td></tr>`).join('');
+  $('stbl').querySelectorAll('tr').forEach(tr=>tr.onclick=()=>{SEL=tr.dataset.id;localStorage.setItem('strat.sel',SEL);renderTable();showSel(true)});
+  window.strategyList=L;
+}
+function showSel(scroll){
+  ['ma','qw','SPY','QQQ'].forEach(id=>{const p=$('p-'+id);if(p)p.hidden=id!==SEL});
+  if(SEL==='ma')draw();else if(SEL==='qw')drawQW();else drawDip(SEL);
+  if(scroll){const p=$('p-'+SEL);p&&p.scrollIntoView({behavior:'smooth',block:'start'})}
+}
+function drawDip(t){
+  const box=$('p-'+t);if(!box||!D.dips||!D.dips[t])return;const X=D.dips[t],c=dipChecks(t),n=c.filter(x=>x[3]).length;
+  box.innerHTML=`<h2 class="sph">${DIPN[t]}</h2><section class="card">
+   <div class="pick"><span>지금</span><b style="background:var(${n>=3?'--l3':n>=1?'--l2':'--mut'})">${n}/5 충족</b><small>${X.date} 종가 기준 · 공포탐욕은 CNN 값</small></div>
+   <div class="scroll"><table><thead><tr><th>지표</th><th>기준</th><th>지금</th><th></th></tr></thead><tbody>${c.map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td><td>${x[2]}</td><td>${x[3]?'✓':''}</td></tr>`).join('')}</tbody></table></div>
+   <div class="leg"><span><i class="ln" style="background:var(--ink)"></i>${t} 종가</span><span><i class="ln" style="background:var(--l2)"></i>200일선</span><span><i style="background:var(--l2t)"></i>200일선 아래</span></div>
+   <div class="chart" id="dc-${t}"><svg id="ds-${t}"></svg><div class="tip" id="dt-${t}"></div></div>
+   <h3 class="note">RSI(14) · 30 아래가 과매도</h3>
+   <div class="chart" id="rc-${t}"><svg id="rs-${t}"></svg><div class="tip" id="rt-${t}"></div></div>
+   <h3 class="note">고점 대비 하락률 · 점선이 기준 ${X.dd_th}%</h3>
+   <div class="chart" id="xc-${t}"><svg id="xs-${t}"></svg><div class="tip" id="xt-${t}"></div></div></section>`;
+  const S=X.series;
+  // 가격+200일선
+  {const svg=$('ds-'+t),W=svg.clientWidth||340,H=Math.max(200,Math.min(280,W*.42)),m={l:48,r:10,t:10,b:24};svg.setAttribute('height',H);
+   const vals=S.flatMap(r=>[r[1],r[2]]).filter(v=>v),lo=Math.min(...vals)*.97,hi=Math.max(...vals)*1.02;
+   const fy=v=>H-m.b-(v-lo)/(hi-lo)*(H-m.t-m.b);const fx=axes(svg,W,H,m,S[0][0],S[S.length-1][0],niceTicks(lo,hi,5),fy,v=>'$'+v);const xs=S.map(r=>fx(r[0]));
+   let zz='',s0=null;S.forEach((r,i)=>{const inz=r[1]<r[2];if(inz&&s0===null)s0=i;if((!inz||i===S.length-1)&&s0!==null){const e=inz?i:i-1;zz+=`<rect x="${xs[s0]}" width="${Math.max(2,xs[e]-xs[s0])}" y="${m.t}" height="${H-m.t-m.b}" fill="${css('--l2t')}"/>`;s0=null}});
+   const gz=document.createElementNS(NS,'g');gz.innerHTML=zz;svg.insertBefore(gz,svg.firstChild);
+   el(svg,'path',{d:pathOf(S.map((r,i)=>[xs[i],fy(r[2])])),fill:'none',stroke:css('--l2'),'stroke-width':2});
+   el(svg,'path',{d:pathOf(S.map((r,i)=>[xs[i],fy(r[1])])),fill:'none',stroke:css('--ink'),'stroke-width':1.5});
+   hover($('dc-'+t),svg,$('dt-'+t),W,m,xs,i=>{const r=S[i];return `${r[0]}<br>${t} <b>$${r[1].toFixed(2)}</b><br>200일선 <b>$${r[2].toFixed(2)}</b><br>RSI ${r[3].toFixed(1)} · 고점 대비 ${r[4].toFixed(1)}%`})}
+  const sub=(id,k,lo,hi,th,fmt,col)=>{const svg=$(id+'s-'+t),W=svg.clientWidth||340,H=130,m={l:48,r:10,t:8,b:22};svg.setAttribute('height',H);
+   const fy=v=>H-m.b-(v-lo)/(hi-lo)*(H-m.t-m.b);const fx=axes(svg,W,H,m,S[0][0],S[S.length-1][0],niceTicks(lo,hi,4),fy,fmt);const xs=S.map(r=>fx(r[0]));
+   el(svg,'line',{x1:m.l,x2:W-m.r,y1:fy(th),y2:fy(th),stroke:css('--l3'),'stroke-dasharray':'4 3'});
+   el(svg,'path',{d:pathOf(S.map((r,i)=>[xs[i],fy(r[k])])),fill:'none',stroke:css(col),'stroke-width':1.5});
+   hover($(id+'c-'+t),svg,$(id+'t-'+t),W,m,xs,i=>`${S[i][0]}<br><b>${fmt(S[i][k])}</b>`)};
+  sub('r',3,0,100,30,v=>(+v).toFixed(0),'--q');
+  const mn=Math.min(X.dd_th*1.3,...S.map(r=>r[4]));sub('x',4,Math.floor(mn/5)*5,0,X.dd_th,v=>(+v).toFixed(0)+'%','--l2');
+}
+
 const opts=[['2000-01','2000년 1월 (닷컴 고점)'],['2003-01','2003년 1월'],['2007-11','2007년 11월 (금융위기 직전)'],['2010-03','2010년 3월 (TQQQ 상장 후)'],['2015-01','2015년 1월'],['2020-01','2020년 1월'],['2022-01','2022년 1월'],['2024-01','2024년 1월']];
 $('presets').innerHTML=opts.map(o=>`<button class="chip" data-v="${o[0]}">${o[1].replace(/ \(.*\)/,'')}</button>`).join('');
 $('presets').onclick=e=>{const b=e.target.closest('button');if(b){$('st').value=b.dataset.v;run()}};
@@ -191,6 +254,6 @@ $('st').onchange=run;$('amt').oninput=run;$('tax').onchange=run;
 const ro=new ResizeObserver(()=>draw());ro.observe($('c2'));
 new MutationObserver(()=>draw()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
-fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{D=j;window.MARKET=j;$('load').remove();$('st').max=j.meta.last.slice(0,7);status();run();drawQW();dispatchEvent(new Event('market'))}).catch(e=>{$('load').textContent='데이터를 불러오지 못했어요: '+e.message});
-window.drawStrategy=()=>{draw();drawQW()};
+fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{D=j;window.MARKET=j;$('load').remove();$('st').max=j.meta.last.slice(0,7);status();run();renderTable();showSel(false);dispatchEvent(new Event('market'))}).catch(e=>{$('load').textContent='데이터를 불러오지 못했어요: '+e.message});
+window.drawStrategy=()=>{if(D){renderTable();showSel(false)}};
 }

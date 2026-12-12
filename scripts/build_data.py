@@ -80,6 +80,44 @@ def qld_weekly(daily):
     return {"date": d, "close": c, "ma120": m120, "ma200": m200, "zone": cur, "series": ser[-260:], "changes": hist[-20:]}
 
 
+def rsi_series(c, n=14):
+    out = [None] * len(c)
+    if len(c) <= n:
+        return out
+    g = sum(max(c[i] - c[i - 1], 0) for i in range(1, n + 1)) / n
+    l = sum(max(c[i - 1] - c[i], 0) for i in range(1, n + 1)) / n
+    out[n] = 100 - 100 / (1 + g / l) if l else 100
+    for i in range(n + 1, len(c)):
+        ch = c[i] - c[i - 1]
+        g = (g * (n - 1) + max(ch, 0)) / n
+        l = (l * (n - 1) + max(-ch, 0)) / n
+        out[i] = 100 - 100 / (1 + g / l) if l else 100
+    return out
+
+
+def dip(daily, dd_th):
+    """하락장 매수 지표: RSI(14) ≤ 30, 200일선 이탈, 전고점(종가) 대비 하락률."""
+    ds = sorted(daily)
+    c = [daily[d][0] for d in ds]
+    r = rsi_series(c)
+    ser, ath = [], 0
+    for i, d in enumerate(ds):
+        ath = max(ath, c[i])
+        if i >= 199 and i >= len(ds) - 520:
+            ser.append([d, round(c[i], 2), round(sum(c[i - 199:i + 1]) / 200, 2), round(r[i], 1), round((c[i] / ath - 1) * 100, 1)])
+    d, close, ma200, rv, dd = ser[-1]
+    return {"date": d, "close": close, "ma200": ma200, "rsi": rv, "ath": round(ath, 2), "dd": dd, "dd_th": dd_th, "series": ser}
+
+
+def fear_greed():
+    req = urllib.request.Request("https://production.dataviz.cnn.io/index/fearandgreed/graphdata",
+                                 headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+                                          "Referer": "https://edition.cnn.com/", "Origin": "https://edition.cnn.com", "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        j = json.load(r)["fear_and_greed"]
+    return {"score": round(j["score"], 1), "rating": j.get("rating"), "time": j.get("timestamp")}
+
+
 def zone(r):
     return "Q" if r[1] >= r[2] else ("L2" if r[1] >= r[3] else "L3")
 
@@ -138,6 +176,18 @@ def main(path):
     except Exception as e:  # noqa: BLE001
         print(f"QLD 주봉 실패: {e}", file=sys.stderr)
         qw = None
+    dips = {}
+    try:
+        spy, _ = fetch("SPY")
+        vix, _ = fetch("^VIX")
+        dips = {"SPY": dip(spy, -14), "QQQ": dip(qqq, -20), "VIX": {"date": max(vix), "close": round(vix[max(vix)][0], 2)}}
+    except Exception as e:  # noqa: BLE001
+        print(f"하락장 지표 실패: {e}", file=sys.stderr)
+    try:
+        dips["FG"] = fear_greed()
+    except Exception as e:  # noqa: BLE001
+        print(f"공포탐욕 실패: {e}", file=sys.stderr)
+        dips["FG"] = None
     try:
         prev = json.load(open(path))["meta"]
     except Exception:  # noqa: BLE001
@@ -161,6 +211,7 @@ def main(path):
                  "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                  "signal": signal, "ath": ath, "ath_date": ath_d, "qldw_zone": qw["zone"] if qw else prev.get("qldw_zone")},
         "qldw": qw,
+        "dips": dips,
         "quotes": quotes,
         "changes": changes[-40:],
         "cols": ["d", "px", "m200", "m1000", "rQ", "rL2", "rL3"],
