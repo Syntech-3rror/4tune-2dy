@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>QQQ 이평선 적립 전략</title>
+<meta name="description" content="QQQ 200일선·1000일선에 따라 QQQ·QLD·TQQQ로 나눠 적립하는 전략의 매수 신호와 백테스트">
+<meta name="theme-color" content="#101418">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="QQQ 전략">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="tabs" role="tablist">
+ <button role="tab" id="tb-strategy" aria-selected="true" data-tab="strategy">투자 전략</button>
+ <button role="tab" id="tb-budget" aria-selected="false" data-tab="budget">가계부</button>
+</nav>
+<main>
+<section id="tab-strategy">
+<p class="load" id="load">시세 데이터를 불러오는 중…</p>
+<h1 id="hd">QQQ 이평선 적립 전략 백테스트</h1>
+<p class="sub" id="sb">200일선 위면 QQQ, 200일선 아래면 QLD, 1000일선 아래면 TQQQ를 사고, QQQ가 신고가를 찍으면 레버리지를 전부 QQQ로 바꾸는 전략을 매달 같은 금액으로 적립했을 때와 QQQ만 적립했을 때를 비교했어요.</p>
+
+<section class="now" id="now"><h2>지금 요건 충족 여부</h2><p class="note" id="nowd"></p><div class="pick" id="pick"></div><div class="chk" id="chk"></div></section>
+<div class="ctl">
+ <label>적립 시작<select id="st"></select></label>
+ <label>월 적립액(만원)<input id="amt" type="number" inputmode="numeric" min="1" step="10" value="100" style="width:120px"></label>
+</div>
+
+<div class="figs" id="figs"></div>
+
+<h2>계좌 평가액: 전략 vs QQQ만</h2>
+<p class="note">매달 첫 거래일 종가에 적립, 세금·수수료·환율 변동 없음. 선에 마우스를 올리면 그날 값이 보여요.</p>
+<div class="leg"><span><i class="ln" style="background:var(--ink)"></i>이평선 전략</span><span><i class="ln" style="background:var(--q)"></i>QQQ만 적립</span><span><i class="ln" style="background:var(--mut)"></i>넣은 원금</span></div>
+<div class="chart" id="c2"><svg id="s2"></svg><div class="tip" id="t2"></div></div>
+
+<h2>QQQ 가격과 200일선·1000일선</h2>
+<p class="note">배경색이 그날 기준으로 살 종목이에요. 색 없는 구간은 QQQ, 주황은 QLD(2배), 보라는 TQQQ(3배). 세로축은 로그 눈금, 점선은 레버리지를 QQQ로 바꾼 신고가 날짜.</p>
+<div class="leg"><span><i class="ln" style="background:var(--ink)"></i>QQQ 종가</span><span><i class="ln" style="background:var(--l2)"></i>200일선</span><span><i class="ln" style="background:var(--l3)"></i>1000일선</span><span><i style="background:var(--l2t)"></i>QLD 매수 구간</span><span><i style="background:var(--l3t)"></i>TQQQ 매수 구간</span></div>
+<div class="chart" id="c1"><svg id="s1"></svg><div class="tip" id="t1"></div></div>
+
+<h2>전략 계좌의 종목 구성</h2>
+<p class="note">하락장에서 QLD·TQQQ가 쌓였다가 신고가 날 한꺼번에 QQQ로 넘어가는 모습이에요.</p>
+<div class="leg"><span><i style="background:var(--q)"></i>QQQ</span><span><i style="background:var(--l2)"></i>QLD</span><span><i style="background:var(--l3)"></i>TQQQ</span></div>
+<div class="chart" id="c3"><svg id="s3"></svg><div class="tip" id="t3"></div></div>
+
+<h2>신고가 스위칭 기록</h2>
+<div class="scroll"><table id="tb"><thead><tr><th>날짜</th><th>QQQ로 바꾼 금액</th><th>그때 계좌 대비</th></tr></thead><tbody></tbody></table></div>
+
+<h2>규칙과 가정</h2>
+<div class="rules">
+ <div class="rule" style="border-color:var(--q)"><b>QQQ ≥ 200일선</b>QQQ 매수</div>
+ <div class="rule" style="border-color:var(--l2)"><b>1000일선 ≤ QQQ &lt; 200일선</b>QLD(2배) 매수</div>
+ <div class="rule" style="border-color:var(--l3)"><b>QQQ &lt; 1000일선</b>TQQQ(3배) 매수</div>
+ <div class="rule" style="border-color:var(--ink)"><b>QQQ 종가 신고가</b>QLD·TQQQ 전부 매도 후 QQQ로</div>
+</div>
+<ul class="note" id="asm"></ul>
+</section>
+<section id="tab-budget" hidden>
+<h1>가계부</h1>
+<p class="sub">윤님 구글 드라이브의 비공개 가계부 시트를 이 기기에서만 읽어 와요. 이 앱의 서버(GitHub)에는 가계부 숫자가 저장되지 않아요.</p>
+<p class="note" id="bst"></p>
+<div id="bsetup" hidden>
+ <div class="ctl">
+  <label>연결 주소(Apps Script 웹앱 URL)<input id="burl" type="url" placeholder="https://script.google.com/macros/s/…/exec" style="width:min(100vw - 40px,520px)"></label>
+  <label>키<input id="bkey" type="password" autocomplete="off" style="width:220px"></label>
+  <button class="btn" id="bsave">연결</button>
+ </div>
+ <p class="note">연결 주소와 키는 이 기기 브라우저에만 저장돼요. 시트 쪽 준비 방법은 저장소의 <a href="https://github.com/Syntech-3rror/qqq-ma-strategy/blob/main/docs/google-sheet.md">안내 문서</a>에 있어요.</p>
+</div>
+<div class="ctl"><button class="btn" id="breload">새로 불러오기</button><button class="btn ghost" id="bedit">연결 설정</button><button class="btn ghost" id="bforget">이 기기에서 지우기</button></div>
+<div id="bview" hidden><div id="bsheets"></div></div>
+</section>
+</main>
+<script src="strategy.js"></script>
+<script src="budget.js"></script>
+<script>
+{
+const show=t=>{for(const k of ['strategy','budget']){document.getElementById('tab-'+k).hidden=k!==t;document.getElementById('tb-'+k).setAttribute('aria-selected',k===t)}
+  if(t==='budget')window.openBudget&&openBudget();else window.drawStrategy&&drawStrategy();};
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{location.hash=b.dataset.tab});
+const fromHash=()=>show(location.hash==='#budget'?'budget':'strategy');
+addEventListener('hashchange',fromHash);fromHash();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+}
+</script>
+</body>
+</html>

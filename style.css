@@ -1,0 +1,61 @@
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mut:light-dark(#5b6570,#9aa4ae);--line:light-dark(#e3e6ea,#2a3138);--slab:#ffd84a;--slabInk:#101418;
+--q:light-dark(#257de0,#338ced);--l2:light-dark(#f47230,#e76624);--l3:light-dark(#6a4ce2,#9887ef);--l2t:light-dark(#fde3d4,#3a2418);--l3t:light-dark(#e2dcfb,#251f44)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:24px 20px 60px}
+h1{font-size:clamp(28px,4.4vw,46px);line-height:1.12;margin:6px 0 14px;font-weight:700;letter-spacing:-.01em}
+h2{font-size:22px;margin:44px 0 6px}
+p{max-width:70ch}
+.sub{color:var(--mut);margin:0 0 18px}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;margin:8px 0 20px}
+label{font-size:14px;color:var(--mut);display:grid;gap:4px}
+select,input{font:inherit;font-size:16px;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+select:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid var(--q);outline-offset:2px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:2px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.fig{background:var(--bg);padding:14px 16px}
+.fig.key{background:var(--slab);color:var(--slabInk)}
+.fig b{display:block;font-size:clamp(22px,2.6vw,30px);line-height:1.15;font-variant-numeric:tabular-nums}
+.fig span{font-size:14px;opacity:.8}
+.fig small{display:block;font-size:13px;opacity:.75;margin-top:2px}
+.chart{position:relative;margin-top:10px}
+svg{display:block;width:100%;overflow:visible}
+svg text{fill:var(--mut);font-size:12px;font-family:inherit}
+.grid line{stroke:var(--line)}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mut);margin:6px 0}
+.leg i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.leg i.ln{height:3px}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.45;box-shadow:0 4px 14px rgba(0,0,0,.12);white-space:nowrap;display:none;z-index:2}
+.tip b{font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{font-size:13px;color:var(--mut);font-weight:600}
+.scroll{overflow-x:auto}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin:14px 0}
+.rule{border-left:6px solid;padding:6px 12px}
+.rule b{display:block}
+.note{font-size:14px;color:var(--mut)}
+ul.note{padding-left:18px;max-width:80ch}
+.load{color:var(--mut)}
+.now{border:1px solid var(--line);border-radius:10px;padding:16px;margin:0 0 22px}
+.now h2{margin:0 0 4px}
+.pick{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin:6px 0 12px}
+.pick b{font-size:clamp(26px,3.4vw,36px);padding:2px 12px;border-radius:8px;color:#fff}
+.chk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}
+.ck{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.ck .st{font-weight:700}
+.ck .st.y{color:light-dark(#0b7a2a,#4cc36b)}.ck .st.n{color:var(--mut)}
+.ck small{display:block;color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}
+
+/* 앱 탭과 가계부 */
+.tabs{position:sticky;top:0;z-index:5;display:flex;gap:4px;padding:8px max(12px,env(safe-area-inset-left)) 0;background:var(--bg);border-bottom:1px solid var(--line)}
+.tabs button{font:inherit;font-weight:600;font-size:16px;min-height:44px;padding:8px 16px;border:0;border-bottom:3px solid transparent;background:none;color:var(--mut);cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--q)}
+.btn{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--q);background:var(--q);color:#fff;cursor:pointer}
+.btn.ghost{background:none;color:var(--ink);border-color:var(--line)}
+.note.err{color:light-dark(#b3261e,#ff8a80)}
+.bsheet{margin-top:28px}.bsheet h2{margin-top:0}
+.bsheet .figs{max-width:360px;margin:8px 0}
+.bsel{margin:12px 0 0;max-width:280px}
+a{color:var(--q)}

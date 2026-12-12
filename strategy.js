@@ -1,0 +1,137 @@
+window.drawStrategy=null;
+{
+const $=id=>document.getElementById(id);
+const NS='http://www.w3.org/2000/svg';
+let D=null,R=null;
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const won=x=>{x=Math.round(x);if(x>=10000){const e=Math.floor(x/10000),m=x%10000;return e+'억'+(m?' '+m.toLocaleString('ko-KR')+'만':'')}return x.toLocaleString('ko-KR')+'만'};
+const pct=x=>(x>=0?'+':'')+(x*100).toFixed(1)+'%';
+const pct0=x=>(x*100).toFixed(0)+'%';
+
+function backtest(startYM,amt){
+  const rows=D.rows,n=rows.length;let vQ=0,v2=0,v3=0,b=0,inv=0,ath=-1,lastM='';
+  const out=[],flows=[],sw=[],buys={Q:0,L2:0,L3:0};let pS=0,mddS=0,pB=0,mddB=0,mddSd='',mddBd='';
+  for(let i=0;i<n;i++){const [d,px,m2,m1,rQ,r2,r3]=rows[i];
+    if(i>0){vQ*=1+rQ;v2*=1+r2;v3*=1+r3;b*=1+rQ;}
+    const ym=d.slice(0,7);
+    if(ym>=startYM&&ym!==lastM&&i>0){lastM=ym;const p=rows[i-1];
+      const k=p[1]>=p[2]?'Q':(p[1]>=p[3]?'L2':'L3');
+      if(k==='Q')vQ+=amt;else if(k==='L2')v2+=amt;else v3+=amt;buys[k]++;
+      b+=amt;inv+=amt;flows.push(amt);}
+    if(px>ath){if(ath>0&&(v2+v3)>0){sw.push([d,v2+v3,(v2+v3)/(vQ+v2+v3)]);vQ+=v2+v3;v2=0;v3=0;}ath=px;}
+    if(inv>0){const S=vQ+v2+v3;pS=Math.max(pS,S);if(S/pS-1<mddS){mddS=S/pS-1;mddSd=d}pB=Math.max(pB,b);if(b/pB-1<mddB){mddB=b/pB-1;mddBd=d}
+      out.push([d,vQ,v2,v3,b,inv,i]);}
+  }
+  const L=out[out.length-1],S=L[1]+L[2]+L[3];
+  const irr=f=>{let lo=-0.9,hi=1;const N=flows.length;for(let k=0;k<100;k++){const m=(lo+hi)/2;let v=0;for(let j=0;j<N;j++)v+=amt*Math.pow(1+m,(N-j)/12);v>f?hi=m:lo=m}return (lo+hi)/2};
+  return {out,sw,buys,inv:L[5],S,B:L[4],irrS:irr(S),irrB:irr(L[4]),mddS,mddB,mddSd,mddBd};
+}
+
+function axes(svg,W,H,m,x0,x1,ys,fy,fmt){
+  const g=document.createElementNS(NS,'g');g.setAttribute('class','grid');
+  let h='';
+  ys.forEach(v=>{const y=fy(v);h+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}"/><text x="${m.l-6}" y="${y+4}" text-anchor="end">${fmt(v)}</text>`});
+  const a=+x0.slice(0,4),b=+x1.slice(0,4),span=b-a,st=span>16?4:span>8?2:1;
+  const fx=d=>m.l+(Date.parse(d)-Date.parse(x0))/(Date.parse(x1)-Date.parse(x0))*(W-m.l-m.r);
+  for(let y=Math.ceil(a/st)*st;y<=b;y+=st){const d=y+'-01-01';if(d<x0)continue;const x=fx(d);h+=`<text x="${x}" y="${H-6}" text-anchor="middle">${y}</text>`}
+  g.innerHTML=h;svg.appendChild(g);return fx;
+}
+function pathOf(pts){let s='';for(let i=0;i<pts.length;i++)s+=(i?'L':'M')+pts[i][0].toFixed(1)+' '+pts[i][1].toFixed(1);return s}
+function el(svg,tag,attr){const e=document.createElementNS(NS,tag);for(const k in attr)e.setAttribute(k,attr[k]);svg.appendChild(e);return e}
+function niceTicks(lo,hi,n){const st=Math.pow(10,Math.floor(Math.log10((hi-lo)/n)));const c=[1,2,2.5,5,10].map(k=>k*st).find(s=>(hi-lo)/s<=n)||st*10;const t=[];for(let v=Math.ceil(lo/c)*c;v<=hi+1e-9;v+=c)t.push(v);return t}
+function hover(box,svg,tip,W,m,xs,render){
+  const ln=el(svg,'line',{y1:m.t,y2:svg.clientHeight-m.b,stroke:css('--mut'),'stroke-width':1,visibility:'hidden'});
+  const mv=e=>{const r=svg.getBoundingClientRect();const x=e.clientX-r.left;let lo=0,hi=xs.length-1;while(hi-lo>1){const md=(lo+hi)>>1;xs[md]<x?lo=md:hi=md}const i=(x-xs[lo]<xs[hi]-x)?lo:hi;
+    ln.setAttribute('x1',xs[i]);ln.setAttribute('x2',xs[i]);ln.setAttribute('visibility','visible');tip.innerHTML=render(i);tip.style.display='block';
+    const tw=tip.offsetWidth;tip.style.left=Math.min(Math.max(0,xs[i]+12),box.clientWidth-tw)+'px';tip.style.top=(m.t+4)+'px';};
+  svg.onpointermove=mv;svg.onpointerdown=mv;svg.onpointerleave=()=>{ln.setAttribute('visibility','hidden');tip.style.display='none'};
+}
+let res=null;
+function draw(){
+  if(!res||!$('s2').clientWidth)return;
+  const out=res.out;const step=Math.max(1,Math.floor(out.length/900));
+  const pts=out.filter((r,i)=>i%step===0||i===out.length-1);
+  // chart 2
+  {const svg=$('s2'),W=svg.clientWidth,H=Math.max(260,Math.min(420,W*.5)),m={l:62,r:12,t:10,b:26};svg.innerHTML='';svg.setAttribute('height',H);
+   const mx=Math.max(...pts.map(r=>Math.max(r[1]+r[2]+r[3],r[4])));const ys=niceTicks(0,mx,5);const top=ys[ys.length-1]>=mx?ys[ys.length-1]:mx;
+   const fy=v=>H-m.b-v/top*(H-m.t-m.b);const fx=axes(svg,W,H,m,pts[0][0],pts[pts.length-1][0],ys,fy,won);
+   const xs=pts.map(r=>fx(r[0]));
+   el(svg,'path',{d:pathOf(pts.map((r,i)=>[xs[i],fy(r[5])])),fill:'none',stroke:css('--mut'),'stroke-width':1.5,'stroke-dasharray':'4 3'});
+   el(svg,'path',{d:pathOf(pts.map((r,i)=>[xs[i],fy(r[4])])),fill:'none',stroke:css('--q'),'stroke-width':2});
+   el(svg,'path',{d:pathOf(pts.map((r,i)=>[xs[i],fy(r[1]+r[2]+r[3])])),fill:'none',stroke:css('--ink'),'stroke-width':2.2});
+   hover($('c2'),svg,$('t2'),W,m,xs,i=>{const r=pts[i],S=r[1]+r[2]+r[3];return `${r[0]}<br>전략 <b>${won(S)}</b><br>QQQ만 <b>${won(r[4])}</b><br>원금 <b>${won(r[5])}</b>`});}
+  // chart 1
+  {const svg=$('s1'),W=svg.clientWidth,H=Math.max(260,Math.min(420,W*.5)),m={l:52,r:12,t:10,b:26};svg.innerHTML='';svg.setAttribute('height',H);
+   const i0=out[0][6];const rows=D.rows.slice(i0);const st=Math.max(1,Math.floor(rows.length/1200));const rp=rows.filter((r,i)=>i%st===0||i===rows.length-1);
+   const vals=rp.flatMap(r=>[r[1],r[2],r[3]]);const lo=Math.min(...vals)*.92,hi=Math.max(...vals)*1.05;
+   const L=Math.log;const fy=v=>H-m.b-(L(v)-L(lo))/(L(hi)-L(lo))*(H-m.t-m.b);
+   const cand=[1,2,5,10,20,50,100,200,500,1000,2000];const ys=cand.filter(v=>v>=lo&&v<=hi);
+   const g0=el(svg,'g',{});
+   const fx=axes(svg,W,H,m,rp[0][0],rp[rp.length-1][0],ys,fy,v=>'$'+v);
+   // zones from daily rows
+   let z='',cur=null,s0=null;const zc={L2:css('--l2t'),L3:css('--l3t')};
+   const zone=r=>r[1]>=r[2]?'Q':(r[1]>=r[3]?'L2':'L3');
+   for(let i=0;i<=rows.length;i++){const k=i<rows.length?zone(rows[i]):null;if(k!==cur){if(cur&&cur!=='Q'){const x0=fx(rows[s0][0]),x1=fx(rows[i-1][0]);z+=`<rect x="${x0}" width="${Math.max(1,x1-x0)}" y="${m.t}" height="${H-m.t-m.b}" fill="${zc[cur]}"/>`}cur=k;s0=i}}
+   g0.innerHTML=z;
+   res.sw.forEach(s=>{const x=fx(s[0]);el(svg,'line',{x1:x,x2:x,y1:m.t,y2:H-m.b,stroke:css('--ink'),'stroke-width':1,'stroke-dasharray':'2 3',opacity:.55})});
+   const xs=rp.map(r=>fx(r[0]));
+   el(svg,'path',{d:pathOf(rp.map((r,i)=>[xs[i],fy(r[3])])),fill:'none',stroke:css('--l3'),'stroke-width':2});
+   el(svg,'path',{d:pathOf(rp.map((r,i)=>[xs[i],fy(r[2])])),fill:'none',stroke:css('--l2'),'stroke-width':2});
+   el(svg,'path',{d:pathOf(rp.map((r,i)=>[xs[i],fy(r[1])])),fill:'none',stroke:css('--ink'),'stroke-width':1.4});
+   const nm={Q:'QQQ',L2:'QLD',L3:'TQQQ'};
+   hover($('c1'),svg,$('t1'),W,m,xs,i=>{const r=rp[i];return `${r[0]}<br>QQQ <b>$${r[1].toFixed(2)}</b><br>200일선 <b>$${r[2].toFixed(2)}</b><br>1000일선 <b>$${r[3].toFixed(2)}</b><br>이날 살 종목 <b>${nm[zone(r)]}</b>`});}
+  // chart 3 stacked share
+  {const svg=$('s3'),W=svg.clientWidth,H=Math.max(200,Math.min(300,W*.32)),m={l:52,r:12,t:10,b:26};svg.innerHTML='';svg.setAttribute('height',H);
+   const fy=v=>H-m.b-v*(H-m.t-m.b);const fx=axes(svg,W,H,m,pts[0][0],pts[pts.length-1][0],[0,.5,1],fy,pct0);const xs=pts.map(r=>fx(r[0]));
+   const sh=pts.map(r=>{const S=r[1]+r[2]+r[3]||1;return [r[1]/S,r[2]/S,r[3]/S]});
+   const band=(a,b,c)=>{const up=sh.map((s,i)=>[xs[i],fy(b(s))]),dn=sh.map((s,i)=>[xs[i],fy(a(s))]).reverse();el(svg,'path',{d:pathOf(up.concat(dn))+'Z',fill:c})};
+   band(s=>0,s=>s[2],css('--l3'));band(s=>s[2],s=>s[2]+s[1],css('--l2'));band(s=>s[2]+s[1],s=>1,css('--q'));
+   hover($('c3'),svg,$('t3'),W,m,xs,i=>{const s=sh[i];return `${pts[i][0]}<br>QQQ <b>${pct0(s[0])}</b><br>QLD <b>${pct0(s[1])}</b><br>TQQQ <b>${pct0(s[2])}</b>`});}
+}
+
+function status(){
+  const rows=D.rows,r=rows[rows.length-1],[d,px,m2,m1]=r;let ath=0,athd='';for(const x of rows)if(x[1]>=ath){ath=x[1];athd=x[0]}
+  const g=(a,b)=>((a/b-1)*100).toFixed(1)+'%';
+  const k=px>=m2?'Q':(px>=m1?'L2':'L3');const nm={Q:'QQQ',L2:'QLD',L3:'TQQQ'},cv={Q:'--q',L2:'--l2',L3:'--l3'};
+  $('nowd').textContent=`${d} 종가 기준 · 매일 아침 7시(한국 시간)에 자동 갱신`+(D.meta.updated?` (마지막 갱신 ${new Date(D.meta.updated).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})})`:'');
+  const b=document.createElement('b');b.textContent=nm[k];b.style.background=css(cv[k]);
+  $('pick').innerHTML='<span>지금 적립할 종목</span>';$('pick').appendChild(b);
+  const isAth=d===athd;
+  const C=[[px>=m2,'QQQ 매수: QQQ ≥ 200일선',`QQQ $${px.toFixed(2)} · 200일선 $${m2.toFixed(2)} · 차이 ${g(px,m2)}`],
+   [px<m2&&px>=m1,'QLD 매수: 1000일선 ≤ QQQ &lt; 200일선',`200일선 대비 ${g(px,m2)} · 1000일선 대비 ${g(px,m1)}`],
+   [px<m1,'TQQQ 매수: QQQ &lt; 1000일선',`QQQ $${px.toFixed(2)} · 1000일선 $${m1.toFixed(2)} · 차이 ${g(px,m1)}`],
+   [isAth,'스위칭: QQQ 종가 신고가',`최고 종가 $${ath.toFixed(2)} (${athd}) · 고점 대비 ${g(px,ath)}`]];
+  $('chk').innerHTML=C.map(c=>`<div class="ck"><div class="st ${c[0]?'y':'n'}">${c[0]?'✓ 충족':'✗ 아님'}</div><div>${c[1]}</div><small>${c[2]}</small></div>`).join('');
+}
+function run(){
+  const st=$('st').value,amt=Math.max(1,+$('amt').value||100);
+  res=backtest(st,amt);const r=res;const diff=r.S/r.B-1;const y=st.slice(0,4);
+  $('hd').textContent=`${y}년부터 매달 적립했다면 이평선 전략이 QQQ만 산 것보다 ${diff>=0?Math.round(diff*100)+'% 더':Math.round(-diff*100)+'% 덜'} 불었어요`;
+  const F=[['key','전략 평가액',won(r.S),`원금 대비 ${(r.S/r.inv).toFixed(1)}배`],
+   ['','QQQ만 적립',won(r.B),`원금 대비 ${(r.B/r.inv).toFixed(1)}배`],
+   ['','넣은 원금',won(r.inv),`${r.out.length?Math.round(r.inv/amt):0}개월`],
+   ['','연환산 수익률(IRR)',`${(r.irrS*100).toFixed(1)}%`,`QQQ만 ${(r.irrB*100).toFixed(1)}%`],
+   ['','계좌 최대 하락',pct0(r.mddS),`QQQ만 ${pct0(r.mddB)} · ${r.mddSd.slice(0,7)}`]];
+  $('figs').innerHTML=F.map(f=>`<div class="fig ${f[0]}"><span>${f[1]}</span><b>${f[2]}</b><small>${f[3]}</small></div>`).join('');
+  $('tb').tBodies[0].innerHTML=r.sw.length?r.sw.map(s=>`<tr><td>${s[0]}</td><td>${won(s[1])}</td><td>${s[2]<.01?(s[2]*100).toFixed(1)+'%':pct0(s[2])}</td></tr>`).join(''):'<tr><td colspan="3">이 기간엔 스위칭이 없었어요</td></tr>';
+  const m=D.meta;
+  $('asm').innerHTML=[
+   `시세: 야후 파이낸스 일별 종가, ${m.last}까지. 수익률은 배당 재투자를 반영한 수정주가 기준이고, 신호(이평선·신고가)는 QQQ 종가로 판단해요.`,
+   `매달 첫 거래일에 전날 종가 기준 신호로 종목을 고르고 그날 종가에 사요. 신고가는 종가 기준으로 매일 확인해 그날 종가에 바꿔요.`,
+   `이 기간 매수 횟수: QQQ ${r.buys.Q}번, QLD ${r.buys.L2}번, TQQQ ${r.buys.L3}번.`,
+   `실제 ETF가 없던 기간은 QQQ 하루 수익률에 배수를 곱하고 연 ${(m.drag2*100).toFixed(1)}%(2배)·${(m.drag3*100).toFixed(1)}%(3배)를 빼서 만들었어요. 이 차감률은 실제 QLD(${m.qld_real_from}~)·TQQQ(${m.tqqq_real_from}~)와 누적 수익이 맞도록 맞춘 값이에요. 2000년대 초는 금리가 높아 실제 비용이 더 컸을 수 있어서, 2010년 이전 시작 결과는 전략에 다소 유리하게 나와요.`,
+   `QQQ 상장(${m.qqq_real_from}) 전 이평선은 나스닥100 지수로 이어 붙여 계산했어요.`,
+   `세금(해외주식 양도세 22%, 스위칭 때 차익 실현), 매매 수수료, 환전 비용, 환율 변동은 넣지 않았어요. 실제로는 스위칭할 때마다 세금이 나가서 전략 쪽 결과가 이보다 낮아져요.`,
+   `과거 결과예요. 앞으로 같은 결과가 난다는 보장은 없고, 레버리지 ETF는 횡보·급락장에서 원금이 크게 줄 수 있어요.`
+  ].map(t=>`<li>${t}</li>`).join('');
+  draw();
+}
+const opts=[['2000-01','2000년 1월 (닷컴 고점)'],['2003-01','2003년 1월'],['2007-11','2007년 11월 (금융위기 직전)'],['2010-03','2010년 3월 (TQQQ 상장 후)'],['2015-01','2015년 1월'],['2020-01','2020년 1월'],['2022-01','2022년 1월'],['2024-01','2024년 1월']];
+$('st').innerHTML=opts.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('');$('st').value='2010-03';
+$('st').onchange=run;$('amt').oninput=run;
+const ro=new ResizeObserver(()=>draw());ro.observe($('c2'));
+new MutationObserver(()=>draw()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{D=j;$('load').remove();status();run()}).catch(e=>{$('load').textContent='데이터를 불러오지 못했어요: '+e.message});
+window.drawStrategy=draw;
+}
