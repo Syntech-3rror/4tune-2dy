@@ -9,7 +9,7 @@ import sys
 import time
 import urllib.request
 
-UA = {"User-Agent": "Mozilla/5.0 (compatible; qqq-ma-strategy/1.0)"}
+UA = {"User-Agent": "Mozilla/5.0 (compatible; money-board/1.0)"}
 DRAG2, DRAG3 = 0.0323, 0.0505
 START = "1999-01-01"
 
