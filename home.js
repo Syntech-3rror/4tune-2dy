@@ -11,6 +11,9 @@ window.renderHome=()=>{
   const S=window.signalInfo&&signalInfo();
   if(S){const c={QQQ:'--q',QLD:'--l2',TQQQ:'--l3'}[S.name];$('h-sig').querySelector('.num').innerHTML=`<span class="tag" style="background:var(${c})">${S.name}</span>`;
     $('h-sig').querySelector('small').textContent=`QQQ $${S.px.toFixed(2)} · 200일선 ${pc(S.px/S.m2-1)} · 신고가 ${pc(S.px/S.ath-1)}`;}
+  const Q=window.qldWeekly&&qldWeekly();
+  if(Q){const z={above:['대기','--mut'],between:['매수 구간','--l2'],below:['강한 매수','--l3']}[Q.zone];$('h-qw').querySelector('.num').innerHTML=`<span class="tag" style="background:var(${z[1]})">${z[0]}</span>`;
+    $('h-qw').querySelector('small').textContent=`QLD $${Q.close.toFixed(2)} · 120주선 ${pc(Q.close/Q.ma120-1)} · 200주선 ${pc(Q.close/Q.ma200-1)}`}
   const B=window.budgetSummary&&budgetSummary();
   if(!B){return}
   // 이번 달 지출

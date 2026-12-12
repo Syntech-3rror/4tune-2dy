@@ -56,6 +56,30 @@ def quote(sym):
             "time": time.strftime("%Y-%m-%d", time.gmtime(m.get("regularMarketTime", 0) + m.get("gmtoffset", 0)))}
 
 
+def qld_weekly(daily):
+    """QLD 주봉(그 주 마지막 거래일 종가)과 120주선·200주선. 마지막 봉은 진행 중인 주일 수 있다."""
+    import datetime as _dt
+    wk = {}
+    for d in sorted(daily):
+        y, w_, _ = _dt.date.fromisoformat(d).isocalendar()
+        wk[(y, w_)] = (d, daily[d][0])
+    w = [wk[k] for k in sorted(wk)]
+    ser, hist, cur = [], [], None
+    for i in range(len(w)):
+        if i < 199:
+            continue
+        c = w[i][1]
+        m120 = sum(x[1] for x in w[i - 119:i + 1]) / 120
+        m200 = sum(x[1] for x in w[i - 199:i + 1]) / 200
+        z = "above" if c >= m120 else ("between" if c >= m200 else "below")
+        if z != cur:
+            hist.append([w[i][0], z, round(c, 2)])
+            cur = z
+        ser.append([w[i][0], round(c, 3), round(m120, 3), round(m200, 3)])
+    d, c, m120, m200 = ser[-1]
+    return {"date": d, "close": c, "ma120": m120, "ma200": m200, "zone": cur, "series": ser[-260:], "changes": hist[-20:]}
+
+
 def zone(r):
     return "Q" if r[1] >= r[2] else ("L2" if r[1] >= r[3] else "L3")
 
@@ -110,6 +134,11 @@ def main(path):
         except Exception as e:  # noqa: BLE001
             print(f"{q} 시세 실패: {e}", file=sys.stderr)
     try:
+        qw = qld_weekly(qld)
+    except Exception as e:  # noqa: BLE001
+        print(f"QLD 주봉 실패: {e}", file=sys.stderr)
+        qw = None
+    try:
         prev = json.load(open(path))["meta"]
     except Exception:  # noqa: BLE001
         prev = {}
@@ -120,6 +149,9 @@ def main(path):
         alert.append(f"살 종목이 {prev['signal']} → {signal}로 바뀌었어요 ({last[0]} 종가 ${last[1]:.2f}, 200일선 ${last[2]:.2f}, 1000일선 ${last[3]:.2f}).")
     if ath_d == last[0] and prev.get("ath_date") != last[0]:
         alert.append(f"QQQ 종가 신고가예요 ({last[0]} ${last[1]:.2f}). 전략대로면 QLD·TQQQ를 전부 QQQ로 바꿀 날이에요.")
+    zn = {"above": "120주선 위(대기)", "between": "120주선 아래(매수 구간)", "below": "200주선 아래(강한 매수 구간)"}
+    if qw and prev.get("qldw_zone") and prev["qldw_zone"] != qw["zone"]:
+        alert.append(f"QLD 주봉이 {zn[prev['qldw_zone']]} → {zn[qw['zone']]}로 바뀌었어요 (QLD ${qw['close']:.2f}, 120주선 ${qw['ma120']:.2f}, 200주선 ${qw['ma200']:.2f}).")
     if alert:
         with open("signal_alert.md", "w") as f:
             f.write("\n\n".join(alert) + "\n\n앱: https://syntech-3rror.github.io/4tune-2dy/#invest\n")
@@ -127,7 +159,8 @@ def main(path):
         "meta": {"qld_real_from": qld_from, "tqqq_real_from": tqqq_from, "qqq_real_from": qqq_from,
                  "drag2": DRAG2, "drag3": DRAG3, "last": rows[-1][0],
                  "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                 "signal": signal, "ath": ath, "ath_date": ath_d},
+                 "signal": signal, "ath": ath, "ath_date": ath_d, "qldw_zone": qw["zone"] if qw else prev.get("qldw_zone")},
+        "qldw": qw,
         "quotes": quotes,
         "changes": changes[-40:],
         "cols": ["d", "px", "m200", "m1000", "rQ", "rL2", "rL3"],

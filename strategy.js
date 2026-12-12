@@ -129,6 +129,33 @@ function status(){
   $('chk').innerHTML=C.map((c,i)=>`<div class="ck${c[0]?' on':''}"><div class="st ${c[0]?'y':'n'}">${c[0]?'✓ ':''}${nm[i]}</div><div>${c[1]}</div><small>${c[2]}</small></div>`).join('');
   if(D.changes)$('hist').innerHTML=D.changes.slice(-8).reverse().map(c=>`<tr><td>${c[0]}</td><td><span class="tag t-${c[1]}">${c[1]}</span></td><td>$${(+c[2]).toFixed(2)}</td></tr>`).join('');
 }
+
+const QZ={above:['대기','120주선 위','--mut'],between:['매수 구간','120주선 아래','--l2'],below:['강한 매수 구간','200주선 아래','--l3']};
+window.qldWeekly=()=>D&&D.qldw;
+function drawQW(){
+  const Q=D&&D.qldw,box=$('qw');if(!Q||!box)return;
+  const g=(a,b)=>((a/b-1)*100).toFixed(1)+'%',z=QZ[Q.zone];
+  const lines=Q.zone==='above'?[`QLD가 <b>$${Q.ma120.toFixed(2)}</b>(${g(Q.ma120,Q.close)}) 아래로 주봉 마감하면 매수 구간이에요.`,`200주선 <b>$${Q.ma200.toFixed(2)}</b>(${g(Q.ma200,Q.close)}) 아래면 더 강한 매수 구간이에요.`]
+   :Q.zone==='between'?[`120주선 $${Q.ma120.toFixed(2)} 아래(${g(Q.close,Q.ma120)})라 매수 구간이에요.`,`200주선 <b>$${Q.ma200.toFixed(2)}</b>(${g(Q.ma200,Q.close)})까지 내려가면 더 강한 매수 구간이에요.`]
+   :[`200주선 $${Q.ma200.toFixed(2)}보다도 ${g(Q.close,Q.ma200)} 아래예요. 가장 강한 매수 구간이에요.`];
+  const nm={above:'대기',between:'매수',below:'강한 매수'};
+  box.innerHTML=`<div class="pick"><span>지금</span><b style="background:var(${z[2]})">${z[0]}</b><small>${Q.date} 주봉 종가 기준(이번 주는 금요일 종가로 확정) · QLD $${Q.close.toFixed(2)} · 120주선 $${Q.ma120.toFixed(2)} · 200주선 $${Q.ma200.toFixed(2)}</small></div>
+   <ul class="nowl">${lines.map(t=>`<li>${t}</li>`).join('')}</ul>
+   <div class="leg"><span><i class="ln" style="background:var(--ink)"></i>QLD 주봉 종가</span><span><i class="ln" style="background:var(--l2)"></i>120주선</span><span><i class="ln" style="background:var(--l3)"></i>200주선</span><span><i style="background:var(--l2t)"></i>120주선 아래</span></div>
+   <div class="chart" id="qwc"><svg id="qws"></svg><div class="tip" id="qwt"></div></div>
+   <details><summary class="note">구간이 바뀐 기록</summary><table><tbody>${Q.changes.slice().reverse().map(c=>`<tr><td>${c[0]}</td><td>${nm[c[1]]}</td><td>$${(+c[2]).toFixed(2)}</td></tr>`).join('')}</tbody></table></details>`;
+  const svg=$('qws'),W=svg.clientWidth||340,H=Math.max(200,Math.min(300,W*.45)),m={l:44,r:10,t:10,b:24};svg.setAttribute('height',H);
+  const S=Q.series,vals=S.flatMap(r=>[r[1],r[2],r[3]]),lo=Math.min(...vals)*.9,hi=Math.max(...vals)*1.05,L=Math.log;
+  const fy=v=>H-m.b-(L(v)-L(lo))/(L(hi)-L(lo))*(H-m.t-m.b);const ys=[10,20,30,50,70,100,150].filter(v=>v>=lo&&v<=hi);
+  const fx=axes(svg,W,H,m,S[0][0],S[S.length-1][0],ys,fy,v=>'$'+v);const xs=S.map(r=>fx(r[0]));
+  let zz='',s0=null;
+  S.forEach((r,i)=>{const inz=r[1]<r[2];if(inz&&s0===null)s0=i;if((!inz||i===S.length-1)&&s0!==null){const e=inz?i:i-1;zz+=`<rect x="${xs[s0]}" width="${Math.max(2,xs[e]-xs[s0])}" y="${m.t}" height="${H-m.t-m.b}" fill="${css('--l2t')}"/>`;s0=null}});
+  const gz=document.createElementNS(NS,'g');gz.innerHTML=zz;svg.insertBefore(gz,svg.firstChild);
+  el(svg,'path',{d:pathOf(S.map((r,i)=>[xs[i],fy(r[3])])),fill:'none',stroke:css('--l3'),'stroke-width':2});
+  el(svg,'path',{d:pathOf(S.map((r,i)=>[xs[i],fy(r[2])])),fill:'none',stroke:css('--l2'),'stroke-width':2});
+  el(svg,'path',{d:pathOf(S.map((r,i)=>[xs[i],fy(r[1])])),fill:'none',stroke:css('--ink'),'stroke-width':1.5});
+  hover($('qwc'),svg,$('qwt'),W,m,xs,i=>{const r=S[i];return `${r[0]} 주<br>QLD <b>$${r[1].toFixed(2)}</b><br>120주선 <b>$${r[2].toFixed(2)}</b><br>200주선 <b>$${r[3].toFixed(2)}</b>`});
+}
 function run(){
   const st=$('st').value||'2010-03',amt=Math.max(1,+$('amt').value||100),tx=$('tax').checked;
   try{localStorage.setItem('bt',JSON.stringify({st,amt,tx}))}catch(e){}
@@ -164,6 +191,6 @@ $('st').onchange=run;$('amt').oninput=run;$('tax').onchange=run;
 const ro=new ResizeObserver(()=>draw());ro.observe($('c2'));
 new MutationObserver(()=>draw()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
-fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{D=j;window.MARKET=j;$('load').remove();$('st').max=j.meta.last.slice(0,7);status();run();dispatchEvent(new Event('market'))}).catch(e=>{$('load').textContent='데이터를 불러오지 못했어요: '+e.message});
-window.drawStrategy=draw;
+fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{D=j;window.MARKET=j;$('load').remove();$('st').max=j.meta.last.slice(0,7);status();run();drawQW();dispatchEvent(new Event('market'))}).catch(e=>{$('load').textContent='데이터를 불러오지 못했어요: '+e.message});
+window.drawStrategy=()=>{draw();drawQW()};
 }
