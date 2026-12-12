@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
   pages: write
   id-token: write
 
@@ -37,10 +38,15 @@ jobs:
             git commit -m "시세 갱신 $(python -c "import json;print(json.load(open('data.json'))['meta']['last'])")"
             git push
           fi
+      - name: 신호가 바뀌면 알림(이슈)
+        if: github.event_name != 'push' && hashFiles('signal_alert.md') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue create --title "QQQ 전략 신호 $(date -u +%Y-%m-%d)" --body-file signal_alert.md
       - name: 공개할 파일만 모으기
         run: |
           mkdir _site
-          cp -r index.html style.css strategy.js budget.js sw.js manifest.webmanifest data.json icons _site/
+          cp -r index.html style.css strategy.js budget.js home.js sw.js manifest.webmanifest data.json icons _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

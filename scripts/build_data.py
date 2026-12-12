@@ -40,6 +40,26 @@ def fetch(sym):
     return out, time.strftime("%Y-%m-%d", time.gmtime(j["meta"]["firstTradeDate"] + off))
 
 
+QUOTES = ["QQQ", "QLD", "TQQQ", "VOO", "SPY", "SOXL", "NVDA", "BTC-USD", "KRW=X"]
+NAMES = {"Q": "QQQ", "L2": "QLD", "L3": "TQQQ"}
+
+
+def quote(sym):
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range=5d&interval=1d"
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
+        j = json.load(r)["chart"]["result"][0]
+    m = j["meta"]
+    closes = [c for c in j["indicators"]["quote"][0]["close"] if c is not None]
+    prev = closes[-2] if len(closes) > 1 else m.get("chartPreviousClose")
+    px = m.get("regularMarketPrice") or closes[-1]
+    return {"price": round(px, 4), "chg": round(px / prev - 1, 5) if prev else None,
+            "time": time.strftime("%Y-%m-%d", time.gmtime(m.get("regularMarketTime", 0) + m.get("gmtoffset", 0)))}
+
+
+def zone(r):
+    return "Q" if r[1] >= r[2] else ("L2" if r[1] >= r[3] else "L3")
+
+
 def main(path):
     qqq, qqq_from = fetch("QQQ")
     ndx, _ = fetch("^NDX")
@@ -72,10 +92,44 @@ def main(path):
         r3 = tqqq[d][1] / tqqq[p][1] - 1 if d in tqqq and p in tqqq else 3 * rq - DRAG3 / 252
         rows.append([d, round(px[i], 3), round(ma(200, i), 3), round(ma(1000, i), 3),
                      round(rq, 6), round(r2, 6), round(r3, 6)])
+    # 신호 기록: 살 종목 구간이 바뀐 날과 QQQ 종가 신고가(레버리지 → QQQ 스위칭) 날
+    changes, cur, ath = [], None, 0
+    for r in rows:
+        z = zone(r)
+        if z != cur:
+            changes.append([r[0], NAMES[z], r[1]])
+            cur = z
+    ath_d = None
+    for r in rows:
+        if r[1] >= ath:
+            ath, ath_d = r[1], r[0]
+    quotes = {}
+    for q in QUOTES:
+        try:
+            quotes[q] = quote(q)
+        except Exception as e:  # noqa: BLE001
+            print(f"{q} 시세 실패: {e}", file=sys.stderr)
+    try:
+        prev = json.load(open(path))["meta"]
+    except Exception:  # noqa: BLE001
+        prev = {}
+    last = rows[-1]
+    signal = NAMES[zone(last)]
+    alert = []
+    if prev.get("signal") and prev["signal"] != signal:
+        alert.append(f"살 종목이 {prev['signal']} → {signal}로 바뀌었어요 ({last[0]} 종가 ${last[1]:.2f}, 200일선 ${last[2]:.2f}, 1000일선 ${last[3]:.2f}).")
+    if ath_d == last[0] and prev.get("ath_date") != last[0]:
+        alert.append(f"QQQ 종가 신고가예요 ({last[0]} ${last[1]:.2f}). 전략대로면 QLD·TQQQ를 전부 QQQ로 바꿀 날이에요.")
+    if alert:
+        with open("signal_alert.md", "w") as f:
+            f.write("\n\n".join(alert) + "\n\n앱: https://syntech-3rror.github.io/4tune-2dy/#invest\n")
     data = {
         "meta": {"qld_real_from": qld_from, "tqqq_real_from": tqqq_from, "qqq_real_from": qqq_from,
                  "drag2": DRAG2, "drag3": DRAG3, "last": rows[-1][0],
-                 "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())},
+                 "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                 "signal": signal, "ath": ath, "ath_date": ath_d},
+        "quotes": quotes,
+        "changes": changes[-40:],
         "cols": ["d", "px", "m200", "m1000", "rQ", "rL2", "rL3"],
         "rows": rows,
     }

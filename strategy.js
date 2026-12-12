@@ -8,23 +8,31 @@ const won=x=>{x=Math.round(x);if(x>=10000){const e=Math.floor(x/10000),m=x%10000
 const pct=x=>(x>=0?'+':'')+(x*100).toFixed(1)+'%';
 const pct0=x=>(x*100).toFixed(0)+'%';
 
-function backtest(startYM,amt){
-  const rows=D.rows,n=rows.length;let vQ=0,v2=0,v3=0,b=0,inv=0,ath=-1,lastM='';
+function backtest(startYM,amt,tax){
+  const rows=D.rows,n=rows.length;let vQ=0,v2=0,v3=0,b=0,inv=0,ath=-1,lastM='',c23=0,gy='',gSum=0,taxed=0,taxPaid=0;
   const out=[],flows=[],sw=[],buys={Q:0,L2:0,L3:0};let pS=0,mddS=0,pB=0,mddB=0,mddSd='',mddBd='';
   for(let i=0;i<n;i++){const [d,px,m2,m1,rQ,r2,r3]=rows[i];
     if(i>0){vQ*=1+rQ;v2*=1+r2;v3*=1+r3;b*=1+rQ;}
     const ym=d.slice(0,7);
     if(ym>=startYM&&ym!==lastM&&i>0){lastM=ym;const p=rows[i-1];
       const k=p[1]>=p[2]?'Q':(p[1]>=p[3]?'L2':'L3');
-      if(k==='Q')vQ+=amt;else if(k==='L2')v2+=amt;else v3+=amt;buys[k]++;
+      if(k==='Q')vQ+=amt;else if(k==='L2'){v2+=amt;c23+=amt}else{v3+=amt;c23+=amt}buys[k]++;
       b+=amt;inv+=amt;flows.push(amt);}
-    if(px>ath){if(ath>0&&(v2+v3)>0){sw.push([d,v2+v3,(v2+v3)/(vQ+v2+v3)]);vQ+=v2+v3;v2=0;v3=0;}ath=px;}
+    if(px>ath){if(ath>0&&(v2+v3)>0){let t=0;if(tax){const y=d.slice(0,4);if(y!==gy){gy=y;gSum=0;taxed=0}gSum+=(v2+v3)-c23;const tb=Math.max(0,gSum-250);t=Math.max(0,(tb-taxed)*0.22);taxed=Math.max(taxed,tb);taxPaid+=t}
+      sw.push([d,v2+v3,(v2+v3)/(vQ+v2+v3),t]);vQ+=v2+v3-t;v2=0;v3=0;c23=0;}ath=px;}
     if(inv>0){const S=vQ+v2+v3;pS=Math.max(pS,S);if(S/pS-1<mddS){mddS=S/pS-1;mddSd=d}pB=Math.max(pB,b);if(b/pB-1<mddB){mddB=b/pB-1;mddBd=d}
       out.push([d,vQ,v2,v3,b,inv,i]);}
   }
   const L=out[out.length-1],S=L[1]+L[2]+L[3];
   const irr=f=>{let lo=-0.9,hi=1;const N=flows.length;for(let k=0;k<100;k++){const m=(lo+hi)/2;let v=0;for(let j=0;j<N;j++)v+=amt*Math.pow(1+m,(N-j)/12);v>f?hi=m:lo=m}return (lo+hi)/2};
-  return {out,sw,buys,inv:L[5],S,B:L[4],irrS:irr(S),irrB:irr(L[4]),mddS,mddB,mddSd,mddBd};
+  // 연도별 수익률(간이 Modified Dietz: (말-초-납입)/(초+납입/2))
+  const yr=[];let cur=null;
+  for(const r of out){const y=r[0].slice(0,4),S=r[1]+r[2]+r[3];
+    if(!cur||cur.y!==y){if(cur)yr.push(cur);cur={y,s0:cur?cur.s1:0,b0:cur?cur.b1:0,i0:cur?cur.i1:0}}
+    cur.s1=S;cur.b1=r[4];cur.i1=r[5];}
+  if(cur)yr.push(cur);
+  const years=yr.map(c=>{const f=c.i1-c.i0;return {y:c.y,rS:(c.s1-c.s0-f)/(c.s0+f/2||1),rB:(c.b1-c.b0-f)/(c.b0+f/2||1),S:c.s1,B:c.b1}});
+  return {out,sw,buys,inv:L[5],S,B:L[4],irrS:irr(S),irrB:irr(L[4]),mddS,mddB,mddSd,mddBd,years,taxPaid};
 }
 
 function axes(svg,W,H,m,x0,x1,ys,fy,fmt){
@@ -89,31 +97,53 @@ function draw(){
    hover($('c3'),svg,$('t3'),W,m,xs,i=>{const s=sh[i];return `${pts[i][0]}<br>QQQ <b>${pct0(s[0])}</b><br>QLD <b>${pct0(s[1])}</b><br>TQQQ <b>${pct0(s[2])}</b>`});}
 }
 
+function nextBuyDay(last){const d=new Date(last+'T12:00:00Z');let y=d.getUTCFullYear(),m=d.getUTCMonth()+1;if(m>11){m=0;y++}
+  const t=new Date(Date.UTC(y,m,1));while([0,6].includes(t.getUTCDay())||t.getUTCMonth()===0&&t.getUTCDate()===1)t.setUTCDate(t.getUTCDate()+1);return t.toISOString().slice(0,10)}
+function signalInfo(){
+  const rows=D.rows,r=rows[rows.length-1],[d,px,m2,m1]=r;
+  const ath=D.meta.ath||Math.max(...rows.map(x=>x[1])),athd=D.meta.ath_date||'';
+  const k=px>=m2?'Q':(px>=m1?'L2':'L3');
+  return {d,px,m2,m1,ath,athd,k,name:{Q:'QQQ',L2:'QLD',L3:'TQQQ'}[k],next:nextBuyDay(d)};
+}
+window.signalInfo=()=>D&&signalInfo();
 function status(){
-  const rows=D.rows,r=rows[rows.length-1],[d,px,m2,m1]=r;let ath=0,athd='';for(const x of rows)if(x[1]>=ath){ath=x[1];athd=x[0]}
+  const S=signalInfo(),{d,px,m2,m1,ath,athd,k}=S;
   const g=(a,b)=>((a/b-1)*100).toFixed(1)+'%';
-  const k=px>=m2?'Q':(px>=m1?'L2':'L3');const nm={Q:'QQQ',L2:'QLD',L3:'TQQQ'},cv={Q:'--q',L2:'--l2',L3:'--l3'};
-  $('nowd').textContent=`${d} 종가 기준 · 매일 아침 7시(한국 시간)에 자동 갱신`+(D.meta.updated?` (마지막 갱신 ${new Date(D.meta.updated).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})})`:'');
-  const b=document.createElement('b');b.textContent=nm[k];b.style.background=css(cv[k]);
-  $('pick').innerHTML='<span>지금 적립할 종목</span>';$('pick').appendChild(b);
-  const isAth=d===athd;
-  const C=[[px>=m2,'QQQ 매수: QQQ ≥ 200일선',`QQQ $${px.toFixed(2)} · 200일선 $${m2.toFixed(2)} · 차이 ${g(px,m2)}`],
-   [px<m2&&px>=m1,'QLD 매수: 1000일선 ≤ QQQ &lt; 200일선',`200일선 대비 ${g(px,m2)} · 1000일선 대비 ${g(px,m1)}`],
-   [px<m1,'TQQQ 매수: QQQ &lt; 1000일선',`QQQ $${px.toFixed(2)} · 1000일선 $${m1.toFixed(2)} · 차이 ${g(px,m1)}`],
-   [isAth,'스위칭: QQQ 종가 신고가',`최고 종가 $${ath.toFixed(2)} (${athd}) · 고점 대비 ${g(px,ath)}`]];
-  $('chk').innerHTML=C.map(c=>`<div class="ck"><div class="st ${c[0]?'y':'n'}">${c[0]?'✓ 충족':'✗ 아님'}</div><div>${c[1]}</div><small>${c[2]}</small></div>`).join('');
+  const cv={Q:'--q',L2:'--l2',L3:'--l3'};
+  const up=D.meta.updated?new Date(D.meta.updated).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+  $('nowd').textContent=`${d} 종가 기준 · 매일 아침 7시 자동 갱신${up?` (마지막 ${up})`:''}`;
+  const b=document.createElement('b');b.textContent=S.name;b.style.background=css(cv[k]);
+  $('pick').innerHTML='<span>이번 달 적립 종목</span>';$('pick').appendChild(b);
+  const sm=document.createElement('small');sm.textContent=`다음 적립일 ${S.next} · 그 전날 종가로 다시 판단`;$('pick').appendChild(sm);
+  // 신호가 바뀌는 가격
+  const lines=[];
+  if(k==='Q')lines.push(`QQQ가 <b>$${m2.toFixed(2)}</b>(${g(m2,px)}) 아래로 내려가면 QLD로 바뀌어요.`);
+  if(k==='L2'){lines.push(`QQQ가 <b>$${m2.toFixed(2)}</b>(${g(m2,px)}) 위로 올라가면 QQQ로 바뀌어요.`);lines.push(`<b>$${m1.toFixed(2)}</b>(${g(m1,px)}) 아래로 내려가면 TQQQ로 바뀌어요.`)}
+  if(k==='L3')lines.push(`QQQ가 <b>$${m1.toFixed(2)}</b>(${g(m1,px)}) 위로 올라가면 QLD로 바뀌어요.`);
+  lines.push(d===athd?`오늘이 종가 신고가예요. 전략대로면 QLD·TQQQ를 전부 QQQ로 바꾸는 날이에요.`:`신고가 $${ath.toFixed(2)}(${athd})까지 ${g(ath,px)} 남았어요. 넘는 날 QLD·TQQQ를 전부 QQQ로 바꿔요.`);
+  $('nowl').innerHTML=lines.map(t=>`<li>${t}</li>`).join('');
+  const C=[[px>=m2,'QQQ ≥ 200일선',`QQQ $${px.toFixed(2)} · 200일선 $${m2.toFixed(2)} · ${g(px,m2)}`],
+   [px<m2&&px>=m1,'1000일선 ≤ QQQ &lt; 200일선',`200일선 대비 ${g(px,m2)} · 1000일선 대비 ${g(px,m1)}`],
+   [px<m1,'QQQ &lt; 1000일선',`QQQ $${px.toFixed(2)} · 1000일선 $${m1.toFixed(2)} · ${g(px,m1)}`]];
+  const nm=['QQQ','QLD','TQQQ'];
+  $('chk').innerHTML=C.map((c,i)=>`<div class="ck${c[0]?' on':''}"><div class="st ${c[0]?'y':'n'}">${c[0]?'✓ ':''}${nm[i]}</div><div>${c[1]}</div><small>${c[2]}</small></div>`).join('');
+  if(D.changes)$('hist').innerHTML=D.changes.slice(-8).reverse().map(c=>`<tr><td>${c[0]}</td><td><span class="tag t-${c[1]}">${c[1]}</span></td><td>$${(+c[2]).toFixed(2)}</td></tr>`).join('');
 }
 function run(){
-  const st=$('st').value,amt=Math.max(1,+$('amt').value||100);
-  res=backtest(st,amt);const r=res;const diff=r.S/r.B-1;const y=st.slice(0,4);
-  $('hd').textContent=`${y}년부터 매달 적립했다면 이평선 전략이 QQQ만 산 것보다 ${diff>=0?Math.round(diff*100)+'% 더':Math.round(-diff*100)+'% 덜'} 불었어요`;
+  const st=$('st').value||'2010-03',amt=Math.max(1,+$('amt').value||100),tx=$('tax').checked;
+  try{localStorage.setItem('bt',JSON.stringify({st,amt,tx}))}catch(e){}
+  res=backtest(st,amt,tx);const r=res;const diff=r.S/r.B-1;const y=st.slice(0,4);
+  $('hd').textContent=`${y}년 ${+st.slice(5)}월부터 매달 적립했다면 이평선 전략이 QQQ만 산 것보다 ${diff>=0?Math.round(diff*100)+'% 더':Math.round(-diff*100)+'% 덜'} 불었어요`;
   const F=[['key','전략 평가액',won(r.S),`원금 대비 ${(r.S/r.inv).toFixed(1)}배`],
    ['','QQQ만 적립',won(r.B),`원금 대비 ${(r.B/r.inv).toFixed(1)}배`],
    ['','넣은 원금',won(r.inv),`${r.out.length?Math.round(r.inv/amt):0}개월`],
    ['','연환산 수익률(IRR)',`${(r.irrS*100).toFixed(1)}%`,`QQQ만 ${(r.irrB*100).toFixed(1)}%`],
    ['','계좌 최대 하락',pct0(r.mddS),`QQQ만 ${pct0(r.mddB)} · ${r.mddSd.slice(0,7)}`]];
+  if(tx)F.push(['','낸 양도세(추정)',won(r.taxPaid),'스위칭 때 22%, 연 250만 공제']);
   $('figs').innerHTML=F.map(f=>`<div class="fig ${f[0]}"><span>${f[1]}</span><b>${f[2]}</b><small>${f[3]}</small></div>`).join('');
-  $('tb').tBodies[0].innerHTML=r.sw.length?r.sw.map(s=>`<tr><td>${s[0]}</td><td>${won(s[1])}</td><td>${s[2]<.01?(s[2]*100).toFixed(1)+'%':pct0(s[2])}</td></tr>`).join(''):'<tr><td colspan="3">이 기간엔 스위칭이 없었어요</td></tr>';
+  $('tb').tBodies[0].innerHTML=r.sw.length?r.sw.slice().reverse().map(s=>`<tr><td>${s[0]}</td><td>${won(s[1])}</td><td>${s[2]<.01?(s[2]*100).toFixed(1)+'%':pct0(s[2])}</td>${tx?`<td>${won(s[3])}</td>`:''}</tr>`).join(''):'<tr><td colspan="3">이 기간엔 스위칭이 없었어요</td></tr>';
+  $('tbtax').hidden=!tx;
+  $('yb').innerHTML=r.years.slice().reverse().map(o=>`<tr><td>${o.y}</td><td class="${o.rS>=0?'up':'dn'}">${pct(o.rS)}</td><td class="${o.rB>=0?'up':'dn'}">${pct(o.rB)}</td><td>${(o.rS-o.rB>=0?'+':'')+((o.rS-o.rB)*100).toFixed(1)}%p</td><td>${won(o.S)}</td></tr>`).join('');
   const m=D.meta;
   $('asm').innerHTML=[
    `시세: 야후 파이낸스 일별 종가, ${m.last}까지. 수익률은 배당 재투자를 반영한 수정주가 기준이고, 신호(이평선·신고가)는 QQQ 종가로 판단해요.`,
@@ -121,17 +151,19 @@ function run(){
    `이 기간 매수 횟수: QQQ ${r.buys.Q}번, QLD ${r.buys.L2}번, TQQQ ${r.buys.L3}번.`,
    `실제 ETF가 없던 기간은 QQQ 하루 수익률에 배수를 곱하고 연 ${(m.drag2*100).toFixed(1)}%(2배)·${(m.drag3*100).toFixed(1)}%(3배)를 빼서 만들었어요. 이 차감률은 실제 QLD(${m.qld_real_from}~)·TQQQ(${m.tqqq_real_from}~)와 누적 수익이 맞도록 맞춘 값이에요. 2000년대 초는 금리가 높아 실제 비용이 더 컸을 수 있어서, 2010년 이전 시작 결과는 전략에 다소 유리하게 나와요.`,
    `QQQ 상장(${m.qqq_real_from}) 전 이평선은 나스닥100 지수로 이어 붙여 계산했어요.`,
-   `세금(해외주식 양도세 22%, 스위칭 때 차익 실현), 매매 수수료, 환전 비용, 환율 변동은 넣지 않았어요. 실제로는 스위칭할 때마다 세금이 나가서 전략 쪽 결과가 이보다 낮아져요.`,
+   tx?`양도세: 스위칭 때 QLD·TQQQ 차익에 22%를 매기고 해마다 250만 원을 공제했어요(만원 단위 근사). QQQ는 팔지 않으니 세금이 없어요. 수수료, 환전 비용, 환율 변동은 넣지 않았어요.`:`세금(해외주식 양도세 22%, 스위칭 때 차익 실현), 매매 수수료, 환전 비용, 환율 변동은 넣지 않았어요. 위의 '양도세 반영'을 켜면 세금을 빼고 계산해요.`,
    `과거 결과예요. 앞으로 같은 결과가 난다는 보장은 없고, 레버리지 ETF는 횡보·급락장에서 원금이 크게 줄 수 있어요.`
   ].map(t=>`<li>${t}</li>`).join('');
   draw();
 }
 const opts=[['2000-01','2000년 1월 (닷컴 고점)'],['2003-01','2003년 1월'],['2007-11','2007년 11월 (금융위기 직전)'],['2010-03','2010년 3월 (TQQQ 상장 후)'],['2015-01','2015년 1월'],['2020-01','2020년 1월'],['2022-01','2022년 1월'],['2024-01','2024년 1월']];
-$('st').innerHTML=opts.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('');$('st').value='2010-03';
-$('st').onchange=run;$('amt').oninput=run;
+$('presets').innerHTML=opts.map(o=>`<button class="chip" data-v="${o[0]}">${o[1].replace(/ \(.*\)/,'')}</button>`).join('');
+$('presets').onclick=e=>{const b=e.target.closest('button');if(b){$('st').value=b.dataset.v;run()}};
+{let sv={};try{sv=JSON.parse(localStorage.getItem('bt')||'{}')}catch(e){}$('st').value=sv.st||'2010-03';if(sv.amt)$('amt').value=sv.amt;$('tax').checked=!!sv.tx}
+$('st').onchange=run;$('amt').oninput=run;$('tax').onchange=run;
 const ro=new ResizeObserver(()=>draw());ro.observe($('c2'));
 new MutationObserver(()=>draw()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
-fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{D=j;$('load').remove();status();run()}).catch(e=>{$('load').textContent='데이터를 불러오지 못했어요: '+e.message});
+fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{D=j;window.MARKET=j;$('load').remove();$('st').max=j.meta.last.slice(0,7);status();run();dispatchEvent(new Event('market'))}).catch(e=>{$('load').textContent='데이터를 불러오지 못했어요: '+e.message});
 window.drawStrategy=draw;
 }
