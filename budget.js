@@ -68,11 +68,11 @@ const ymOf=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
 const ymAdd=(ym,k)=>{const [y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+k,1);return ymOf(d)};
 function planRows(){const t=sheet('적립 계산');if(!t)return null;const k=col(t,/구분/),n=col(t,/항목/),a=col(t,/금액/),s=col(t,/시작/),e=col(t,/끝/),r=col(t,/반복/);
   return t.rows.filter(x=>x[k]&&x[n]).map(x=>({kind:String(x[k]).trim(),name:String(x[n]),amt:num(x[a]),start:String(x[s]||'').slice(0,7),end:String(x[e]||'').slice(0,7),rep:String(x[r]||'')}))}
-function planAt(R,ym){let inc=0,exp=0,slack=0,lump=0;const lumps=[];
+function planAt(R,ym){let inc=0,exp=0,slack=0,lump=0,auto=0;const lumps=[];
   for(const x of R){if(isNaN(x.amt))continue;if(x.start&&ym<x.start)continue;if(x.end&&ym>x.end)continue;
     if(x.kind==='목돈'){const hit=/매년/.test(x.rep)?ym.slice(5)===(x.start||ym).slice(5):ym===x.start;if(hit){lump+=x.amt;lumps.push(x)}continue}
-    if(x.kind==='수입')inc+=x.amt;else if(x.kind==='지출')exp+=x.amt;else if(x.kind==='여유')slack+=x.amt}
-  return {inc,exp,slack,lump,lumps,surplus:inc-exp-slack}}
+    if(x.kind==='수입')inc+=x.amt;else if(x.kind==='지출')exp+=x.amt;else if(x.kind==='여유')slack+=x.amt;else if(x.kind==='투자')auto+=x.amt}
+  return {inc,exp,slack,lump,lumps,auto,surplus:inc-exp-slack-auto}}
 function savingPlan(){
   const R=planRows();if(!R)return null;const set=nm=>{const x=R.find(r=>r.kind==='설정'&&r.name.includes(nm));return x?x.amt:NaN};
   const ym=ymOf(new Date()),now=planAt(R,ym),auto=Math.max(0,Math.floor(now.surplus/10)*10);
@@ -88,8 +88,8 @@ function savingPlan(){
     for(const d of D){if(l<=0)break;const p=Math.min(d.used,l);d.used-=p;l-=p;rep+=p}
     if(s<0){let need=-s;for(const d of D.slice().reverse()){const room=(isNaN(d.limit)?0:d.limit)-d.used;const t=Math.min(need,Math.max(0,room));d.used+=t;need-=t}P-=need;s=0}
     for(const d of D){if(s<=0||d.used<=0)continue;const hi=d.rate>=HUR||d.rate>Math.min(...D.map(x=>x.rate));const p=Math.min(d.used,hi?s:s/2);d.used-=p;s-=p;rep+=p;if(!hi)break}
-    P+=s+l;const debt=D.reduce((a,d)=>a+d.used,0);if(!free&&debt<1)free=m;
-    path.push([m,P,debt,s+l,rep]);if(!eta&&!isNaN(goal)&&P>=goal)eta=m;if(eta&&m>='2028-12')break}
+    P+=s+l+A.auto;const debt=D.reduce((a,d)=>a+d.used,0);if(!free&&debt<1)free=m;
+    path.push([m,P,debt,s+l+A.auto,rep]);if(!eta&&!isNaN(goal)&&P>=goal)eta=m;if(eta&&m>='2028-12')break}
   let need=null,needPure=null,retYM=null;
   if(!isNaN(birth)&&!isNaN(goal)){retYM=`${birth+rAge}-12`;const n=(birth+rAge-new Date().getFullYear())*12+(12-new Date().getMonth());const f=Math.pow(1+r,n);const lumpY=R.filter(x=>x.kind==='목돈'&&/매년/.test(x.rep)&&!x.end&&!isNaN(x.amt)).reduce((s,x)=>s+x.amt,0);needPure=n>0?Math.max(0,(goal-(P0||0)*f)*r/(f-1)):null;need=needPure==null?null:Math.max(0,needPure-lumpY/12)}
   const target=set('목표 월 적립');
@@ -142,7 +142,7 @@ function renderFaq(){
    <p class="note">${M.fixed?`매달 ${M.fixed.day}일 ${krw(M.fixed.amt)} 들어오는 걸로 잡혀 있어요. `:''}순자산 탭 '${esc(M.head)}' 열 기준.</p></section>`;
   const S=savingPlan();
   if(S){const n=S.now;h+=`<section class="card"><h3>이번 달 적립 가능액</h3><div class="ch"><b>${man(S.auto)}</b><span>${n.surplus<0?`매달 ${man(-n.surplus)} 모자라요`:''}</span></div>
-   <ul class="list">${S.R.filter(x=>['수입','지출','여유'].includes(x.kind)&&!isNaN(x.amt)&&(!x.start||S.ym>=x.start)&&(!x.end||S.ym<=x.end)).map(x=>`<li><span class="n">${esc(x.name)}</span><span class="r"><b class="${x.kind==='수입'?'up':''}">${x.kind==='수입'?'+':'−'}${man(x.amt)}</b></span></li>`).join('')}</ul>
+   <ul class="list">${S.R.filter(x=>['수입','지출','여유','투자'].includes(x.kind)&&!isNaN(x.amt)&&(!x.start||S.ym>=x.start)&&(!x.end||S.ym<=x.end)).map(x=>`<li><span class="n">${esc(x.name)}</span><span class="r"><b class="${x.kind==='수입'?'up':''}">${x.kind==='수입'?'+':'−'}${man(x.amt)}</b></span></li>`).join('')}</ul>
    <details><summary class="note">생활비 ${man(budgets().reduce((a,x)=>a+x.amt,0)/1e4)} 항목별(1년 평균)</summary><ul class="list">${budgets().map(x=>`<li><span class="n">${esc(x.cat)}</span><span class="r"><b>−${krw(x.amt)}</b></span></li>`).join('')}</ul></details>
    <h3>2028년 말까지 달마다 갚을 돈·투자할 돈 (만원)</h3>
    ${(()=>{const rows=S.path.filter(r=>r[0]<='2028-12').map(r=>{const A=planAt(S.R,r[0]);const kind=A.lumps.length?A.lumps.map(x=>x.name.replace(/\(세후\).*/,'')).join('+')+' 달':'일반 달';return {m:r[0],A,kind,rep:r[4]||0,inv:r[3]||0,debt:r[2]}});
