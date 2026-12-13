@@ -62,7 +62,7 @@ function recat(x,cat,scope){const e={ds:x.ds,amt:Math.round(x.amt),memo:String(x
   render();window.renderSpendList&&renderSpendList();window.renderHome&&renderHome()}
 function allCats(){const c=[...budgets().map(b=>b.cat)];for(const x of spendRows())if(!c.includes(x.cat0))c.push(x.cat0);for(const x of spendRows())if(!c.includes(x.cat))c.push(x.cat);return c.filter(Boolean)}
 // 분류 바꾸기 시트(아래에서 올라오는 창)
-function openRecat(id){const x=spendRows()[id];if(!x)return;const box=$('rcsheet'),same=spendRows().filter(y=>rcNorm(y.memo)&&rcNorm(y.memo)===rcNorm(x.memo)).length;
+function openRecat(x){if(typeof x==='number')x=spendRows()[x];if(!x)return;const box=$('rcsheet'),same=spendRows().filter(y=>rcNorm(y.memo)&&rcNorm(y.memo)===rcNorm(x.memo)).length;
   box.innerHTML=`<div class="rc-in" role="dialog" aria-modal="true" aria-label="분류 바꾸기"><div class="rc-grab"></div>
    <div class="rc-h"><b>${esc(x.memo||x.cat)}</b><span>${x.date.getMonth()+1}월 ${x.date.getDate()}일 · ${won(x.amt)}${x.pay?' · '+esc(rcPay(x.pay)):''}</span></div>
    ${same>1?`<label class="rc-all"><input type="checkbox" id="rcall"> '${esc(String(x.memo).slice(0,18))}' 결제 ${same}건 모두 바꾸기<small>앞으로 들어올 결제에도 적용돼요</small></label>`:''}
@@ -89,10 +89,10 @@ window.renderSpendList=()=>{const box=$('slist');if(!box||$('tab-spend').hidden)
   let h='',cur='',shown=L.slice(0,SL.n);const W='일월화수목금토';
   const dayTot={};for(const x of L)dayTot[x.ds]=(dayTot[x.ds]||0)+x.amt;
   for(const x of shown){if(x.ds!==cur){if(cur)h+='</ul>';cur=x.ds;h+=`<div class="sl-d"><b>${x.date.getMonth()+1}월 ${x.date.getDate()}일 (${W[x.date.getDay()]})</b><span>${krw(dayTot[cur])}</span></div><ul class="sl-ul">`}
-    h+=`<li data-id="${x.id}"><span class="n">${esc(x.memo||x.cat)}<small><i class="sl-cat${x.recat?' rc':''}">${esc(x.cat)}</i>${x.pay?' · '+esc(rcPay(x.pay)):''}${x.live?' · 알림':''}</small></span><b class="${x.amt<0?'up':''}">${won(x.amt)}</b><span class="sl-go">›</span></li>`}
+    h+=`<li data-i="${shown.indexOf(x)}"><span class="n">${esc(x.memo||x.cat)}<small><i class="sl-cat${x.recat?' rc':''}">${esc(x.cat)}</i>${x.pay?' · '+esc(rcPay(x.pay)):''}${x.live?' · 알림':''}</small></span><b class="${x.amt<0?'up':''}">${won(x.amt)}</b><span class="sl-go">›</span></li>`}
   if(cur)h+='</ul>';
   box.innerHTML=(h||'<p class="note">맞는 내역이 없어요.</p>')+(L.length>SL.n?`<button class="btn ghost sl-more" id="sl-more">더 보기 (${(L.length-SL.n).toLocaleString('ko-KR')}건 남음)</button>`:'');
-  box.querySelectorAll('li[data-id]').forEach(li=>li.onclick=()=>openRecat(+li.dataset.id));
+  box.querySelectorAll('li[data-i]').forEach(li=>li.onclick=()=>openRecat(shown[+li.dataset.i]));
   if($('sl-more'))$('sl-more').onclick=()=>{SL.n+=300;renderSpendList()}};
 window.openSpend=()=>{if(!loaded){loaded=true;load()}renderSpendList()};
 // 뱅샐(지출 탭) + 폰 알림(알림 지출 탭). 알림은 뱅샐 마지막 날짜 이후 것만, 마지막 날은 같은 금액이 없을 때만 더함
@@ -449,6 +449,7 @@ function render(){
   $('bview').hidden=false;
   try{renderAnalysis()}catch(e){console.error(e)}
   try{renderCardTab()}catch(e){console.error(e)}
+  try{window.renderSpendList&&renderSpendList()}catch(e){console.error(e)}
   try{renderFaq()}catch(e){console.error(e)}
   try{renderTax()}catch(e){console.error(e)}
   try{window.renderDca&&renderDca()}catch(e){console.error(e)}
@@ -473,8 +474,8 @@ function render(){
   const fx=fixedIn(P.s,P.e),inc=fx.filter(f=>f.kind==='수입').reduce((a,f)=>a+f.amt,0),out=fx.filter(f=>f.kind!=='수입').reduce((a,f)=>a+f.amt,0);
   $('bfixed').innerHTML=fx.length?fx.map(f=>`<li class="${f.date<t0?'past':''}"><span class="d">${f.date.getMonth()+1}/${f.date.getDate()}</span><span class="n">${esc(f.name)}<small>${esc(f.acct)}</small></span><b class="${f.kind==='수입'?'up':''}">${f.kind==='수입'?'+':'−'}${krw(f.amt)}</b></li>`).join('')+
     `<li class="sum"><span class="d"></span><span class="n">합계</span><b>+${krw(inc)} / −${krw(out)}</b></li>`:'<li class="note">시트 \'고정지출\' 탭을 채우면 보여요.</li>';
-  $('bspend').innerHTML=sp.length?sp.slice(0,8).map(x=>`<li data-id="${x.id}" class="tap"><span class="d">${x.date.getMonth()+1}/${x.date.getDate()}</span><span class="n">${esc(x.memo||x.cat)}<small>${esc(x.cat)}${x.pay?' · '+esc(x.pay):''}</small></span><b>${won(x.amt)}</b></li>`).join(''):'<li class="note">이 기간 지출 기록이 없어요. 뱅크샐러드 내보내기 파일을 올려 주시면 시트에 채워 넣어요.</li>';
-  $('bspend').querySelectorAll('li[data-id]').forEach(li=>li.onclick=()=>openRecat(+li.dataset.id));
+  const top8=sp.slice(0,8);$('bspend').innerHTML=sp.length?top8.map((x,i)=>`<li data-i="${i}" class="tap"><span class="d">${x.date.getMonth()+1}/${x.date.getDate()}</span><span class="n">${esc(x.memo||x.cat)}<small>${esc(x.cat)}${x.pay?' · '+esc(x.pay):''}</small></span><b>${won(x.amt)}</b></li>`).join(''):'<li class="note">이 기간 지출 기록이 없어요. 뱅크샐러드 내보내기 파일을 올려 주시면 시트에 채워 넣어요.</li>';
+  $('bspend').querySelectorAll('li[data-i]').forEach(li=>li.onclick=()=>openRecat(top8[+li.dataset.i]));
   const N=netWorth();
   if(N){const parts=N.head.map((h,i)=>({h,i,v:num(N.last[i])})).filter(o=>o.i>0&&o.i!==N.ni&&!isNaN(o.v));
     const pos=parts.filter(o=>o.v>0),neg=parts.filter(o=>o.v<0),tot=pos.reduce((a,o)=>a+o.v,0),pal=['--q','--l2','--l3','--g1','--g2','--g3'];
