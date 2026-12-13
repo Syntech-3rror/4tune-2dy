@@ -219,6 +219,10 @@ const show=t=>{for(const k in T){document.getElementById('tab-'+k).hidden=k!==t;
 const fromHash=()=>{const h=location.hash.slice(1).split('?')[0];show(T[h]?h:(h==='strategy'?'invest':'home'))};
 addEventListener('hashchange',fromHash);fromHash();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+// 고정 바 위치: 실제 헤더·하위 탭 높이를 재서 CSS 변수로(글꼴·안전 영역이 달라도 안 잘리게)
+const root=document.documentElement,hdr=document.querySelector('.top');
+const fit=()=>{root.style.setProperty('--hdr',hdr.offsetHeight+'px');const sn=[...document.querySelectorAll('.subnav')].find(x=>x.offsetParent);if(sn)root.style.setProperty('--subh',sn.offsetHeight+'px')};
+fit();addEventListener('resize',fit);addEventListener('hashchange',()=>requestAnimationFrame(fit));if(window.ResizeObserver){const ro=new ResizeObserver(fit);ro.observe(hdr);document.querySelectorAll('.subnav').forEach(x=>ro.observe(x))}
 }
 </script>
 </body>
