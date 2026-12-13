@@ -42,6 +42,19 @@ def fetch(sym):
 
 QUOTES = ["QQQ", "QLD", "TQQQ", "VOO", "SPY", "SOXL", "NVDA", "BTC-USD", "KRW=X"]
 NAMES = {"Q": "QQQ", "L2": "QLD", "L3": "TQQQ"}
+# 원화 일별 종가(지난 data.json 값에 이어 붙여 최근 약 400일 보관): 앱이 '보유' 탭 기준일 뒤의 모으기 매수 수량을 그날 값으로 계산할 때 씀
+HIST_KRW = {"BTC": "BTC-KRW"}
+
+
+def hist_krw(sym):
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range=6mo&interval=1d"
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
+        j = json.load(r)["chart"]["result"][0]
+    out = {}
+    for t, c in zip(j["timestamp"], j["indicators"]["quote"][0]["close"]):
+        if c is not None:
+            out[time.strftime("%Y-%m-%d", time.gmtime(t))] = round(c)
+    return out
 
 
 def quote(sym):
@@ -172,6 +185,16 @@ def main(path):
         except Exception as e:  # noqa: BLE001
             print(f"{q} 시세 실패: {e}", file=sys.stderr)
     try:
+        hist = json.load(open(path)).get("hist") or {}
+    except Exception:  # noqa: BLE001
+        hist = {}
+    for k, sym in HIST_KRW.items():
+        try:
+            h = {**hist.get(k, {}), **hist_krw(sym)}
+            hist[k] = dict(sorted(h.items())[-400:])
+        except Exception as e:  # noqa: BLE001  실패하면 지난 값 그대로 둠
+            print(f"{sym} 일별 시세 실패: {e}", file=sys.stderr)
+    try:
         qw = qld_weekly(qld)
     except Exception as e:  # noqa: BLE001
         print(f"QLD 주봉 실패: {e}", file=sys.stderr)
@@ -213,6 +236,7 @@ def main(path):
         "qldw": qw,
         "dips": dips,
         "quotes": quotes,
+        "hist": hist,
         "changes": changes[-40:],
         "cols": ["d", "px", "m200", "m1000", "rQ", "rL2", "rL3"],
         "rows": rows,

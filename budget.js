@@ -209,11 +209,30 @@ function netWorth(){const t=sheet('순자산');if(!t)return null;const ni=col(t,
   return {head:t.head,rows,ni,last:L,prev:P,val:num(L[ni]),diff:P?num(L[ni])-num(P[ni]):null}}
 function goals(){const t=sheet('목표');if(!t)return [];const n=col(t,/^목표$/),s=col(t,/시작/),c=col(t,/지금/),g=col(t,/^목표\(/),d=col(t,/기한/);
   return t.rows.map(r=>{const st=num(r[s]),cu=num(r[c]),go=num(r[g]);return {name:r[n],st,cu,go,due:r[d],p:Math.max(0,Math.min(1,(cu-st)/((go-st)||1)))}}).filter(x=>x.name&&!isNaN(x.cu))}
+// '보유' 탭 기준일 뒤에 '주식모으기' 탭 일정대로 산 회차를 수량·산 돈에 더함(예: 업비트 비트코인 매주 모으기)
+// 수량 = 1회 금액 ÷ 그날 원화 시세. 시세는 data.json hist(매수 전날 종가) × 체결가 차이, 없으면 지금 시세
+const DOW={'일':0,'월':1,'화':2,'수':3,'목':4,'금':5,'토':6},COIN=/^(BTC|ETH|XRP|SOL)$/,COIN_PREM=1.02; // 업비트 4회 체결가가 야후 전날 종가보다 평균 약 2% 높았음(2026-11~12)
+function stackBuys(sym,from,now=new Date()){const t=sheet('주식모으기');if(!t||!from)return [];const s=col(t,/종목/),p=col(t,/주기/),a=col(t,/금액/),w=col(t,/요일|날짜/);
+  const coin=COIN.test(sym),out=[];
+  t.rows.filter(r=>String(r[s]||'').trim().toUpperCase()===sym&&!isNaN(num(r[a]))).forEach(r=>{const cyc=String(r[p]||'매일').trim(),each=num(r[a]),wd=String(r[w]??'').trim();
+    const st=new Date(from+'T12:00:00');if(isNaN(st))return;
+    for(const d=new Date(st.getTime()+864e5);ymd(d)<=ymd(now);d.setDate(d.getDate()+1)){
+      if(ymd(d)===ymd(now)&&now.getHours()<9)break; // 그날 아침 매수(8시대)가 끝난 뒤부터 더함
+      const day=d.getDay();let hit=false;
+      if(cyc==='매주')hit=day===(DOW[wd.slice(0,1)]??st.getDay());
+      else if(cyc==='매월')hit=d.getDate()===(parseInt(wd)||st.getDate());
+      else hit=coin||day%6!==0;
+      if(hit)out.push({d:ymd(d),each})}});
+  return out}
+function priceKRW(sym,d,live){const h=window.MARKET?.hist?.[sym];if(h){const p=new Date(d+'T12:00:00');p.setDate(p.getDate()-1);const k=Object.keys(h).filter(x=>x<=ymd(p)).pop();
+  if(k&&(new Date(d)-new Date(k))/864e5<=4)return h[k]*(COIN.test(sym)?COIN_PREM:1)}return live}
 function holdings(){const t=sheet('보유');if(!t)return null;const q=window.MARKET?.quotes||{},fx=q['KRW=X']?.price||0;
-  const ni=col(t,/종목/),qi=col(t,/수량/),vi=col(t,/평가액/),bi=col(t,/산 돈/),ai=col(t,/계좌/);
-  const items=t.rows.filter(r=>r[ni]).map(r=>{const sym=String(r[ni]).trim().toUpperCase(),qs=q[sym]||q[sym+'-USD'],qty=num(r[qi]);
-    let v=num(r[vi])*1e4,live=false,chg=null;if(!isNaN(qty)&&qs&&fx){v=qty*qs.price*fx;live=true;chg=qs.chg}
-    return {name:String(r[ni]),v,cost:num(r[bi])*1e4,live,chg,acct:r[ai]??''}}).filter(x=>!isNaN(x.v));
+  const ni=col(t,/종목/),qi=col(t,/수량/),vi=col(t,/평가액/),bi=col(t,/산 돈/),ai=col(t,/계좌/),di=col(t,/기준일/);
+  const items=t.rows.filter(r=>r[ni]).map(r=>{const sym=String(r[ni]).trim().toUpperCase(),qs=q[sym]||q[sym+'-USD'];let qty=num(r[qi]),cost=num(r[bi])*1e4;
+    const livePx=qs&&fx?qs.price*fx:NaN,base=(()=>{const x=di>=0?String(r[di]??'').trim():'';if(/T.*Z$/.test(x))return ymd(new Date(x));const d=pd(x.replace(/\s/g,''));return d?ymd(d):''})(),buys=!isNaN(qty)&&/^\d{4}-\d\d-\d\d$/.test(base)?stackBuys(sym,base):[];
+    let addV=0;buys.forEach(b=>{const px=priceKRW(sym,b.d,livePx);if(px>0)qty+=b.each/px;else addV+=b.each;if(!isNaN(cost))cost+=b.each});
+    let v=num(r[vi])*1e4+buys.reduce((a,b)=>a+b.each,0),live=false,chg=null;if(!isNaN(qty)&&qs&&fx){v=qty*livePx+addV;live=true;chg=qs.chg}
+    return {name:String(r[ni]),v,cost,live,chg,acct:r[ai]??'',qty,auto:buys.length,autoSum:buys.reduce((a,b)=>a+b.each,0),base}}).filter(x=>!isNaN(x.v));
   const total=items.reduce((a,x)=>a+x.v,0),withCost=items.filter(x=>!isNaN(x.cost));
   return {items:items.sort((a,b)=>b.v-a.v),total,cost:withCost.reduce((a,x)=>a+x.cost,0),costV:withCost.reduce((a,x)=>a+x.v,0),fx}}
 window.holdings=()=>data&&holdings();
