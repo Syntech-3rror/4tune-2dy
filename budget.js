@@ -74,14 +74,15 @@ function setNote(x,note){note=String(note||'').trim().slice(0,200);const e={ds:x
 let EXC={n:0,amt:0};
 const kwMatch=(toks,v)=>{const n=rcNorm(v),raw=String(v||'').trim();return toks.some(t=>t[0]==='='?raw===t.slice(1).trim():(rcNorm(t).length>=2&&n.includes(rcNorm(t))))};
 const ruleHit=(r,x)=>(!r.memo.length||kwMatch(r.memo,x.memo))&&(!r.pay.length||kwMatch(r.pay,rcPay(x.pay).replace(/ · 알림$/,'')));
-function autoRules(){const t=sheet('자동 분류');if(!t)return [];const k=col(t,/키워드/),c=col(t,/분류/),p=col(t,/결제/),sp=v=>String(v||'').split(',').map(x=>x.trim()).filter(Boolean);
-  return t.rows.map(r=>({memo:sp(r[k]),cat:catN(String(r[c]||'').trim()),pay:p>=0?sp(r[p]):[]})).filter(r=>r.cat&&r.memo.length)}
+function autoRules(){const t=sheet('자동 분류');if(!t)return [];const k=col(t,/키워드/),f=col(t,/원래/),c=t.head.findIndex((h,i)=>i!==f&&/분류/.test(String(h))),p=col(t,/결제/),sp=v=>String(v||'').split(',').map(x=>x.trim()).filter(Boolean);
+  // 선택 열 '원래 분류': 뱅샐 분류가 이 중 하나일 때만 바꿈(예: 쿠팡이 미분류일 때만)
+  return t.rows.map(r=>({memo:sp(r[k]),cat:catN(String(r[c]||'').trim()),pay:p>=0?sp(r[p]):[],from:f>=0?sp(r[f]).map(catN):[]})).filter(r=>r.cat&&r.memo.length)}
 function exclRules(){const t=sheet('빼는 결제');if(!t)return [];const g=col(t,/구분/),k=col(t,/키워드/),sp=v=>String(v||'').split(',').map(x=>x.trim()).filter(Boolean);
   return t.rows.map(r=>{const toks=sp(r[k]),pay=/결제/.test(String(r[g]||''));return toks.length?{memo:pay?[]:toks,pay:pay?toks:[]}:null}).filter(Boolean)}
 function spendRows(){if(SR.d===data&&SR.v===rcVer&&SR.rows)return SR.rows;
   const AR=autoRules(),XR=exclRules();EXC={n:0,amt:0};
   const rows=rawSpend().filter(x=>{if(XR.some(r=>ruleHit(r,x))){EXC.n++;EXC.amt+=x.amt;return false}return true}),sh=rcSheet(),loc=rcPrune(rcLocal(),sh);
-  for(const x of rows){const r=AR.find(r=>ruleHit(r,x));if(r){x.catB=x.cat;x.cat=r.cat}}
+  for(const x of rows){const r=AR.find(r=>ruleHit(r,x)&&(!r.from.length||r.from.includes(x.cat)));if(r){x.catB=x.cat;x.cat=r.cat}}
   if(loc.length!==rcLocal().length)localStorage.setItem(RCK,JSON.stringify(loc)); // 시트에 들어간 건 기기에서 정리
   const one={},shop={};[...sh,...loc].forEach((o,i)=>{const m=o.scope==='shop'?shop:one,k=o.scope==='shop'?rcNorm(o.memo):rcKey(o);if(!k)return;if(o.cat===RESET)delete m[k];else m[k]={cat:o.cat,i,local:!sh.includes(o)}});
   const ns=ntSheet(),nl=ntPrune(ntLocal(),ns);if(nl.length!==ntLocal().length)localStorage.setItem(NTK,JSON.stringify(nl));
