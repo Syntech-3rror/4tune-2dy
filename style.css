@@ -340,3 +340,10 @@ nav.bottom a{min-height:48px}nav.bottom a span{font-size:11.5px}
 .pl-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .pl-use{margin:4px 0 0;font-weight:600;color:var(--accent,#3182f6)}
 .pl-app{margin:2px 0 0;font-size:13px;opacity:.85}
+/* 자유롭게 쓸 수 있는 돈 계산 */
+.fb{grid-column:1/-1;margin-top:4px;font-size:13px}
+.fb summary{cursor:pointer;opacity:.75;padding:6px 0}
+.fb ul{list-style:none;margin:4px 0;padding:0}
+.fb li{display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--line,rgba(127,127,127,.15))}
+.fb b.up{color:var(--up,#f04452)}
+.fb li{gap:12px}.fb li b{white-space:nowrap}

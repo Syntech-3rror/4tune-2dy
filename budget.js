@@ -334,8 +334,8 @@ function anRank(D){const g={};for(const x of D.sp){const k=anNorm(x.memo)||x.cat
   return {tot,list:Object.entries(g).map(([k,o])=>({k,name:Object.keys(o.names).sort((a,b)=>o.names[b]-o.names[a])[0],...o})).filter(o=>o.tot>0).sort((a,b)=>b.tot-a.tot).slice(0,10)}}
 
 // ── 카드 탭: 카드별 잔여실적(시트 '카드 실적'), 대출별 우대조건(시트 '대출 우대조건'), 카드 쓰는 순서 ──
-function cardRows(){const t=sheet('카드 실적');if(!t)return [];const n=col(t,/카드/),p=col(t,/결제/),m=col(t,/기준 금액|월 목표/),k=col(t,/합산/),y=col(t,/연 목표/),o=col(t,/혜택|메모/),q=col(t,/우선/),w=col(t,/이럴/);
-  return t.rows.map(r=>({name:String(r[n]||'').trim(),toks:String(r[p]||'').split(',').map(x=>x.trim()).filter(Boolean),mon:num(r[m])||0,k:Math.max(1,num(r[k])||1),yr:num(r[y])||0,memo:o>=0?String(r[o]||''):'',pri:q>=0?(num(r[q])||9):9,when:w>=0?String(r[w]||''):''})).filter(x=>x.name&&x.toks.length)}
+function cardRows(){const t=sheet('카드 실적');if(!t)return [];const n=col(t,/카드/),p=col(t,/결제/),m=col(t,/기준 금액|월 목표/),k=col(t,/합산/),y=col(t,/연 목표/),o=col(t,/혜택|메모/),q=col(t,/우선/),w=col(t,/이럴/),v=col(t,/원\/월/);
+  return t.rows.map(r=>({name:String(r[n]||'').trim(),toks:String(r[p]||'').split(',').map(x=>x.trim()).filter(Boolean),mon:num(r[m])||0,k:Math.max(1,num(r[k])||1),yr:num(r[y])||0,memo:o>=0?String(r[o]||''):'',pri:q>=0?(num(r[q])||9):9,when:w>=0?String(r[w]||''):'',val:v>=0?(num(r[v])||0):0})).filter(x=>x.name&&x.toks.length)}
 const cardHit=(toks,pay)=>{pay=String(pay||'').replace(/ · 알림$/,'').trim();return toks.some(t=>t[0]==='='?pay===t.slice(1):pay.includes(t))};
 const mStart=(d,o)=>new Date(d.getFullYear(),d.getMonth()+o,1),mEnd=(d,o)=>new Date(d.getFullYear(),d.getMonth()+o+1,0,23,59,59);
 const mN=(d,o)=>mStart(d,o).getMonth()+1;
@@ -364,8 +364,11 @@ function renderCardTab(){const box=$('ctab');if(!box)return;
       else st=s.need?`이번 달 ${krw(s.need)} 남음`:'이번 달 채웠어요'}
     return `<li><span class="cd-pn">${c.pri<9?c.pri:'–'}</span><div><b>${esc(c.name)}</b><small>${esc(c.when||'')}</small>${st?`<small class="cd-st${(c.k>1?s.need||s.nneed:s.need)?' on':''}">${st}</small>`:''}</div></li>`}).join('')+`</ol></section>`;
   // ② 카드별 잔여실적
-  h+=`<h2>카드별 잔여실적</h2><p class="note cd-top">${mN(now,0)}월 ${left}일 남음${last?` · ${last.slice(5).replace('-','/')}까지 기록`:''}</p>`+S.map(({c,s})=>{
-    const badge=!c.mon?'<span class="cd-b mut">실적 조건 없음</span>':s.need?`<span class="cd-b">${krw(s.need)} 남음</span>`:'<span class="cd-b ok">✓ 달성</span>';
+  // 실적 더 채워야 하는 카드 먼저(채우면 받는 혜택 큰 순), 채운 카드·조건 없는 카드는 아래로
+  const rem=({c,s})=>!c.mon?0:(c.k>1?(s.need||s.nneed):s.need);
+  const SS=S.slice().sort((a,b)=>(rem(b)>0)-(rem(a)>0)||b.c.val-a.c.val||a.c.pri-b.c.pri);
+  h+=`<h2>카드별 잔여실적</h2><p class="note cd-top">${mN(now,0)}월 ${left}일 남음${last?` · ${last.slice(5).replace('-','/')}까지 기록`:''} · 채울 카드 먼저, 혜택 큰 순</p>`+SS.map(({c,s})=>{
+    const badge=!c.mon?'<span class="cd-b mut">실적 조건 없음</span>':s.need?`<span class="cd-b">${krw(s.need)} 남음</span>`:(c.k>1&&s.nneed)?`<span class="cd-b">다음 기간 ${krw(s.nneed)} 남음</span>`:'<span class="cd-b ok">✓ 달성</span>';
     let body='';
     if(c.mon&&c.k>1)body=`<div class="cd-n"><b>${krw(s.cur)}</b><span> / ${krw(c.mon)} · ${s.label} 합산</span></div>${bar(s.cur,c.mon)}
       <p class="cd-s">${s.need?`남은 ${left}일 동안 하루 ${krw(s.need/left)}씩 쓰면 채워요`:`채웠어요 (+${krw(s.cur-c.mon)})`} · 이번 달 ${krw(s.thisM)}</p>
@@ -431,6 +434,15 @@ function renderAnalysis(){const box=$('ban');if(!box)return;const D=anData();
   box.querySelectorAll('.an-bar').forEach(g=>g.onclick=()=>{AN.sel=+g.dataset.i;renderAnalysis()});
   box.querySelectorAll('.an-rank>li').forEach(li=>li.onclick=()=>{AN.open=AN.open===li.dataset.k?null:li.dataset.k;renderAnalysis()});
 }
+// 가계부 첫 카드: 수입 − 고정비(대출 이자·원금·할부·관리비·보험·적금·청약) − 주식모으기 − 카드 할부·정기결제 = 자유롭게 쓸 수 있는 돈
+function freeBudget(P,sp,all){const pr=planRows();if(!pr)return null;const ym=ymOf(P.e),on=x=>!isNaN(x.amt)&&(!x.start||ym>=x.start)&&(!x.end||ym<=x.end);
+  const lines=[];for(const x of pr)if(on(x)&&x.kind==='수입'&&x.amt)lines.push([x.name,x.amt*1e4]);
+  for(const x of pr)if(on(x)&&x.kind==='지출'&&!/생활비/.test(x.name)&&x.amt)lines.push([x.name,-x.amt*1e4]);
+  for(const x of pr)if(on(x)&&x.kind==='투자'&&x.amt)lines.push([x.name,-x.amt*1e4]);
+  const rec=anRecurring(all),rk=new Set(Object.keys(rec)),recTot=Object.values(rec).reduce((a,r)=>a+(r.m[5]||r.amt),0); // 지난달 금액(새 할부가 붙으면 반영)
+  if(recTot)lines.push([`카드 할부·정기결제(${Object.values(rec).sort((a,b)=>(b.m[5]||b.amt)-(a.m[5]||a.amt)).slice(0,3).map(r=>String(r.name).replace(/\(주\)|주식회사|㈜/g,'').trim()).join(', ')}${Object.keys(rec).length>3?' 등':''})`,-recTot]);
+  const recRows=sp.filter(x=>rk.has(anNorm(x.memo))),recSp=recRows.reduce((a,x)=>a+x.amt,0);
+  return {free:lines.reduce((a,l)=>a+l[1],0),lines,spent:sp.reduce((a,x)=>a+x.amt,0)-recSp,recSp,recN:recRows.length,rec}}
 function render(){
   document.body.classList.toggle('nodata',!data);
   if(!data){$('bview').hidden=true;window.renderHome&&renderHome();return}
@@ -442,15 +454,17 @@ function render(){
   try{window.renderDca&&renderDca()}catch(e){console.error(e)}
   const P=period(offset);$('plabel').textContent=P.label;$('pnext').disabled=offset>=0;
   const all=spendRows(),sp=all.filter(x=>x.date>=P.s&&x.date<=P.e).sort((a,b)=>b.date-a.date||b.row-a.row),bs=budgets();
-  const spent=sp.reduce((a,x)=>a+x.amt,0),budget=bs.reduce((a,x)=>a+x.amt,0);
+  const FB=freeBudget(P,sp,all),spent=FB?FB.spent:sp.reduce((a,x)=>a+x.amt,0),budget=FB?FB.free:bs.reduce((a,x)=>a+x.amt,0);
   const today=new Date(),t0=new Date(today.getFullYear(),today.getMonth(),today.getDate());
   const daysAll=Math.round((P.e-P.s)/864e5)+1,daysLeft=offset===0?Math.round((P.e-t0)/864e5)+1:0;
   const spentDays=new Set(sp.map(x=>x.ds)),elapsed=offset===0?Math.round((t0-P.s)/864e5)+1:daysAll;
-  const F=[['key','쓴 돈',krw(spent),budget?`예산 ${krw(budget)}의 ${Math.round(spent/budget*100)}%`:'예산 탭을 채우면 비교해요'],
-    ['','남은 예산',budget?krw(budget-spent):'–',offset===0&&budget?`${daysLeft}일 남음 · 하루 ${krw(Math.max(0,(budget-spent)/Math.max(1,daysLeft)))}`:''],
+  const F=[['key',FB?'자유롭게 쓴 돈':'쓴 돈',krw(spent),budget>0?`${FB?'쓸 수 있는 돈':'예산'} ${krw(budget)}의 ${Math.round(spent/budget*100)}%`:FB?`고정비 빼면 쓸 수 있는 돈 ${krw(budget)}`:'예산 탭을 채우면 비교해요'],
+    ['',FB?'남은 돈':'남은 예산',budget?krw(budget-spent):'–',offset===0&&budget?`${daysLeft}일 남음 · 하루 ${krw(Math.max(0,(budget-spent)/Math.max(1,daysLeft)))}`:''],
     ['','무지출',`${Math.max(0,elapsed-spentDays.size)}일`,`${elapsed}일 중`],
     ['','기록',`${sp.length}건`,sp.length?`건당 ${krw(spent/sp.length)}`:'']];
-  $('bsum').innerHTML=F.map(f=>`<div class="fig ${f[0]}"><span>${f[1]}</span><b>${f[2]}</b><small>${f[3]}</small></div>`).join('');
+  $('bsum').innerHTML=F.map(f=>`<div class="fig ${f[0]}"><span>${f[1]}</span><b>${f[2]}</b><small>${f[3]}</small></div>`).join('')
+    +(FB?`<details class="fb"><summary>쓸 수 있는 돈 ${krw(FB.free)} 계산 보기</summary><ul>${FB.lines.map(l=>`<li><span>${esc(l[0])}</span><b class="${l[1]>0?'up':''}">${l[1]>0?'+':'−'}${krw(Math.abs(l[1]))}</b></li>`).join('')}</ul>
+      <p class="note">할부·정기결제는 '쓴 돈'에서도 빼요(${FB.recN}건 ${krw(FB.recSp)}). 수입·고정비는 시트 '적립 계산'·'고정지출' 탭 기준.</p></details>`:'');
   const by={};for(const x of sp)by[x.cat]=(by[x.cat]||0)+x.amt;
   const cats=[...bs.map(b=>b.cat),...Object.keys(by).filter(c=>!bs.some(b=>b.cat===c))];
   const pace=offset===0?elapsed/daysAll:1;
