@@ -232,9 +232,83 @@ window.budgetSummary=()=>{
 const bar=(p,cls)=>`<div class="bar ${cls||''}"><i style="width:${Math.max(0,Math.min(100,p*100)).toFixed(1)}%"></i></div>`;
 window.barHTML=bar;
 
+
+// ── 지출 분석: ① 분류별 비중 + 월별 추이 / ② 고정비·변동비 + 많이 쓴 곳 ──
+const AN={view:+(localStorage.getItem('an.view')||0),range:+(localStorage.getItem('an.range')||1),open:null};
+const PAL=['#257de0','#f47230','#00b894','#f2a600','#ee7fac','#008a17','#6a4ce2'],PALD=['#338ced','#e76624','#00a888','#d28e05','#e24d8b','#0aac23','#9887ef'];
+const dark=()=>matchMedia('(prefers-color-scheme: dark)').matches;
+const anNorm=t=>String(t||'').replace(/\(주\)|㈜|주식회사|\(.*?\)|\s|[^가-힣A-Za-z0-9]/g,'').toLowerCase();
+function anMonths(n){const o=[];for(let i=n-1;i>=0;i--)o.push(period(-i));return o}
+function anRecurring(all){ // 지난 6개 완료 기간 중 4번 이상, 금액이 비슷하게 나간 가맹점 = 반복 결제
+  const M=anMonths(7).slice(0,6),g={};
+  for(const x of all){const k=anNorm(x.memo);if(!k)continue;const mi=M.findIndex(P=>x.date>=P.s&&x.date<=P.e);if(mi<0)continue;(g[k]=g[k]||{name:String(x.memo),cat:x.cat,m:Array(6).fill(0)}).m[mi]+=x.amt}
+  const out={};for(const k in g){const v=g[k].m.filter(a=>a>0);if(v.length<4)continue;const sv=v.slice().sort((a,b)=>a-b),med=sv[sv.length>>1];if(sv[sv.length-1]/sv[0]>1.6||med<5000)continue;out[k]={...g[k],amt:med}}
+  return out}
+function anData(){const all=spendRows(),n=[1,3,12][AN.range];
+  const M=n===1?[period(0)]:anMonths(n+1).slice(0,n),S=M[0].s,E=M[M.length-1].e,sp=all.filter(x=>x.date>=S&&x.date<=E);
+  return {all,sp,avgSp:sp,div:n,n,label:n===1?'이번 달':`지난 ${n}개월 월평균`}}
+function anCats(D){const by={};for(const x of D.avgSp)by[x.cat]=(by[x.cat]||0)+x.amt/D.div;
+  const at={};for(const x of D.all)at[x.cat]=(at[x.cat]||0)+x.amt;const order=[...budgets().map(b=>b.cat),...Object.keys(at).sort((a,b)=>at[b]-at[a])].filter((c,i,a)=>a.indexOf(c)===i&&at[c]>0); // 기간을 바꿔도 색이 안 바뀌게 전체 기록 기준
+  const pos=Object.entries(by).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]),tot=pos.reduce((a,e)=>a+e[1],0);
+  const top=pos.slice(0,7),rest=pos.slice(7).reduce((a,e)=>a+e[1],0),pal=dark()?PALD:PAL;
+  // 색은 순위가 아니라 분류에 붙음: 예산 탭 순서로 고정
+  const colorOf=c=>{const i=order.indexOf(c);return i>=0&&i<7?pal[i]:'var(--g3)'};
+  const items=top.map(([c,v])=>({c,v,col:colorOf(c)}));if(rest>0)items.push({c:'기타',v:rest,col:'var(--g3)',etc:pos.slice(7).map(e=>e[0])});
+  return {items,tot}}
+function anTrend(){const M=anMonths(12),all=spendRows(),cur=period(0);
+  return M.map(P=>{const r=all.filter(x=>x.date>=P.s&&x.date<=P.e),by={};for(const x of r)by[x.cat]=(by[x.cat]||0)+x.amt;
+    return {P,live:P.s.getTime()===cur.s.getTime(),tot:r.reduce((a,x)=>a+x.amt,0),top:Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,3)}})}
+function anTrendSvg(T){const W=360,H=150,pl=4,pr=4,pt=22,pb=20,bw=(W-pl-pr)/T.length,mx=Math.max(...T.map(t=>t.tot),1)*1.08;
+  const full=T.filter(t=>!t.live&&t.tot>0),avg=full.length?full.reduce((a,t)=>a+t.tot,0)/full.length:0,y=v=>pt+(H-pt-pb)*(1-v/mx);
+  const bars=T.map((t,i)=>{const x=pl+i*bw+bw*0.18,w=bw*0.64,h=Math.max(0,(H-pb)-y(t.tot)),r=Math.min(4,w/2,h);
+    const path=h>0?`M${x},${H-pb}V${H-pb-h+r}Q${x},${H-pb-h} ${x+r},${H-pb-h}H${x+w-r}Q${x+w},${H-pb-h} ${x+w},${H-pb-h+r}V${H-pb}Z`:'';
+    return `<g class="an-bar${AN.sel===i?' on':''}${t.live?' live':''}" data-i="${i}"><rect x="${pl+i*bw}" y="0" width="${bw}" height="${H}" fill="transparent"/>${path?`<path d="${path}"/>`:''}<text x="${x+w/2}" y="${H-5}" text-anchor="middle">${(t.P.s.getDate()>=15?t.P.e:t.P.s).getMonth()+1}</text></g>`}).join('');
+  return `<svg class="an-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 12개월 월별 지출">${avg?`<line x1="${pl}" x2="${W-pr}" y1="${y(avg)}" y2="${y(avg)}" class="an-avg"/><text x="${W-pr}" y="${y(avg)-5}" text-anchor="end" class="an-avgt">평균 ${krw(avg)}</text>`:''}${bars}</svg>`}
+function anFixed(D){
+  const pr=planRows(),fx=fixed().filter(f=>f.kind==='지출'&&!/카드|BLISS/i.test(f.name)).map(f=>({name:f.name,amt:f.amt,sub:`${f.day>=31?'말일':f.day+'일'} · ${f.acct||'고정지출 탭'}`}));
+  const ym=ymd(new Date()).slice(0,7);
+  if(pr)for(const x of pr)if(x.kind==='지출'&&!/생활비|대출/.test(x.name)&&!isNaN(x.amt)&&(!x.start||ym>=x.start)&&(!x.end||ym<=x.end))fx.push({name:x.name,amt:x.amt*1e4,sub:'적립 계산 탭'});
+  const rec=anRecurring(D.all),rk=new Set(Object.keys(rec));
+  for(const k of rk)fx.push({name:rec[k].name,amt:rec[k].amt,sub:`${rec[k].cat} · 매달 반복 결제(지출 기록에서 찾음)`});
+  fx.sort((a,b)=>b.amt-a.amt);
+  const varSp=D.avgSp.filter(x=>!rk.has(anNorm(x.memo))),vby={};for(const x of varSp)vby[x.cat]=(vby[x.cat]||0)+x.amt/D.div;
+  return {fx,fixTot:fx.reduce((a,f)=>a+f.amt,0),vars:Object.entries(vby).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]),varTot:Object.values(vby).reduce((a,v)=>a+v,0)}}
+function anRank(D){const g={};for(const x of D.sp){const k=anNorm(x.memo)||x.cat;const o=g[k]=g[k]||{names:{},cat:x.cat,tot:0,n:0,rows:[]};o.names[x.memo||x.cat]=(o.names[x.memo||x.cat]||0)+1;o.tot+=x.amt;if(x.amt>0)o.n++;o.rows.push(x)}
+  const tot=D.sp.reduce((a,x)=>a+x.amt,0);
+  return {tot,list:Object.entries(g).map(([k,o])=>({k,name:Object.keys(o.names).sort((a,b)=>o.names[b]-o.names[a])[0],...o})).filter(o=>o.tot>0).sort((a,b)=>b.tot-a.tot).slice(0,10)}}
+function renderAnalysis(){const box=$('ban');if(!box)return;const D=anData();
+  const seg=`<div class="an-seg" role="tablist">${['비중 · 추이','고정·변동 · 순위'].map((t,i)=>`<button role="tab" aria-selected="${AN.view===i}" data-v="${i}">${['①','②'][i]} ${t}</button>`).join('')}</div>
+   <div class="an-rng">${['이번 달','지난 3개월','지난 12개월'].map((t,i)=>`<button class="${AN.range===i?'on':''}" data-r="${i}">${t}</button>`).join('')}</div>`;
+  let h='';
+  if(AN.view===0){const C=anCats(D),T=anTrend();if(AN.sel==null||AN.sel>=T.length)AN.sel=T.length-1;const t=T[AN.sel];
+    h=`<section class="card"><h3>분류별 비중 <small>${D.label} ${krw(C.tot)}</small></h3>
+      ${C.tot?`<div class="an-stack">${C.items.map(x=>`<i style="flex:${x.v};background:${x.col}" title="${esc(x.c)} ${Math.round(x.v/C.tot*100)}%"></i>`).join('')}</div>
+      <ul class="an-list">${C.items.map(x=>`<li><span class="an-dot" style="background:${x.col}"></span><span class="n">${esc(x.c)}${x.etc?`<small>${esc(x.etc.join(', '))}</small>`:''}</span><span class="p">${Math.round(x.v/C.tot*100)}%</span><b>${krw(x.v)}</b></li>`).join('')}</ul>`:'<p class="note">이 기간 지출 기록이 없어요.</p>'}</section>
+     <section class="card"><h3>월별 지출 추이 <small>최근 12개월</small></h3>${anTrendSvg(T)}
+      <div class="an-cap"><b>${t.P.label}${t.live?' (진행 중)':''}</b> ${krw(t.tot)}${t.top.length?`<small>${t.top.map(([c,v])=>`${esc(c)} ${krw(v)}`).join(' · ')}</small>`:''}</div>
+      <p class="note">막대를 누르면 그 달 많이 쓴 분류가 나와요. 평균선은 다 끝난 달만으로 계산해요.</p></section>`}
+  else{const F=anFixed(D),R=anRank(D),all=F.fixTot+F.varTot,pal=dark()?PALD:PAL;
+    h=`<section class="card"><h3>고정비 · 변동비 <small>${D.label}</small></h3>
+      ${all?`<div class="an-split"><div style="flex:${F.fixTot}"><i style="background:${pal[0]}"></i><span>고정비</span><b>${krw(F.fixTot)}</b><small>${Math.round(F.fixTot/all*100)}%</small></div><div style="flex:${F.varTot}"><i style="background:${pal[1]}"></i><span>변동비</span><b>${krw(F.varTot)}</b><small>${Math.round(F.varTot/all*100)}%</small></div></div>
+      <div class="an-stack"><i style="flex:${F.fixTot};background:${pal[0]}"></i><i style="flex:${F.varTot};background:${pal[1]}"></i></div>`:''}
+      <details class="an-det" open><summary>고정비 ${F.fx.length}개 · 매달 ${krw(F.fixTot)}</summary><ul class="an-list">${F.fx.map(f=>`<li><span class="an-dot" style="background:${pal[0]}"></span><span class="n">${esc(f.name)}<small>${esc(f.sub)}</small></span><b>${krw(f.amt)}</b></li>`).join('')}</ul></details>
+      <details class="an-det"><summary>변동비 분류별 · ${krw(F.varTot)}</summary><ul class="an-list">${F.vars.map(([c,v])=>`<li><span class="an-dot" style="background:${pal[1]}"></span><span class="n">${esc(c)}</span><span class="p">${Math.round(v/F.varTot*100)}%</span><b>${krw(v)}</b></li>`).join('')}</ul></details>
+      <p class="note">고정비 = 고정지출 탭(카드값 제외)과 적립 계산 탭의 할부 + 지출 기록에서 6개월 중 4번 넘게 비슷한 금액으로 나간 결제. 나머지는 변동비예요.</p></section>
+     <section class="card"><h3>많이 쓴 곳 <small>${D.n===1?'이번 달':`지난 ${D.n}개월 합계`} ${krw(R.tot)}</small></h3>
+      <ol class="an-rank">${R.list.map((o,i)=>`<li data-k="${esc(o.k)}" class="${AN.open===o.k?'open':''}"><span class="r">${i+1}</span><span class="n">${esc(o.name)}<small>${esc(o.cat)} · ${o.n}번${o.n?` · 한 번에 ${krw(o.tot/o.n)}`:''}</small></span><span class="v"><b>${krw(o.tot)}</b><small>${Math.round(o.tot/R.tot*100)}%</small></span>
+        <div class="an-bar2"><i style="width:${o.tot/R.list[0].tot*100}%"></i></div>
+        ${AN.open===o.k?`<ul class="an-rows">${o.rows.sort((a,b)=>b.date-a.date).slice(0,6).map(x=>`<li><span>${x.date.getMonth()+1}/${x.date.getDate()}</span><span>${esc(x.pay||'')}</span><b>${won(x.amt)}</b></li>`).join('')}</ul>`:''}</li>`).join('')}</ol>
+      <p class="note">줄을 누르면 최근 결제가 나와요.</p></section>`}
+  box.innerHTML=seg+h;
+  box.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{AN.view=+b.dataset.v;localStorage.setItem('an.view',AN.view);renderAnalysis()});
+  box.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{AN.range=+b.dataset.r;localStorage.setItem('an.range',AN.range);renderAnalysis()});
+  box.querySelectorAll('.an-bar').forEach(g=>g.onclick=()=>{AN.sel=+g.dataset.i;renderAnalysis()});
+  box.querySelectorAll('.an-rank>li').forEach(li=>li.onclick=()=>{AN.open=AN.open===li.dataset.k?null:li.dataset.k;renderAnalysis()});
+}
 function render(){
   if(!data){$('bview').hidden=true;window.renderHome&&renderHome();return}
   $('bview').hidden=false;
+  try{renderAnalysis()}catch(e){console.error(e)}
   try{renderFaq()}catch(e){console.error(e)}
   try{renderTax()}catch(e){console.error(e)}
   try{window.renderDca&&renderDca()}catch(e){console.error(e)}
