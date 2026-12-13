@@ -245,12 +245,12 @@ function savingPlan(){
   const TE=R.find(r=>r.kind==='설정'&&/표 끝/.test(r.name)),tEnd=TE&&/^\d{4}-\d{2}$/.test(TE.end||TE.start)?(TE.end||TE.start):`${+ym.slice(0,4)+2}-12`;
   for(let i=0;i<600;i++){const m=ymAdd(ym,i),A=planAt(R,m);
     D.forEach(d=>{d.used*=1+(isNaN(d.rate)?0:d.rate)/1200});P*=1+r;
-    let s=A.surplus,l=A.lump,rep=0;
+    let s=A.surplus,l=A.lump,rep=0,short=0;
     for(const d of D){if(l<=0)break;const p=Math.min(d.used,l);d.used-=p;l-=p;rep+=p}
-    if(s<0){let need=-s;for(const d of D.slice().reverse()){const room=(isNaN(d.limit)?0:d.limit)-d.used;const t=Math.min(need,Math.max(0,room));d.used+=t;need-=t}P-=need;s=0}
+    if(s<0){let need=-s;for(const d of D.slice().reverse()){const room=(isNaN(d.limit)?0:d.limit)-d.used;const t=Math.min(need,Math.max(0,room));d.used+=t;need-=t}P-=need;short=need;s=0}
     for(const d of D){if(s<=0||d.used<=0)continue;const hi=d.rate>=HUR||d.rate>Math.min(...D.map(x=>x.rate));const p=Math.min(d.used,hi?s:s/2);d.used-=p;s-=p;rep+=p;if(!hi)break}
     P+=s+l+A.auto;const debt=D.reduce((a,d)=>a+d.used,0);if(!free&&debt<1)free=m;
-    path.push([m,P,debt,s+l+A.auto,rep]);if(!eta&&!isNaN(goal)&&P>=goal)eta=m;if(eta&&m>=tEnd)break}
+    path.push([m,P,debt,s+l+A.auto,rep,short]);if(!eta&&!isNaN(goal)&&P>=goal)eta=m;if(eta&&m>=tEnd)break}
   let need=null,needPure=null,retYM=null;
   if(!isNaN(birth)&&!isNaN(goal)){retYM=`${birth+rAge}-12`;const n=(birth+rAge-new Date().getFullYear())*12+(12-new Date().getMonth());const f=Math.pow(1+r,n);const lumpY=R.filter(x=>x.kind==='목돈'&&/매년/.test(x.rep)&&!x.end&&!isNaN(x.amt)).reduce((s,x)=>s+x.amt,0);needPure=n>0?Math.max(0,(goal-(P0||0)*f)*r/(f-1)):null;need=needPure==null?null:Math.max(0,needPure-lumpY/12)}
   const target=set('목표 월 적립');
@@ -290,12 +290,14 @@ function renderFaq(){
    <ul class="list">${S.R.filter(x=>['수입','지출','여유','투자'].includes(x.kind)&&!isNaN(x.amt)&&(!x.start||S.ym>=x.start)&&(!x.end||S.ym<=x.end)).map(x=>`<li><span class="n">${esc(x.name)}</span><span class="r"><b class="${x.kind==='수입'?'up':''}">${x.kind==='수입'?'+':'−'}${man(x.amt)}</b></span></li>`).join('')}</ul>
    <details><summary class="note">생활비 ${man(budgets().reduce((a,x)=>a+x.amt,0)/1e4)} 항목별(1년 평균)</summary><ul class="list">${budgets().map(x=>`<li><span class="n">${esc(x.cat)}</span><span class="r"><b>−${krw(x.amt)}</b></span></li>`).join('')}</ul></details>
    <h3>${S.tEnd.slice(0,4)}년 ${+S.tEnd.slice(5)}월까지 달마다 갚을 돈·투자할 돈 (만원)</h3>
-   ${(()=>{const rows=S.path.filter(r=>r[0]<=S.tEnd).map(r=>{const A=planAt(S.R,r[0]);const kind=A.lumps.length?A.lumps.map(x=>x.name.replace(/\(세후\).*/,'')).join('+')+' 달':'일반 달';return {m:r[0],A,kind,rep:r[4]||0,inv:r[3]||0,debt:r[2]}});
+   ${(()=>{const rows=S.path.filter(r=>r[0]<=S.tEnd).map(r=>{const A=planAt(S.R,r[0]);const kind=A.lumps.length?A.lumps.map(x=>x.name.replace(/\(세후\).*/,'')).join('+')+' 달':'일반 달';return {m:r[0],A,kind,rep:r[4]||0,inv:r[3]||0,debt:r[2],short:r[5]||0}});
      const grp={};rows.forEach(x=>{const k=x.kind+(x.A.surplus<0?' (적자)':'');(grp[k]=grp[k]||[]).push(x)});
-     return `<ul class="list">${Object.entries(grp).map(([k,v])=>`<li><span class="n">${k}<small>${v.map(x=>x.m.slice(2).replace('-','.')).join(', ')}</small></span><span class="r"><b>상환 ${Math.round(v[0].rep)} · 투자 ${Math.round(v[0].inv)}</b><small>첫 달 기준</small></span></li>`).join('')}</ul>
-     <div class="scroll"><table class="fc"><thead><tr><th>달</th><th>종류</th><th>남는 돈</th><th>목돈</th><th>마통 상환</th><th>투자</th><th>마통 잔액</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${x.m.slice(2).replace('-','.')}</td><td>${x.kind.replace(' 달','')}</td><td class="${x.A.surplus<0?'dn':''}">${x.A.surplus>=0?'+':''}${Math.round(x.A.surplus)}</td><td>${x.A.lump?'+'+Math.round(x.A.lump):''}</td><td>${x.rep?Math.round(x.rep):''}</td><td>${x.inv?Math.round(x.inv):''}</td><td>${Math.round(x.debt)}</td></tr>`).join('')}</tbody></table></div>`})()}
-   <p class="note">남는 돈 = 수입 − 생활비(항목별 1년 평균) − 대출·할부·관리비·보험${n.slack?` − 여유 ${man(n.slack)}`:''} + 목돈. 남으면 마통 규칙대로 갚고 나머지를 적립, 모자라면 마통이 늘어나요.</p>
-   <p class="note">적립 계산 탭에서 고쳐요. 모자라는 달은 마통이 늘어나는 걸로, 목돈(성과급 등)은 마통부터 갚는 걸로 계산해요.</p></section>`}
+     const OD=overdraft(),lim=OD?OD.list.reduce((a,x)=>a+(isNaN(x.limit)?0:x.limit),0):0,over=lim?rows.filter(x=>x.debt>lim+0.5):[],ym=m=>`${m.slice(0,4)}년 ${+m.slice(5)}월`;
+     const sh=rows.filter(x=>x.short>0.5),shT=sh.reduce((a,x)=>a+x.short,0),fmt=v=>Math.round(v).toLocaleString('ko-KR');
+     return `${sh.length?`<p class="warnbox">⚠ ${ym(sh[0].m)}에 마이너스 통장 한도 ${fmt(lim)}만이 다 차요. ${sh.length>1?`${ym(sh[sh.length-1].m)}까지 `:''}모자라는 돈은 더 빌릴 수 없어서 모아 둔 투자금에서 꺼내 쓰는 걸로 계산했어요(${sh.length}달, 모두 약 ${fmt(shT)}만).${over.length?` 한도보다 조금 많게 나오는 건 그동안 붙는 이자예요.`:''} 한도를 넘는 달은 표에 굵게 표시했어요.</p>`:over.length?`<p class="warnbox">⚠ ${ym(over[0].m)}부터 ${over.length}달 동안 마이너스 통장이 한도 ${fmt(lim)}만을 넘어요. 표에 굵게 표시했어요.</p>`:''}<ul class="list">${Object.entries(grp).map(([k,v])=>`<li><span class="n">${k}<small>${v.map(x=>x.m.slice(2).replace('-','.')).join(', ')}</small></span><span class="r"><b>상환 ${Math.round(v[0].rep)} · 투자 ${Math.round(v[0].inv)}</b><small>첫 달 기준</small></span></li>`).join('')}</ul>
+     <div class="scroll"><table class="fc"><thead><tr><th>달</th><th>종류</th><th>남는 돈</th><th>목돈</th><th>마통 상환</th><th>투자</th><th>마이너스 통장${lim?`<small class="thsub">(-${Math.round(lim).toLocaleString('ko-KR')})</small>`:''}</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${x.m.slice(2).replace('-','.')}</td><td>${x.kind.replace(' 달','')}</td><td class="${x.A.surplus<0?'dn':''}">${x.A.surplus>=0?'+':''}${Math.round(x.A.surplus)}</td><td>${x.A.lump?'+'+Math.round(x.A.lump):''}</td><td>${x.rep?Math.round(x.rep):''}</td><td>${x.inv?Math.round(x.inv):''}</td><td class="odneg${lim&&x.debt>lim+0.5?' odover':''}">${Math.round(x.debt)>0?'-'+Math.round(x.debt).toLocaleString('ko-KR'):'0'}</td></tr>`).join('')}</tbody></table></div>${lim?`<p class="note">'마이너스 통장'은 그 달 말 마이너스 통장 잔고예요(빌려 쓴 만큼 −). 한도는 ${OD.list.filter(x=>!isNaN(x.limit)).map(x=>`${esc(x.name.replace(/\s*마통/,''))} ${Math.round(x.limit).toLocaleString('ko-KR')}`).join(' + ')} = ${Math.round(lim).toLocaleString('ko-KR')}만이에요. 굵게 표시한 달은 한도를 넘어요.</p>`:''}`})()}
+   <p class="note">남는 돈 = 수입 − 생활비(항목별 1년 평균) − 대출·할부·관리비·보험${n.slack?` − 여유 ${man(n.slack)}`:''} + 목돈. 남으면 마통 규칙대로 갚고 나머지를 적립, 모자라면 마통이 늘어나요(한도가 차면 투자금에서 꺼내 써요).</p>
+   <p class="note">적립 계산 탭에서 고쳐요. 모자라는 달은 마통이 늘어나는 걸로(한도가 차면 투자금에서 꺼내는 걸로), 목돈(성과급 등)은 마통부터 갚는 걸로 계산해요.</p></section>`}
   box.innerHTML=h;
 }
 
