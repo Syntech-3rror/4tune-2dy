@@ -270,7 +270,11 @@ function acctFlows(){
   return {end:e,list:Object.values(A).map(x=>({...x,bal:bal[x.name]})).sort((a,b)=>(b.out-b.inn)-(a.out-a.inn))}}
 function momStatus(){const t=sheet('순자산');if(!t)return null;const i=col(t,/받을 돈/);if(i<0)return null;
   const rows=t.rows.filter(r=>!isNaN(num(r[i]))).map(r=>[String(r[0]).slice(0,10),num(r[i])]);const lab=String(t.head[i]).replace(/받을 돈/,'').trim(),f=fixed().find(x=>lab&&x.name.includes(lab)&&x.kind==='수입');
-  return {rows,last:rows[rows.length-1],prev:rows[rows.length-2],fixed:f,head:String(t.head[i])}}
+  // 달마다 하나: 그 달 마지막 기록(말일에 가장 가까운 날). 날짜 순으로 정렬해서 묶음
+  const byM=new Map();const iso=x=>{const d=pd(x);return d&&!isNaN(d)?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:''};
+  rows.map(r=>[iso(r[0]),r[1]]).filter(r=>r[0]).sort((a,b)=>a[0].localeCompare(b[0])).forEach(r=>byM.set(r[0].slice(0,7),r));
+  const months=[...byM.entries()].map(([m,r])=>({m,d:r[0],v:r[1]}));
+  return {rows,months,last:rows[rows.length-1],prev:rows[rows.length-2],fixed:f,head:String(t.head[i])}}
 function renderFaq(){
   const box=$('bfaq');if(!box)return;let h='';
   const F=acctFlows();
@@ -278,9 +282,9 @@ function renderFaq(){
     return `<li><span class="n">${esc(a.name)}<small>${a.items.map(f=>`${f.date.getMonth()+1}/${f.date.getDate()} ${esc(f.name)}${f.src==='추정'?'(추정)':f.stale?'(⚠지난 값)':''}`).join(', ')}</small></span><span class="r"><b class="${net>0?'':'up'}">${net>0?'−':'+'}${krw(Math.abs(net))}</b><small>${a.bal?(need>0?`잔고 ${krw(a.bal.v)} · <b class="warn">${krw(need)} 채우기</b>`:`잔고 ${krw(a.bal.v)} · 충분`):'잔고는 계좌 탭에'}</small></span></li>`}).join('')}</ul>
    <p class="note">고정지출 탭 기준. 카드값은 명세서 금액(기준월 열)이 그 달 것이면 그대로, 아니면 지난달 카드 사용 기록으로 추정해요. 계좌 탭에 잔고를 넣으면 채울 금액까지 계산해요.</p></section>`;
   const M=momStatus();
-  if(M&&M.last)h+=`<section class="card"><h3>${esc(M.head.replace(/받을 돈/,'').trim()||'받을 돈')} 정산</h3><div class="ch"><b>받을 돈 ${man(M.last[1])}</b><span>${M.last[0]} 기록${M.prev?` · 직전 대비 ${M.last[1]-M.prev[1]>=0?'+':''}${man(M.last[1]-M.prev[1])}`:''}</span></div>
-   <ul class="list">${M.rows.slice(-6).reverse().map(r=>`<li><span class="n">${r[0]}</span><span class="r"><b>${man(r[1])}</b></span></li>`).join('')}</ul>
-   <p class="note">${M.fixed?`매달 ${M.fixed.day}일 ${krw(M.fixed.amt)} 들어오는 걸로 잡혀 있어요. `:''}순자산 탭 '${esc(M.head)}' 열 기준.</p></section>`;
+  if(M&&M.last)h+=`<section class="card"><h3>${esc(M.head.replace(/받을 돈/,'').trim()||'받을 돈')} 정산</h3>${(()=>{const L=M.months,a=L[L.length-1],b=L[L.length-2];if(!a)return '';const T=new Date(),curM=`${T.getFullYear()}-${String(T.getMonth()+1).padStart(2,'0')}`,dv=a&&b?a.v-b.v:0;return `<div class="ch"><b>받을 돈 ${man(a.v)}</b><span>${a.d} 기록${b?` · ${+b.m.slice(5)}월 마지막 기록 대비 ${dv?(dv>0?'+':'')+man(dv):'변화 없음'}`:''}</span></div>
+   <ul class="list">${L.slice(-6).reverse().map((o,k)=>{const end=new Date(+o.m.slice(0,4),+o.m.slice(5),0).getDate(),isEnd=+o.d.slice(8,10)===end;return `<li><span class="n">${o.m}<small>${o.m===curM&&!isEnd?`지금(${+o.d.slice(5,7)}/${+o.d.slice(8,10)} 기록)`:isEnd?'말일 기록':`말일 전 마지막 기록 ${+o.d.slice(5,7)}/${+o.d.slice(8,10)}`}</small></span><span class="r"><b>${man(o.v)}</b></span></li>`}).join('')}</ul>`})()}
+   <p class="note">${M.fixed?`매달 ${M.fixed.day}일 ${krw(M.fixed.amt)} 들어오는 걸로 잡혀 있어요. `:''}순자산 탭 '${esc(M.head)}' 열 기준, 달마다 그 달 마지막 기록이에요.</p></section>`;
   const S=savingPlan();
   if(S){const n=S.now;h+=`<section class="card"><h3>이번 달 적립 가능액</h3><div class="ch"><b>${man(S.auto)}</b><span>${n.surplus<0?`매달 ${man(-n.surplus)} 모자라요`:''}</span></div>
    <ul class="list">${S.R.filter(x=>['수입','지출','여유','투자'].includes(x.kind)&&!isNaN(x.amt)&&(!x.start||S.ym>=x.start)&&(!x.end||S.ym<=x.end)).map(x=>`<li><span class="n">${esc(x.name)}</span><span class="r"><b class="${x.kind==='수입'?'up':''}">${x.kind==='수입'?'+':'−'}${man(x.amt)}</b></span></li>`).join('')}</ul>
