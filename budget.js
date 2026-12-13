@@ -42,10 +42,12 @@ function period(off){
 const RCK='budget.recat',RESET='(원래대로)';
 const rcNorm=t=>String(t||'').replace(/\(주\)|㈜|주식회사|\(.*?\)|\s|[^가-힣A-Za-z0-9]/g,'').toLowerCase();
 const rcPay=p=>String(p||'').replace(/ · 알림$/,'').trim();
+// 분류 이름 바꾸기(뱅샐 이름 → 앱 이름). 뱅샐·시트에 옛 이름으로 들어와도 앱에선 새 이름으로 봐요
+const CAT_RENAME={'식사':'외식'},catN=c=>CAT_RENAME[c]||c;
 const rcKey=x=>[x.ds,Math.round(x.amt0??x.amt),String(x.memo||'').trim(),rcPay(x.pay)].join('|');
 const rcLocal=()=>{try{return JSON.parse(localStorage.getItem(RCK)||'[]')}catch(e){return []}};
 function rcSheet(){const t=sheet('분류 변경');if(!t)return [];const d=col(t,/날짜/),a=col(t,/금액/),m=col(t,/메모/),p=col(t,/결제/),c=col(t,/새 분류|분류/),r=col(t,/범위/);
-  return t.rows.map(x=>({ds:String(x[d]).slice(0,10),amt:num(x[a]),memo:String(x[m]??'').trim(),pay:rcPay(x[p]),cat:String(x[c]||'').trim(),scope:/가게/.test(String(x[r]))?'shop':'one'})).filter(x=>x.cat)}
+  return t.rows.map(x=>({ds:String(x[d]).slice(0,10),amt:num(x[a]),memo:String(x[m]??'').trim(),pay:rcPay(x[p]),cat:catN(String(x[c]||'').trim()),scope:/가게/.test(String(x[r]))?'shop':'one'})).filter(x=>x.cat)}
 const rcSame=(a,b)=>a.ds===b.ds&&Math.round(a.amt)===Math.round(b.amt)&&a.memo===b.memo&&a.pay===b.pay&&a.cat===b.cat&&a.scope===b.scope;
 const rcK=o=>o.scope+'#'+(o.scope==='shop'?rcNorm(o.memo):rcKey(o));
 // 기기 기록 정리: 같은 대상(rcK)의 기기 기록 중 마지막 것만 의미가 있음. 시트의 그 대상 마지막 기록이 같고, 시트가 그 뒤에 불러온 것이면 묶음째 지움
@@ -66,8 +68,18 @@ function setNote(x,note){note=String(note||'').trim().slice(0,200);const e={ds:x
   const url=localStorage.getItem(LS.url),key=localStorage.getItem(LS.key);
   if(url&&key)fetch(url,{method:'POST',mode:'no-cors',body:new URLSearchParams({key,action:'note',ds:e.ds,amt:e.amt,memo:e.memo,pay:e.pay,note})}).catch(()=>{});
   render();window.renderSpendList&&renderSpendList()}
+// 시트 '자동 분류'(가게 키워드 → 분류, 예: 구독)와 '빼는 결제'(법인카드·회사 식대처럼 본인 돈이 아닌 결제)
+let EXC={n:0,amt:0};
+const kwMatch=(toks,v)=>{const n=rcNorm(v),raw=String(v||'').trim();return toks.some(t=>t[0]==='='?raw===t.slice(1).trim():(rcNorm(t).length>=2&&n.includes(rcNorm(t))))};
+const ruleHit=(r,x)=>(!r.memo.length||kwMatch(r.memo,x.memo))&&(!r.pay.length||kwMatch(r.pay,rcPay(x.pay).replace(/ · 알림$/,'')));
+function autoRules(){const t=sheet('자동 분류');if(!t)return [];const k=col(t,/키워드/),c=col(t,/분류/),p=col(t,/결제/),sp=v=>String(v||'').split(',').map(x=>x.trim()).filter(Boolean);
+  return t.rows.map(r=>({memo:sp(r[k]),cat:catN(String(r[c]||'').trim()),pay:p>=0?sp(r[p]):[]})).filter(r=>r.cat&&r.memo.length)}
+function exclRules(){const t=sheet('빼는 결제');if(!t)return [];const g=col(t,/구분/),k=col(t,/키워드/),sp=v=>String(v||'').split(',').map(x=>x.trim()).filter(Boolean);
+  return t.rows.map(r=>{const toks=sp(r[k]),pay=/결제/.test(String(r[g]||''));return toks.length?{memo:pay?[]:toks,pay:pay?toks:[]}:null}).filter(Boolean)}
 function spendRows(){if(SR.d===data&&SR.v===rcVer&&SR.rows)return SR.rows;
-  const rows=rawSpend(),sh=rcSheet(),loc=rcPrune(rcLocal(),sh);
+  const AR=autoRules(),XR=exclRules();EXC={n:0,amt:0};
+  const rows=rawSpend().filter(x=>{if(XR.some(r=>ruleHit(r,x))){EXC.n++;EXC.amt+=x.amt;return false}return true}),sh=rcSheet(),loc=rcPrune(rcLocal(),sh);
+  for(const x of rows){const r=AR.find(r=>ruleHit(r,x));if(r){x.catB=x.cat;x.cat=r.cat}}
   if(loc.length!==rcLocal().length)localStorage.setItem(RCK,JSON.stringify(loc)); // 시트에 들어간 건 기기에서 정리
   const one={},shop={};[...sh,...loc].forEach((o,i)=>{const m=o.scope==='shop'?shop:one,k=o.scope==='shop'?rcNorm(o.memo):rcKey(o);if(!k)return;if(o.cat===RESET)delete m[k];else m[k]={cat:o.cat,i,local:!sh.includes(o)}});
   const ns=ntSheet(),nl=ntPrune(ntLocal(),ns);if(nl.length!==ntLocal().length)localStorage.setItem(NTK,JSON.stringify(nl));
@@ -76,16 +88,26 @@ function spendRows(){if(SR.d===data&&SR.v===rcVer&&SR.rows)return SR.rows;
   const out=voidPairs(rows);out.forEach((x,i)=>x.id=i);SR={d:data,v:rcVer,rows:out};return out}
 // 승인 취소 정리: 마이너스 건(취소)을 원래 결제와 짝지어 둘 다 뺌(주유소 15만 가승인→취소→실제 금액 재승인 등).
 // 금액이 같은 짝이 없으면 '부분 취소'로 보고 같은 결제수단의 30일 안 결제에서 그만큼 줄임. 합계는 그대로, 건수·사용처·반복 결제·카드 월별 실적이 맞아짐
-let VOID={pairs:0,part:0,amt:0,left:[]};
-function voidPairs(rows){VOID={pairs:0,part:0,amt:0,left:[]};const D=x=>x.date?x.date.getTime():Date.parse(x.ds),drop=new Set(),k=x=>rcPay(x.pay).replace(/ · 알림$/,'').replace(/\s*\(.*?\)\s*$/,'').trim(),same=(p,q)=>p===q||!p||(p.length>=2&&q.length>=2&&(p.includes(q)||q.includes(p)));
-  const neg=rows.filter(x=>x.amt<0).sort((a,b)=>D(a)-D(b));
-  for(const n of neg){const a=-n.amt,t=D(n),nm=rcNorm(n.memo),part=/부분\s*취소/.test(n.memo);
-    const cand=rows.filter(y=>y.amt>0&&!drop.has(y)&&k(y)===k(n)&&D(y)<=t+864e5&&t-D(y)<=45*864e5);
-    let y=part?null:cand.filter(y=>Math.round(y.amt)===Math.round(a)&&(same(nm,rcNorm(y.memo))||/취소/.test(n.memo))).sort((p,q)=>Math.abs(t-D(p))-Math.abs(t-D(q)))[0];
-    if(y){drop.add(y);drop.add(n);VOID.pairs++;VOID.amt+=a;continue}
-    y=cand.filter(y=>y.amt>a&&(part||same(nm,rcNorm(y.memo)))&&t-D(y)<=30*864e5).sort((p,q)=>Math.abs(t-D(p))-Math.abs(t-D(q)))[0];
-    if(y){if(y.amt0==null)y.amt0=y.amt;y.amt-=a;y.partCut=(y.partCut||0)+a;drop.add(n);VOID.part++;VOID.amt+=a;continue}
-    VOID.left.push(n)}
+let VOID={pairs:0,part:0,dup:0,dupAmt:0,amt:0,left:[]};
+function voidPairs(rows){VOID={pairs:0,part:0,dup:0,dupAmt:0,amt:0,left:[]};const D=x=>x.date?x.date.getTime():Date.parse(x.ds),drop=new Set(),k=x=>rcPay(x.pay).replace(/ · 알림$/,'').replace(/\s*\(.*?\)\s*$/,'').trim(),ym=x=>x.ds.slice(0,7);
+  const same=(p,q)=>p.length>=2&&q.length>=2&&(p===q||p.includes(q)||q.includes(p)),near=(p,q)=>Math.abs(D(p)-D(q));
+  const neg=rows.filter(x=>x.amt<0).sort((a,b)=>D(a)-D(b)),left=new Set(neg),paired=[];
+  const pick=(n,f)=>rows.filter(y=>y.amt>0&&!drop.has(y)&&ym(y)===ym(n)&&D(y)<=D(n)+864e5&&D(n)-D(y)<=45*864e5&&f(y)).sort((p,q)=>near(n,p)-near(n,q))[0];
+  // 1) 같은 결제수단·같은 금액·비슷한 가게 이름, 같은 달 안에서만(달을 넘는 취소는 카드사도 취소한 달에 빼는 경우가 있어 둘 다 둠)
+  for(const n of neg){if(/부분\s*취소/.test(n.memo))continue;const nm=rcNorm(n.memo),y=pick(n,y=>k(y)===k(n)&&Math.round(y.amt)===Math.round(-n.amt)&&same(nm,rcNorm(y.memo)));
+    if(y){drop.add(y);drop.add(n);left.delete(n);paired.push(n);VOID.pairs++;VOID.amt-=n.amt}}
+  // 2) 결제수단이 달라도(페이로 내고 카드 줄로 환불 등) 같은 금액·비슷한 이름이면 짝
+  for(const n of neg){if(!left.has(n)||/부분\s*취소/.test(n.memo))continue;const nm=rcNorm(n.memo),y=pick(n,y=>Math.round(y.amt)===Math.round(-n.amt)&&same(nm,rcNorm(y.memo)));
+    if(y){drop.add(y);drop.add(n);left.delete(n);paired.push(n);VOID.pairs++;VOID.amt-=n.amt}}
+  // 4) 부분 취소: 같은 결제수단, 같은 달, 지난 30일 안, 금액이 더 큰 결제(이름이 같거나 '부분 취소' 표시면 후보가 하나일 때만)
+  for(const n of neg){if(!left.has(n))continue;const a=-n.amt,t=D(n),nm=rcNorm(n.memo),part=/부분\s*취소/.test(n.memo);
+    const c=rows.filter(y=>y.amt>a&&!drop.has(y)&&k(y)===k(n)&&ym(y)===ym(n)&&D(y)<=t&&t-D(y)<=30*864e5&&(part||same(nm,rcNorm(y.memo))));
+    const y=part?(c.length===1?c[0]:null):c.sort((p,q)=>near(n,p)-near(n,q))[0];
+    if(y){if(y.amt0==null)y.amt0=y.amt;y.amt-=a;y.partCut=(y.partCut||0)+a;drop.add(n);left.delete(n);paired.push(n);VOID.part++;VOID.amt+=a}}
+  // 3) 같은 환불이 페이 줄과 카드 줄에 두 번 찍힌 것: 3일 안에 같은 금액 취소가 이미 짝지어졌거나(부분 취소 포함) 짝 없는 같은 금액 취소가 먼저 있으면 중복으로 빼서 합계에서도 제외
+  for(const n of neg){if(!left.has(n))continue;if(paired.some(o=>o!==n&&Math.round(o.amt)===Math.round(n.amt)&&near(o,n)<=3*864e5)){drop.add(n);left.delete(n);VOID.dup++;VOID.dupAmt-=n.amt;continue}
+    const f=neg.find(o=>o!==n&&left.has(o)&&D(o)<D(n)&&Math.round(o.amt)===Math.round(n.amt)&&D(n)-D(o)<=3*864e5);if(f){drop.add(n);left.delete(n);VOID.dup++;VOID.dupAmt-=n.amt}}
+  VOID.left=neg.filter(n=>left.has(n));
   return rows.filter(x=>!drop.has(x))}
 function recat(x,cat,scope){const e={ds:x.ds,amt:Math.round(x.amt0??x.amt),memo:String(x.memo||'').trim(),pay:rcPay(x.pay),cat,scope,t:Date.now()};
   const L=rcLocal();L.push(e);localStorage.setItem(RCK,JSON.stringify(L));rcVer++;
@@ -139,7 +161,7 @@ window.renderSpendList=()=>{const box=$('slist');if(!box||$('tab-spend').hidden)
   for(const x of shown){if(x.ds!==cur){if(cur)h+='</ul>';cur=x.ds;h+=`<div class="sl-d"><b>${x.date.getMonth()+1}월 ${x.date.getDate()}일 (${W[x.date.getDay()]})</b><span>${krw(dayTot[cur])}</span></div><ul class="sl-ul">`}
     h+=`<li data-i="${shown.indexOf(x)}"><span class="n">${esc(x.memo||x.cat)}<small><i class="sl-cat${x.recat?' rcd':''}">${esc(x.cat)}</i>${x.pay?' · '+esc(rcPay(x.pay)):''}${x.live?' · 알림':''}${x.partCut?` · 부분 취소 −${krw(x.partCut)} 반영`:''}</small>${x.note?`<small class="sl-note">${esc(x.note)}</small>`:''}</span><b class="${x.amt<0?'up':''}">${won(x.amt)}</b><span class="sl-go">›</span></li>`}
   if(cur)h+='</ul>';
-  box.innerHTML=(h||'<p class="note">맞는 내역이 없어요.</p>')+(L.length>SL.n?`<button class="btn ghost sl-more" id="sl-more">더 보기 (${(L.length-SL.n).toLocaleString('ko-KR')}건 남음)</button>`:'');
+  box.innerHTML=(EXC.n||VOID.pairs?`<p class="note">${EXC.n?`법인카드·회사 식대 ${EXC.n}건(${krw(EXC.amt)})은 본인 돈이 아니라 뺐어요(시트 '빼는 결제' 탭). `:''}${VOID.pairs?`승인 후 취소된 ${VOID.pairs}쌍도 뺐어요.`:''}</p>`:'')+(h||'<p class="note">맞는 내역이 없어요.</p>')+(L.length>SL.n?`<button class="btn ghost sl-more" id="sl-more">더 보기 (${(L.length-SL.n).toLocaleString('ko-KR')}건 남음)</button>`:'');
   box.querySelectorAll('li[data-i]').forEach(li=>li.onclick=()=>openRecat(shown[+li.dataset.i]));
   if($('sl-more'))$('sl-more').onclick=()=>{SL.n+=300;renderSpendList()}};
 window.openSpend=()=>{if(!loaded){loaded=true;load()}renderSpendList()};
@@ -147,12 +169,12 @@ window.openSpend=()=>{if(!loaded){loaded=true;load()}renderSpendList()};
 function rawSpend(){const b=bankRows(),last=b.reduce((a,x)=>x.ds>a?x.ds:a,''),t=sheet('알림 지출');if(!t)return b;
   const di=col(t,/날짜/),ci=col(t,/분류/),ai=col(t,/금액/),mi=col(t,/메모/),pi=col(t,/결제/),ti=col(t,/시각/);
   const lastAmt=b.filter(x=>x.ds===last).map(x=>x.amt);
-  const L=t.rows.map((r,i)=>({row:1e6+i,date:pd(r[di]),ds:String(r[di]).slice(0,10),cat:String(r[ci]||'미분류'),amt:num(r[ai]),memo:r[mi]??'',pay:(r[pi]?r[pi]+' · ':'')+'알림',live:true,time:String(r[ti]||'')}))
+  const L=t.rows.map((r,i)=>({row:1e6+i,date:pd(r[di]),ds:String(r[di]).slice(0,10),cat:catN(String(r[ci]||'미분류')),amt:num(r[ai]),memo:r[mi]??'',pay:(r[pi]?r[pi]+' · ':'')+'알림',live:true,time:String(r[ti]||'')}))
     .filter(x=>x.date&&!isNaN(x.amt)&&x.ds>=last).filter(x=>{if(x.ds>last)return true;const k=lastAmt.indexOf(x.amt);if(k<0)return true;lastAmt.splice(k,1);return false});
   return b.concat(L)}
 function bankRows(){const t=sheet('지출');if(!t)return [];const di=col(t,/날짜/),ci=col(t,/분류/),ai=col(t,/금액/),mi=col(t,/메모/),pi=col(t,/결제/);
-  return t.rows.map((r,i)=>({row:i+2,date:pd(r[di]),ds:String(r[di]).slice(0,10),cat:String(r[ci]||'기타'),amt:num(r[ai]),memo:r[mi]??'',pay:r[pi]??''})).filter(x=>x.date&&!isNaN(x.amt))}
-function budgets(){const t=sheet('예산');if(!t)return [];const ci=col(t,/분류/),ai=col(t,/예산/);return t.rows.map(r=>({cat:String(r[ci]),amt:num(r[ai])})).filter(x=>x.cat&&!isNaN(x.amt))}
+  return t.rows.map((r,i)=>({row:i+2,date:pd(r[di]),ds:String(r[di]).slice(0,10),cat:catN(String(r[ci]||'기타')),amt:num(r[ai]),memo:r[mi]??'',pay:r[pi]??''})).filter(x=>x.date&&!isNaN(x.amt))}
+function budgets(){const t=sheet('예산');if(!t)return [];const ci=col(t,/분류/),ai=col(t,/예산/);return t.rows.map(r=>({cat:catN(String(r[ci])),amt:num(r[ai])})).filter(x=>x.cat&&!isNaN(x.amt))}
 // 고정지출 탭. 선택 열: 기준월(명세서)=금액이 몇 월 청구분인지, 자동 추정='카드:키워드'(지출 탭으로 청구액 추정), 기록 키워드=지출 탭에도 찍히는 고정비(이중 계산 방지), 더하기(원)=지출 탭에 안 찍히는 할부 등
 function fixed(){const t=sheet('고정지출');if(!t)return [];const ni=col(t,/이름/),di=col(t,/일\)?$/),ai=col(t,/금액/),ki=col(t,/구분/),ci=col(t,/계좌/),mi=col(t,/기준월/),ui=col(t,/자동/),wi=col(t,/기록 키워드/),pi=col(t,/더하기/);
   const g=(r,i)=>i>=0?String(r[i]??'').trim():'';
@@ -427,10 +449,10 @@ function anRank(D){const g={};for(const x of D.sp){const k=anNorm(x.memo)||x.cat
 // ── 카드 탭: 카드별 잔여실적(시트 '카드 실적'), 대출별 우대조건(시트 '대출 우대조건'), 카드 쓰는 순서 ──
 function cardRows(){const t=sheet('카드 실적');if(!t)return [];const n=col(t,/카드/),p=col(t,/결제/),m=col(t,/기준 금액|월 목표/),k=col(t,/합산/),y=col(t,/연 목표/),o=col(t,/혜택|메모/),q=col(t,/우선/),w=col(t,/이럴/),v=col(t,/원\/월/);
   return t.rows.map(r=>({name:String(r[n]||'').trim(),toks:String(r[p]||'').split(',').map(x=>x.trim()).filter(Boolean),mon:num(r[m])||0,k:Math.max(1,num(r[k])||1),yr:num(r[y])||0,memo:o>=0?String(r[o]||''):'',pri:q>=0?(num(r[q])||9):9,when:w>=0?String(r[w]||''):'',val:v>=0?(num(r[v])||0):0})).filter(x=>x.name&&x.toks.length).map((x,_,A)=>cardOwn(x,A))}
-// 이름에 '아직 없음'이 있는 카드: 기록에 그 카드 결제수단이 처음 나타나면 알아서 연결(다른 카드 줄에 안 걸리는 '우리…' 신용카드 이름)하고 '아직 없음'을 뗌
+// 이름에 '아직 없음'이 있는 카드: 기록에 그 카드 결제수단이 처음 나타나면 알아서 연결(다른 카드 줄에 안 걸리는 같은 브랜드 신용카드 이름이 하나뿐일 때)하고 '아직 없음'을 뗌
 function cardOwn(c,A){if(!/아직\s*없음/.test(c.name))return c;const pays=[...new Set(rawSpend().map(x=>rcPay(x.pay).replace(/ · 알림$/,'').trim()).filter(Boolean))];
   const brand=c.name.split(/\s/)[0].replace(/카드$/,''),hit=pays.filter(p=>cardHit(c.toks,p));
-  const fresh=brand.length>=2?pays.filter(p=>p.includes(brand)&&!hit.includes(p)&&!/체크|통장|계좌|은행|예금|이체|송금|페이|머니|포인트|대출/.test(p)&&!A.some(o=>o!==c&&cardHit(o.toks,p))):[];
+  const fresh0=brand.length>=2?pays.filter(p=>p.includes(brand)&&!hit.includes(p)&&!/체크|통장|계좌|은행|예금|이체|송금|페이|머니|포인트|대출/.test(p)&&!A.some(o=>o!==c&&cardHit(o.toks,p))):[],fresh=fresh0.length===1?fresh0:[];
   const linked=hit.concat(fresh);if(!linked.length)return {...c,none:true};
   return {...c,name:c.name.replace(/\s*\(?\s*아직\s*없음\s*\)?/,'').trim(),toks:c.toks.concat(fresh.map(p=>'='+p)),linked,none:false}}
 const cardShort=n=>String(n||'').replace(/\s*\(.*?\)/g,'').trim(),cardKey=n=>cardShort(n).split(/[\s.]/)[0].toLowerCase();
@@ -459,7 +481,7 @@ function renderCardTab(){const box=$('ctab');if(!box)return;
   // 사용처 추천: 어느 카드로 낼지(조건 카드 실적·카드 있음 여부) + 최근 3달 기록으로 월평균(한 결제는 시트 위쪽 줄 하나에만 셈)
   const R=placeRows(),met=nm=>{const c=S.find(x=>x.c.name.includes(nm)||nm.includes(cardShort(x.c.name)));if(!c)return null;if(c.c.none)return false;if(!c.c.mon)return null;return c.c.k>1?c.s.cur>=c.c.mon:c.s.prev>=c.c.mon};
   const cardOf=t=>{t=String(t||'').toLowerCase();return S.find(x=>t.includes(cardKey(x.c.name)))||null};
-  const M3=calN(3,-1),kwHit=(k,x)=>/^분류:/.test(k)?x.cat===k.slice(3):/^결제:/.test(k)?rcPay(x.pay).includes(k.slice(3)):rcNorm(x.memo).includes(rcNorm(k));
+  const M3=calN(3,-1),kwHit=(k,x)=>/^분류:/.test(k)?x.cat===k.slice(3):/^결제:/.test(k)?rcPay(x.pay).includes(k.slice(3)):(rcNorm(k).length>=2&&rcNorm(x.memo).includes(rcNorm(k)));
   R.forEach(x=>{const rc=cardOf(x.rec),m=x.cond?met(x.cond):null;x.none=!!(rc&&rc.c.none);x.m=x.none?false:m;x.use=(x.none||m===false)&&x.alt?x.alt:x.rec;x.card=cardOf(x.use);x.avg=0});
   if(M3.length)for(const r of all){if(r.date<M3[0].s||r.date>M3[M3.length-1].e)continue;const x=R.find(x=>x.kw.length&&x.kw.some(k=>kwHit(k,r)));if(x)x.avg+=r.amt/M3.length}
   // ① 카드 쓰는 순서
@@ -596,7 +618,8 @@ function checks(){const out=[],now=new Date(),t0=new Date(now.getFullYear(),now.
   if(N&&O){const di=N.head.findIndex(h=>/빚|대출/.test(String(h)));if(di>0){const debt=-num(N.last[di]);if(!isNaN(debt)&&debt+1<O.used)add('warn','순자산의 빚이 마통 사용액보다 작아요',`순자산 ${man(debt)} vs 마통 탭 ${man(O.used)}.`)}}
   // 8) 승인 취소: 마이너스 건이 원래 결제와 짝지어 빠졌는지, 합계가 그대로인지
   {const raw=rawSpend(),rs=raw.reduce((a,x)=>a+x.amt,0),ns=all.reduce((a,x)=>a+x.amt,0),first=raw.reduce((a,x)=>!a||x.ds<a?x.ds:a,'');
-   if(Math.abs(rs-ns)>=1)add('warn','취소 정리 후 합계가 달라졌어요',`원래 ${krw(rs)} vs 정리 후 ${krw(ns)}. 알려 주세요.`);
+   if(Math.abs(rs-EXC.amt+VOID.dupAmt-ns)>=1)add('warn','취소 정리 후 합계가 안 맞아요',`원래 ${krw(rs-EXC.amt)} + 중복 환불 ${krw(VOID.dupAmt)} ≠ 정리 후 ${krw(ns)}. 알려 주세요.`);
+   if(VOID.dup)add('info',`같은 환불이 두 번 찍힌 ${VOID.dup}건(${krw(VOID.dupAmt)})은 한 번만 쳤어요`,`페이 줄과 카드 줄에 같은 환불이 같이 들어온 경우예요. 승인 후 취소된 ${VOID.pairs}쌍은 내역에서 뺐어요.`);
    const L=VOID.left.filter(x=>first&&(pd(x.ds)-pd(first))/864e5>45),la=L.reduce((a,x)=>a-x.amt,0);
    if(L.length)add('info',`원래 결제를 못 찾은 취소·환불 ${L.length}건(${krw(la)})`,`${L.slice(0,4).map(x=>`${+x.ds.slice(5,7)}/${+x.ds.slice(8)} ${x.memo||x.cat} −${krw(-x.amt)}`).join(' · ')}${L.length>4?' 외':''}. 합계에선 빼고 있어요. 원래 결제가 다른 카드·다른 이름으로 잡혔을 수 있어요.`);
    const lv=raw.filter(x=>x.live&&x.amt>0&&/취소/.test(x.memo));if(lv.length)add('warn',`알림 지출에 '취소'인데 더해진 건 ${lv.length}건`,`${lv.slice(0,3).map(x=>`${x.ds.slice(5)} ${x.memo} ${krw(x.amt)}`).join(' · ')}. 알림 지출 탭에서 금액 앞에 −를 붙여 주세요.`)}
@@ -658,7 +681,7 @@ function render(){
   if(M){const ys=M.head.slice(1),cs=['--mut','--l2','--q'];$('bmonthly').innerHTML=`<div class="leg">${ys.map((y,k)=>`<span><i style="background:var(${cs[k%3]})"></i>${esc(y)}</span>`).join('')}</div><div class="chart" id="mc"></div>`;
     bars($('mc'),M.rows.map(r=>String(r[0])),ys.map((y,k)=>({c:cs[k%3],v:M.rows.map(r=>num(r[k+1]))})))}
   else $('bmonthly').innerHTML='';
-  const known=['내역 메모','사용처 추천','_메모','대출 우대조건','분류 변경','카드 실적','알림 지출','보유 기록','주식모으기','_월별 계획','예산','지출','고정지출','목표','순자산','월별 생활비','보유','마통','금리특약','계좌','적립 계산','연말정산'];
+  const known=['내역 메모','자동 분류','빼는 결제','사용처 추천','_메모','대출 우대조건','분류 변경','카드 실적','알림 지출','보유 기록','주식모으기','_월별 계획','예산','지출','고정지출','목표','순자산','월별 생활비','보유','마통','금리특약','계좌','적립 계산','연말정산'];
   $('bextra').innerHTML=(data.sheets||[]).filter(s=>!known.includes(s.name)).map(s=>{const v=(s.values||[]).filter(r=>r.some(c=>c!==''));if(!v.length)return '';
     return `<h2>${esc(s.name)}</h2><div class="scroll"><table><thead><tr>${v[0].map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${v.slice(1).map(r=>`<tr>${v[0].map((_,i)=>`<td>${i&&!isNaN(num(r[i]))?num(r[i]).toLocaleString('ko-KR'):esc(r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}).join('');
   window.renderHome&&renderHome();window.renderHold&&renderHold();
