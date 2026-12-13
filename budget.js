@@ -120,7 +120,7 @@ function allCats(){const c=[...budgets().map(b=>b.cat)];for(const x of spendRows
 // 분류 바꾸기 시트(아래에서 올라오는 창)
 function openRecat(x){if(typeof x==='number')x=spendRows()[x];if(!x)return;const box=$('rcsheet'),same=spendRows().filter(y=>rcNorm(y.memo)&&rcNorm(y.memo)===rcNorm(x.memo)).length;
   box.innerHTML=`<div class="rc-in" role="dialog" aria-modal="true" aria-label="분류 바꾸기"><div class="rc-grab"></div>
-   <div class="rc-h"><b>${esc(x.memo||x.cat)}</b><span>${x.date.getMonth()+1}월 ${x.date.getDate()}일 · ${won(x.amt)}${x.pay?' · '+esc(rcPay(x.pay)):''}</span></div>
+   <div class="rc-h"><b>${esc(x.memo||x.cat)}</b><span>${x.date.getMonth()+1}월 ${x.date.getDate()}일${x.time?' '+x.time:''} · ${won(x.amt)}${x.pay?' · '+esc(rcPay(x.pay)):''}</span></div>
    ${same>1?`<label class="rc-all"><input type="checkbox" id="rcall"> '${esc(String(x.memo).slice(0,18))}' 결제 ${same}건 모두 바꾸기<small>앞으로 들어올 결제에도 적용돼요</small></label>`:''}
    <div class="rc-note"><input id="rcnote" type="text" maxlength="200" placeholder="이 내역 메모 (예: 누구랑, 왜 샀는지)" value="${esc(x.note||'')}" autocomplete="off"><button class="btn ghost" id="rcnsave" type="button">메모 저장</button></div>
    <div class="rc-grid">${allCats().map(c=>`<button data-c="${esc(c)}" class="${c===x.cat?'on':''}">${esc(c)}</button>`).join('')}</div>
@@ -149,7 +149,7 @@ window.addEventListener('popstate',()=>{const b=$('rcsheet');if(b&&!b.hidden&&wi
 const SL={q:'',cat:'',m:'',n:150};
 window.renderSpendList=()=>{const box=$('slist');if(!box||$('tab-spend').hidden)return;
   if(!data){box.innerHTML='<p class="note">설정(⚙)에서 구글시트를 연결하면 보여요.</p>';return}
-  const all=spendRows().slice().sort((a,b)=>b.date-a.date||b.row-a.row),months=[...new Set(all.map(x=>x.ds.slice(0,7)))];
+  const all=spendRows().slice().sort((a,b)=>b.date-a.date||(b.time||'').localeCompare(a.time||'')||b.row-a.row),months=[...new Set(all.map(x=>x.ds.slice(0,7)))];
   const cats=allCats();
   $('sl-m').innerHTML=`<option value="">전체 기간</option>`+months.map(m=>`<option value="${m}" ${SL.m===m?'selected':''}>${m.slice(0,4)}년 ${+m.slice(5)}월</option>`).join('');
   $('sl-c').innerHTML=`<option value="">전체 분류</option>`+cats.map(c=>`<option ${SL.cat===c?'selected':''}>${esc(c)}</option>`).join('');
@@ -160,7 +160,7 @@ window.renderSpendList=()=>{const box=$('slist');if(!box||$('tab-spend').hidden)
   let h='',cur='',shown=L.slice(0,SL.n);const W='일월화수목금토';
   const dayTot={};for(const x of L)dayTot[x.ds]=(dayTot[x.ds]||0)+x.amt;
   for(const x of shown){if(x.ds!==cur){if(cur)h+='</ul>';cur=x.ds;h+=`<div class="sl-d"><b>${x.date.getMonth()+1}월 ${x.date.getDate()}일 (${W[x.date.getDay()]})</b><span>${krw(dayTot[cur])}</span></div><ul class="sl-ul">`}
-    h+=`<li data-i="${shown.indexOf(x)}"><span class="n">${esc(x.memo||x.cat)}<small><i class="sl-cat${x.recat?' rcd':''}">${esc(x.cat)}</i>${x.pay?' · '+esc(rcPay(x.pay)):''}${x.live?' · 알림':''}${x.partCut?` · 부분 취소 −${krw(x.partCut)} 반영`:''}</small>${x.note?`<small class="sl-note">${esc(x.note)}</small>`:''}</span><b class="${x.amt<0?'up':''}">${won(x.amt)}</b><span class="sl-go">›</span></li>`}
+    h+=`<li data-i="${shown.indexOf(x)}"><span class="n">${esc(x.memo||x.cat)}<small>${x.time?`<span class="sl-tm">${x.time}</span> · `:''}<i class="sl-cat${x.recat?' rcd':''}">${esc(x.cat)}</i>${x.pay?' · '+esc(rcPay(x.pay)):''}${x.live?' · 알림':''}${x.partCut?` · 부분 취소 −${krw(x.partCut)} 반영`:''}</small>${x.note?`<small class="sl-note">${esc(x.note)}</small>`:''}</span><b class="${x.amt<0?'up':''}">${won(x.amt)}</b><span class="sl-go">›</span></li>`}
   if(cur)h+='</ul>';
   box.innerHTML=(EXC.n||VOID.pairs?`<p class="note">${EXC.n?`법인카드·회사 식대 ${EXC.n}건(${krw(EXC.amt)})은 본인 돈이 아니라 뺐어요(시트 '빼는 결제' 탭). `:''}${VOID.pairs?`승인 후 취소된 ${VOID.pairs}쌍도 뺐어요.`:''}</p>`:'')+(h||'<p class="note">맞는 내역이 없어요.</p>')+(L.length>SL.n?`<button class="btn ghost sl-more" id="sl-more">더 보기 (${(L.length-SL.n).toLocaleString('ko-KR')}건 남음)</button>`:'');
   box.querySelectorAll('li[data-i]').forEach(li=>li.onclick=()=>openRecat(shown[+li.dataset.i]));
@@ -170,11 +170,13 @@ window.openSpend=()=>{if(!loaded){loaded=true;load()}renderSpendList()};
 function rawSpend(){const b=bankRows(),last=b.reduce((a,x)=>x.ds>a?x.ds:a,''),t=sheet('알림 지출');if(!t)return b;
   const di=col(t,/날짜/),ci=col(t,/분류/),ai=col(t,/금액/),mi=col(t,/메모/),pi=col(t,/결제/),ti=col(t,/시각/);
   const lastAmt=b.filter(x=>x.ds===last).map(x=>x.amt);
-  const L=t.rows.map((r,i)=>({row:1e6+i,date:pd(r[di]),ds:String(r[di]).slice(0,10),cat:catN(String(r[ci]||'미분류')),amt:num(r[ai]),memo:r[mi]??'',pay:(r[pi]?r[pi]+' · ':'')+'알림',live:true,time:String(r[ti]||'')}))
+  const L=t.rows.map((r,i)=>({row:1e6+i,date:pd(r[di]),ds:String(r[di]).slice(0,10),cat:catN(String(r[ci]||'미분류')),amt:num(r[ai]),memo:r[mi]??'',pay:(r[pi]?r[pi]+' · ':'')+'알림',live:true,time:ti>=0?hmOf(r[ti]):''}))
     .filter(x=>x.date&&!isNaN(x.amt)&&x.ds>=last).filter(x=>{if(x.ds>last)return true;const k=lastAmt.indexOf(x.amt);if(k<0)return true;lastAmt.splice(k,1);return false});
   return b.concat(L)}
-function bankRows(){const t=sheet('지출');if(!t)return [];const di=col(t,/날짜/),ci=col(t,/분류/),ai=col(t,/금액/),mi=col(t,/메모/),pi=col(t,/결제/);
-  return t.rows.map((r,i)=>({row:i+2,date:pd(r[di]),ds:String(r[di]).slice(0,10),cat:catN(String(r[ci]||'기타')),amt:num(r[ai]),memo:r[mi]??'',pay:r[pi]??''})).filter(x=>x.date&&!isNaN(x.amt))}
+// 결제 시각: 'HH:MM' 글자, 시트가 시간으로 바꾼 0~1 숫자, '…T11:06…' 모두 받음. 없으면 ''
+const hmOf=v=>{if(v==null||v==='')return '';if(typeof v==='number'){if(v<0||v>=1)return '';const m=Math.round(v*1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}const x=/(?:^|T|\s)(\d{1,2}):(\d{2})/.exec(String(v).replace(/^'/,''));return x&&+x[1]<24?x[1].padStart(2,'0')+':'+x[2]:''};
+function bankRows(){const t=sheet('지출');if(!t)return [];const di=col(t,/날짜/),ci=col(t,/분류/),ai=col(t,/금액/),mi=col(t,/메모/),pi=col(t,/결제/),ti=col(t,/시간|시각/);
+  return t.rows.map((r,i)=>({row:i+2,date:pd(r[di]),ds:String(r[di]).slice(0,10),cat:catN(String(r[ci]||'기타')),amt:num(r[ai]),memo:r[mi]??'',pay:r[pi]??'',time:ti>=0?hmOf(r[ti]):''})).filter(x=>x.date&&!isNaN(x.amt))}
 function budgets(){const t=sheet('예산');if(!t)return [];const ci=col(t,/분류/),ai=col(t,/예산/);return t.rows.map(r=>({cat:catN(String(r[ci])),amt:num(r[ai])})).filter(x=>x.cat&&!isNaN(x.amt))}
 // 고정지출 탭. 선택 열: 기준월(명세서)=금액이 몇 월 청구분인지, 자동 추정='카드:키워드'(지출 탭으로 청구액 추정), 기록 키워드=지출 탭에도 찍히는 고정비(이중 계산 방지), 더하기(원)=지출 탭에 안 찍히는 할부 등
 function fixed(){const t=sheet('고정지출');if(!t)return [];const ni=col(t,/이름/),di=col(t,/일\)?$/),ai=col(t,/금액/),ki=col(t,/구분/),ci=col(t,/계좌/),mi=col(t,/기준월/),ui=col(t,/자동/),wi=col(t,/기록 키워드/),pi=col(t,/더하기/);
