@@ -439,8 +439,14 @@ function freeBudget(P,sp,all){const pr=planRows();if(!pr)return null;const ym=ym
   const lines=[];for(const x of pr)if(on(x)&&x.kind==='수입'&&x.amt)lines.push([x.name,x.amt*1e4]);
   for(const x of pr)if(on(x)&&x.kind==='지출'&&!/생활비/.test(x.name)&&x.amt)lines.push([x.name,-x.amt*1e4]);
   for(const x of pr)if(on(x)&&x.kind==='투자'&&x.amt)lines.push([x.name,-x.amt*1e4]);
-  const rec=anRecurring(all),rk=new Set(Object.keys(rec)),recTot=Object.values(rec).reduce((a,r)=>a+(r.m[5]||r.amt),0); // 지난달 금액(새 할부가 붙으면 반영)
-  if(recTot)lines.push([`카드 할부·정기결제(${Object.values(rec).sort((a,b)=>(b.m[5]||b.amt)-(a.m[5]||a.amt)).slice(0,3).map(r=>String(r.name).replace(/\(주\)|주식회사|㈜/g,'').trim()).join(', ')}${Object.keys(rec).length>3?' 등':''})`,-recTot]);
+  // 반복 결제는 '지금도 이어지는 것'만: 지난 기간에 나갔고, 이번 기간에 이미 나갔거나 아직 결제일(지난번 날짜+3일)이 안 지난 것. 끝난 할부는 빠짐
+  const rec0=anRecurring(all),now=new Date(),cur=period(0),rec={};
+  for(const k in rec0){const r=rec0[k];if(!(r.m[5]>0))continue;const L=period(-1),lastRow=all.filter(x=>anNorm(x.memo)===k&&x.date>=L.s&&x.date<=L.e).sort((a,b)=>b.date-a.date)[0];
+    const paidNow=all.some(x=>anNorm(x.memo)===k&&x.date>=P.s&&x.date<=P.e);
+    if(!paidNow&&P.s.getTime()===cur.s.getTime()&&lastRow){const due=new Date(lastRow.date);due.setMonth(due.getMonth()+1);due.setDate(due.getDate()+3);if(now>due)continue}
+    rec[k]={...r,amt:r.m[5]}}
+  const rk=new Set(Object.keys(rec)),recTot=Object.values(rec).reduce((a,r)=>a+r.amt,0);
+  if(recTot)lines.push([`카드 할부·정기결제(${Object.values(rec).sort((a,b)=>b.amt-a.amt).slice(0,3).map(r=>String(r.name).replace(/\(주\)|주식회사|㈜/g,'').trim()).join(', ')}${Object.keys(rec).length>3?' 등':''})`,-recTot]);
   const recRows=sp.filter(x=>rk.has(anNorm(x.memo))),recSp=recRows.reduce((a,x)=>a+x.amt,0);
   return {free:lines.reduce((a,l)=>a+l[1],0),lines,spent:sp.reduce((a,x)=>a+x.amt,0)-recSp,recSp,recN:recRows.length,rec}}
 function render(){
