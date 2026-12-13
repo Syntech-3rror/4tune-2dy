@@ -89,7 +89,7 @@ window.renderSpendList=()=>{const box=$('slist');if(!box||$('tab-spend').hidden)
   let h='',cur='',shown=L.slice(0,SL.n);const W='일월화수목금토';
   const dayTot={};for(const x of L)dayTot[x.ds]=(dayTot[x.ds]||0)+x.amt;
   for(const x of shown){if(x.ds!==cur){if(cur)h+='</ul>';cur=x.ds;h+=`<div class="sl-d"><b>${x.date.getMonth()+1}월 ${x.date.getDate()}일 (${W[x.date.getDay()]})</b><span>${krw(dayTot[cur])}</span></div><ul class="sl-ul">`}
-    h+=`<li data-i="${shown.indexOf(x)}"><span class="n">${esc(x.memo||x.cat)}<small><i class="sl-cat${x.recat?' rc':''}">${esc(x.cat)}</i>${x.pay?' · '+esc(rcPay(x.pay)):''}${x.live?' · 알림':''}</small></span><b class="${x.amt<0?'up':''}">${won(x.amt)}</b><span class="sl-go">›</span></li>`}
+    h+=`<li data-i="${shown.indexOf(x)}"><span class="n">${esc(x.memo||x.cat)}<small><i class="sl-cat${x.recat?' rcd':''}">${esc(x.cat)}</i>${x.pay?' · '+esc(rcPay(x.pay)):''}${x.live?' · 알림':''}</small></span><b class="${x.amt<0?'up':''}">${won(x.amt)}</b><span class="sl-go">›</span></li>`}
   if(cur)h+='</ul>';
   box.innerHTML=(h||'<p class="note">맞는 내역이 없어요.</p>')+(L.length>SL.n?`<button class="btn ghost sl-more" id="sl-more">더 보기 (${(L.length-SL.n).toLocaleString('ko-KR')}건 남음)</button>`:'');
   box.querySelectorAll('li[data-i]').forEach(li=>li.onclick=()=>openRecat(shown[+li.dataset.i]));
@@ -311,6 +311,23 @@ function anCats(D){const by={};for(const x of D.avgSp)by[x.cat]=(by[x.cat]||0)+x
   const colorOf=c=>{const i=order.indexOf(c);return i>=0&&i<7?pal[i]:'var(--g3)'};
   const items=top.map(([c,v])=>({c,v,col:colorOf(c)}));if(rest>0)items.push({c:'기타',v:rest,col:'var(--g3)',etc:pos.slice(7).map(e=>e[0])});
   return {items,tot}}
+// 3·12개월: 분류별 누적 막대(분류 순서·색 고정) + 분류 경계를 달마다 점선으로 이음
+function anOrder(){const at={};for(const x of spendRows())at[x.cat]=(at[x.cat]||0)+x.amt;return [...budgets().map(b=>b.cat),...Object.keys(at).sort((a,b)=>at[b]-at[a])].filter((c,i,a)=>a.indexOf(c)===i&&at[c]>0)}
+function anStack(n){const M=anMonths(n+1).slice(0,n),all=spendRows(),order=anOrder(),keys=order.slice(0,7).concat(['기타']),pal=dark()?PALD:PAL;
+  const cols=keys.map((k,i)=>i<7?pal[i]:'var(--g3)');
+  const T=M.map(P=>{const v=keys.map(()=>0);for(const x of all)if(x.date>=P.s&&x.date<=P.e){const i=order.indexOf(x.cat);v[i>=0&&i<7?i:7]+=x.amt}
+    const vv=v.map(a=>Math.max(0,a));return {P,v:vv,tot:vv.reduce((a,b)=>a+b,0)}});
+  // 실제로 쓴 분류만
+  const use=keys.map((k,i)=>T.some(t=>t.v[i]>0));return {T,keys:keys.filter((k,i)=>use[i]),cols:cols.filter((c,i)=>use[i]),T2:T.map(t=>({...t,v:t.v.filter((a,i)=>use[i])}))}}
+function anStackSvg(S,sel){const T=S.T2,W=360,H=170,pl=4,pr=4,pt=10,pb=20,n=T.length,bw=(W-pl-pr)/n,w=Math.min(46,bw*(n>6?0.58:0.42)),mx=Math.max(...T.map(t=>t.tot),1)*1.05;
+  const y=v=>pt+(H-pt-pb)*(1-v/mx),X=i=>pl+i*bw+(bw-w)/2;
+  const cum=T.map(t=>{let a=0;return t.v.map(v=>a+=v)});
+  let g='';
+  T.forEach((t,i)=>{let b=0;const segs=t.v.map((v,k)=>{const y0=y(b),y1=y(b+v);b+=v;return v>0?`<rect x="${X(i)}" y="${y1}" width="${w}" height="${Math.max(0,y0-y1-(k<t.v.length-1?0:0))}" fill="${S.cols[k]}" stroke="var(--card)" stroke-width="1"/>`:''}).join('');
+    g+=`<g class="an-sb${sel===i?' on':''}" data-i="${i}"><rect x="${pl+i*bw}" y="0" width="${bw}" height="${H}" fill="transparent"/>${segs}<text x="${X(i)+w/2}" y="${H-5}" text-anchor="middle">${t.P.e.getMonth()+1}</text></g>`});
+  // 점선: 각 분류의 윗경계를 다음 달 막대의 같은 경계로
+  let L='';for(let k=0;k<S.keys.length;k++)for(let i=0;i<n-1;i++){L+=`<line x1="${X(i)+w}" y1="${y(cum[i][k])}" x2="${X(i+1)}" y2="${y(cum[i+1][k])}" stroke="${S.cols[k]}" class="an-con"/>`}
+  return `<svg class="an-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="월별 분류별 누적 지출">${L}${g}</svg>`}
 function anTrend(){const M=anMonths(12),all=spendRows(),cur=period(0);
   return M.map(P=>{const r=all.filter(x=>x.date>=P.s&&x.date<=P.e),by={};for(const x of r)by[x.cat]=(by[x.cat]||0)+x.amt;
     return {P,live:P.s.getTime()===cur.s.getTime(),tot:r.reduce((a,x)=>a+x.amt,0),top:Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,3)}})}
@@ -413,6 +430,12 @@ function renderAnalysis(){const box=$('ban');if(!box)return;const D=anData();
     h=`<section class="card"><h3>분류별 비중 <small>${D.label} ${krw(C.tot)}</small></h3>
       ${C.tot?`<div class="an-stack">${C.items.map(x=>`<i style="flex:${x.v};background:${x.col}" title="${esc(x.c)} ${Math.round(x.v/C.tot*100)}%"></i>`).join('')}</div>
       <ul class="an-list">${C.items.map(x=>`<li><span class="an-dot" style="background:${x.col}"></span><span class="n">${esc(x.c)}${x.etc?`<small>${esc(x.etc.join(', '))}</small>`:''}</span><span class="p">${Math.round(x.v/C.tot*100)}%</span><b>${krw(x.v)}</b></li>`).join('')}</ul>`:'<p class="note">이 기간 지출 기록이 없어요.</p>'}</section>
+     ${AN.range>0?(()=>{const S=anStack(D.n),n=S.T2.length;if(AN.ssel==null||AN.ssel>=n)AN.ssel=n-1;const u=S.T2[AN.ssel];
+       return `<section class="card"><h3>분류별 월 추이 <small>지난 ${D.n}개월 · 누적</small></h3>${anStackSvg(S,AN.ssel)}
+        <div class="an-cap"><b>${u.P.label}</b> ${krw(u.tot)}</div>
+        <ul class="an-leg">${S.keys.map((k,i)=>({k,i})).reverse().map(({k,i})=>{const v=u.v[i],pv=AN.ssel>0?S.T2[AN.ssel-1].v[i]:null,d=pv==null?null:v-pv;
+          return `<li><span class="an-dot" style="background:${S.cols[i]}"></span><span class="n">${esc(k)}</span><b>${krw(v)}</b>${d==null?'<span></span>':`<span class="${d>0?'up':d<0?'dn':''}">${d>0?'▲':d<0?'▼':''}${krw(Math.abs(d))}</span>`}</li>`}).join('')}</ul>
+        <p class="note">막대 순서는 아래부터 ${esc(S.keys[0]||'')} → 위로 고정이에요. 점선은 같은 분류의 경계를 달마다 이어서, 벌어지면 늘고 좁아지면 줄어든 거예요. 막대를 누르면 그 달 분류별 금액과 지난달 대비가 나와요.</p></section>`})():''}
      <section class="card"><h3>월별 지출 추이 <small>최근 12개월</small></h3>${anTrendSvg(T)}
       <div class="an-cap"><b>${t.P.label}${t.live?' (진행 중)':''}</b> ${krw(t.tot)}${t.top.length?`<small>${t.top.map(([c,v])=>`${esc(c)} ${krw(v)}`).join(' · ')}</small>`:''}</div>
       <p class="note">막대를 누르면 그 달 많이 쓴 분류가 나와요. 평균선은 다 끝난 달만으로 계산해요.</p></section>`}
@@ -432,6 +455,7 @@ function renderAnalysis(){const box=$('ban');if(!box)return;const D=anData();
   box.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{AN.view=+b.dataset.v;localStorage.setItem('an.view',AN.view);renderAnalysis()});
   box.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{AN.range=+b.dataset.r;localStorage.setItem('an.range',AN.range);renderAnalysis()});
   box.querySelectorAll('.an-bar').forEach(g=>g.onclick=()=>{AN.sel=+g.dataset.i;renderAnalysis()});
+  box.querySelectorAll('.an-sb').forEach(g=>g.onclick=()=>{AN.ssel=+g.dataset.i;renderAnalysis()});
   box.querySelectorAll('.an-rank>li').forEach(li=>li.onclick=()=>{AN.open=AN.open===li.dataset.k?null:li.dataset.k;renderAnalysis()});
 }
 // 가계부 첫 카드: 수입 − 고정비(대출 이자·원금·할부·관리비·보험·적금·청약) − 주식모으기 − 카드 할부·정기결제 = 자유롭게 쓸 수 있는 돈
