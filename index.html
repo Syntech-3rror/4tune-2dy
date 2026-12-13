@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>가계부 + 투자</title>
-<meta name="description" content="가계부(비공개 구글시트 연결)와 QQQ 이평선 적립 전략 매수 신호">
+<title>차곡</title>
+<meta name="description" content="차곡: 가계부(비공개 구글시트 연결)와 QQQ 이평선 적립 전략 매수 신호">
 <meta name="theme-color" content="#f2f4f6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
 <meta name="robots" content="noindex">
@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="가계부+투자">
+<meta name="apple-mobile-web-app-title" content="차곡">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Noto+Sans+KR:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
@@ -28,6 +28,7 @@
 <!-- 홈 -->
 <section id="tab-home" class="tab">
  <section class="card today" id="h-today"><span class="lbl">오늘 살 것</span><p class="note">시세를 불러오는 중…</p></section>
+ <a class="card" href="#assets" id="h-chk" hidden></a>
  <a class="card" href="#invest" id="h-dca" hidden></a>
  <div class="cards">
   <a class="card big" href="#budget" id="h-spend"><span class="lbl">이번 달 쓴 돈</span><b class="num">–</b><div class="bar"><i></i></div><small>가계부를 연결하면 보여요</small></a>
@@ -141,6 +142,7 @@
 <section id="tab-assets" class="tab" hidden>
  <p class="note ndn">설정(⚙)에서 구글시트를 연결하면 보여요.</p>
  <div class="nd">
+  <div id="bcheck"></div>
   <h2>순자산</h2>
   <div id="bnw"></div>
   <h2>목표</h2>
@@ -190,7 +192,7 @@
  </div>
  <h2>가계부</h2>
  <div class="card setf">
-  <label>한 달 시작일(월급날)<input id="bstart" type="number" min="1" max="28" inputmode="numeric"><small class="note">기본 1일(카드값처럼 1일~말일). 분석 탭은 항상 1일~말일이에요.</small></label>
+  <label>한 달 시작일<input id="bstart" type="number" min="1" max="28" inputmode="numeric"><small class="note">기본 1일. 가계부의 이번 달과 분석 탭이 이 날짜부터 한 달로 봐요.</small></label>
   <div class="row"><button class="btn ghost" id="bforget">이 기기에서 지우기</button></div>
   <p class="note">'이 기기에서 지우기'는 이 폰에 저장된 주소·키·받아 둔 가계부만 지워요. 구글시트는 그대로예요.</p>
  </div>

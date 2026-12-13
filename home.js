@@ -33,6 +33,8 @@ window.renderHome=()=>{
      <div class="dchips">${KD.list.map(x=>{const c=q[x.sym]?.chg;return `<span class="dchip"><b>${esc(x.sym)}</b> ${x.cycle==='매일'?'':x.cycle+' '}${(x.each/1e4).toFixed(x.each%10000?1:0)}만${c!=null?` <i class="${pcls(c)}">${pc(c)}</i>`:''}</span>`}).join('')}</div>
      ${DA2&&DA2.out.length?`<small class="dadv">${esc(DA2.out[DA2.out.length>1&&DA2.out[0].k==='swap'?0:0].t)}</small>`:''}`}
   const B=window.budgetSummary&&budgetSummary();
+  const CK=window.numChecks&&numChecks(),cw=CK?CK.filter(x=>x.lvl==='warn'):[];$('h-chk').hidden=!cw.length;
+  if(cw.length)$('h-chk').innerHTML=`<span class="lbl">숫자 점검 · 확인할 것 ${cw.length}개</span><small>${esc(cw[0].t)}${cw.length>1?` 외 ${cw.length-1}개`:''} ›</small>`;
   if(!B){return}
   // 이번 달 지출
   const r=B.budget>0?B.spent/B.budget:B.fb&&B.spent>0?1.01:0;
@@ -44,7 +46,7 @@ window.renderHome=()=>{
   if(H&&H.items.length)set('h-hold',K(H.total),H.cost?`산 돈 대비 <i class="${pcls(H.costV/H.cost-1)}">${pc(H.costV/H.cost-1)}</i> · ${H.items.filter(x=>x.live).length?'시세 반영':'시트 평가액 기준'}`:'');
   // 다가오는 7일
   const today=new Date();today.setHours(0,0,0,0);
-  $('h-due').innerHTML=B.due.length?B.due.map(f=>{const dd=Math.round((f.date-today)/864e5);return `<li><span class="d">${dd===0?'오늘':dd===1?'내일':(f.date.getMonth()+1)+'/'+f.date.getDate()}</span><span class="n">${esc(f.name)}<small>${esc(f.acct)}</small></span><b class="${f.kind==='수입'?'up':''}">${f.kind==='수입'?'+':'−'}${K(f.amt)}</b></li>`}).join(''):'<li class="note">7일 안에 정해진 결제나 입금이 없어요.</li>';
+  $('h-due').innerHTML=B.due.length?B.due.map(f=>{const dd=Math.round((f.date-today)/864e5);return `<li><span class="d">${dd===0?'오늘':dd===1?'내일':(f.date.getMonth()+1)+'/'+f.date.getDate()}</span><span class="n">${esc(f.name)}<small>${esc(f.acct)}${f.src==='추정'?' · 추정':f.stale?' · ⚠ 지난 값':''}</small></span><b class="${f.kind==='수입'?'up':''}">${f.kind==='수입'?'+':'−'}${K(f.amt)}</b></li>`}).join(''):'<li class="note">7일 안에 정해진 결제나 입금이 없어요.</li>';
   $('h-goal').innerHTML=B.goals.filter(g=>!/은퇴|금융자산/.test(g.name)).length?B.goals.filter(g=>!/은퇴|금융자산/.test(g.name)).map(g=>`<div class="cat"><div class="ch"><b>${esc(g.name)}</b><span>${M(g.cu)} → ${M(g.go)}</span></div>${barHTML(g.p)}</div>`).join(''):'<p class="note">시트 \'목표\' 탭을 채우면 보여요.</p>';
   window.renderRetire&&window.renderRetire();
 };
