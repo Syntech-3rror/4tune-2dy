@@ -40,7 +40,7 @@ window.renderHome=()=>{
   const r=B.budget>0?B.spent/B.budget:B.fb&&B.spent>0?1.01:0;
   set('h-spend',K(B.spent),B.fb&&B.budget<=0?`고정비를 빼면 쓸 수 있는 돈이 ${K(B.budget)}이에요`:B.budget?`${B.fb?'쓸 수 있는 돈':'예산'} ${K(B.budget)} 중 ${Math.round(r*100)}% · ${B.days}일 남음 · 하루 ${K(Math.max(0,(B.budget-B.spent)/Math.max(1,B.days)))}`:'시트 예산 탭을 채우면 비교해요');
   $('h-spend').querySelector('.bar i').style.width=Math.min(100,r*100)+'%';$('h-spend').querySelector('.bar').className='bar'+(r>1?' over':'');
-  $('h-spend').querySelector('.lbl').textContent=`이번 달 ${B.fb?'자유롭게 ':''}쓴 돈 (${B.P.label})`;
+  $('h-spend').querySelector('.lbl').textContent=`이번 달 사용한 금액 (${B.P.label})`;
   if(B.nw)set('h-nw',M(B.nw.val),`${esc(String(B.nw.last[0]).slice(0,10))} 기록${B.nw.diff!=null?` · 직전 대비 ${B.nw.diff>=0?'+':''}${M(B.nw.diff)}`:''}`);
   const H=window.holdings&&holdings();
   if(H&&H.items.length)set('h-hold',K(H.total),H.cost?`산 돈 대비 <i class="${pcls(H.costV/H.cost-1)}">${pc(H.costV/H.cost-1)}</i> · ${H.items.filter(x=>x.live).length?'시세 반영':'시트 평가액 기준'}`:'');

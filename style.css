@@ -373,3 +373,8 @@ nav.bottom a{min-height:48px}nav.bottom a span{font-size:11.5px}
 .fb li b{flex:none;padding-left:4px}
 .fb .note{margin:10px 0 0;line-height:1.5}
 .cat.sep .ch small{font-weight:400;color:var(--mut);font-size:12px;margin-left:4px}
+.fig.tap{cursor:pointer}.fig.tap span::after{content:' ›';opacity:.6}
+#usedd{scroll-margin-top:calc(var(--hdr,60px) + var(--subh,56px) + 12px)}
+.uf li{cursor:pointer}
+.uf li small{display:block;color:var(--mut);font-size:12px;margin-top:2px}
+.uf-h{margin:14px 0 2px;font-weight:600;font-size:13px}

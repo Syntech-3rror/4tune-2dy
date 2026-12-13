@@ -44,7 +44,7 @@ const rcNorm=t=>String(t||'').replace(/\(주\)|㈜|주식회사|\(.*?\)|\s|[^가
 const rcPay=p=>String(p||'').replace(/ · 알림$/,'').trim();
 // 분류 이름 바꾸기(뱅샐 이름 → 앱 이름). 뱅샐·시트에 옛 이름으로 들어와도 앱에선 새 이름으로 봐요
 const CAT_RENAME={'식사':'외식'},catN=c=>CAT_RENAME[c]||c;
-// 생활비와 따로 보는 분류(세금·과태료 등): 자유롭게 쓴 돈·생활비 비교에서 빼고 따로 표시
+// 생활비와 따로 보는 분류(세금·과태료 등): 사용한 금액·생활비 비교에서 빼고 따로 표시
 const SEP_CATS=new Set(['세금']),sepCat=c=>SEP_CATS.has(c);
 const rcKey=x=>[x.ds,Math.round(x.amt0??x.amt),String(x.memo||'').trim(),rcPay(x.pay)].join('|');
 const rcLocal=()=>{try{return JSON.parse(localStorage.getItem(RCK)||'[]').map(o=>o&&o.cat?{...o,cat:catN(o.cat)}:o)}catch(e){return []}};
@@ -400,7 +400,8 @@ function anCats(D){const by={};for(const x of D.avgSp)by[x.cat]=(by[x.cat]||0)+x
   // 색은 순위가 아니라 분류에 붙음: 예산 탭 순서로 고정
   const colorOf=c=>{const i=order.indexOf(c);return i>=0&&i<7?pal[i]:'var(--g3)'};
   const items=top.map(([c,v])=>({c,v,col:colorOf(c)}));if(rest>0)items.push({c:'기타',v:rest,col:'var(--g3)',etc:pos.slice(7).map(e=>e[0])});
-  return {items,tot}}
+  const neg=Object.entries(by).filter(e=>e[1]<0).sort((a,b)=>a[1]-b[1]);
+  return {items,tot,neg,net:tot+neg.reduce((a,e)=>a+e[1],0)}}
 // 3·12개월: 분류별 누적 막대(분류 순서·색 고정) + 분류 경계를 달마다 점선으로 이음
 function anOrder(){const at={};for(const x of spendRows())at[x.cat]=(at[x.cat]||0)+x.amt;return [...budgets().map(b=>b.cat),...Object.keys(at).sort((a,b)=>at[b]-at[a])].filter((c,i,a)=>a.indexOf(c)===i&&at[c]>0)}
 function anStack(n){const M=calN(n,AN.off),all=spendRows(),order=anOrder(),keys=order.slice(0,7).concat(['기타']),pal=dark()?PALD:PAL;
@@ -556,7 +557,7 @@ function renderAnalysis(){const box=$('ban');if(!box)return;const D=anData();
   if(AN.view===0){const C=anCats(D),T=anTrend();if(AN.sel==null||AN.sel>=T.length)AN.sel=T.length-1;const t=T[AN.sel];
     h=`<section class="card"><h3>분류별 비중 <small>${D.label} ${krw(C.tot)}</small></h3>
       ${C.tot?`<div class="an-stack">${C.items.map(x=>`<i style="flex:${x.v};background:${x.col}" title="${esc(x.c)} ${Math.round(x.v/C.tot*100)}%"></i>`).join('')}</div>
-      <ul class="an-list">${C.items.map(x=>`<li><span class="an-dot" style="background:${x.col}"></span><span class="n">${esc(x.c)}${x.etc?`<small>${esc(x.etc.join(', '))}</small>`:''}</span><span class="p">${Math.round(x.v/C.tot*100)}%</span><b>${krw(x.v)}</b></li>`).join('')}</ul>`:'<p class="note">이 기간 지출 기록이 없어요.</p>'}</section>
+      <ul class="an-list">${C.items.map(x=>`<li><span class="an-dot" style="background:${x.col}"></span><span class="n">${esc(x.c)}${x.etc?`<small>${esc(x.etc.join(', '))}</small>`:''}</span><span class="p">${Math.round(x.v/C.tot*100)}%</span><b>${krw(x.v)}</b></li>`).join('')}</ul>${C.neg.length?`<p class="note">환불이 결제보다 많은 분류(${C.neg.map(e=>`${esc(e[0])} −${krw(-e[1])}`).join(', ')})는 비중에서 뺐어요. 이 분류까지 더하면 모두 ${krw(C.net)}이에요.</p>`:''}`:'<p class="note">이 기간 지출 기록이 없어요.</p>'}</section>
      ${AN.range>0?(()=>{const S=anStack(D.n),n=S.T2.length;if(AN.ssel==null||AN.ssel>=n)AN.ssel=n-1;const u=S.T2[AN.ssel];
        return `<section class="card"><h3>분류별 월 추이 <small>최근 ${D.n}개월 · 누적</small></h3>${anStackSvg(S,AN.ssel)}
         <div class="an-cap"><b>${u.P.label}${u.live?' (진행 중)':''}</b> ${krw(u.tot)}</div>
@@ -605,7 +606,7 @@ function freeBudget(P,sp,all,off=0){const pr=planRows();if(!pr)return null;const
   if(recTot)lines.push([`카드 할부·정기결제(${Object.values(rec).sort((a,b)=>b.amt-a.amt).slice(0,3).map(r=>String(r.name).replace(/\(주\)|주식회사|㈜/g,'').trim()).join(', ')}${Object.keys(rec).length>3?' 등':''})`,-recTot]);
   const kw=fixedKw(),recRows=sp.filter(x=>recIn(rk,x)||isFixedRow(x,kw)),recSp=recRows.reduce((a,x)=>a+x.amt,0);
   const recSet=new Set(recRows),sepSp=sp.filter(x=>sepCat(x.cat)&&!recSet.has(x)).reduce((a,x)=>a+x.amt,0);
-  return {free:lines.reduce((a,l)=>a+l[1],0),lines,spent:sp.reduce((a,x)=>a+x.amt,0)-recSp-sepSp,recSp,recN:recRows.length,rec,sepSp}}
+  return {free:lines.reduce((a,l)=>a+l[1],0),lines,spent:sp.reduce((a,x)=>a+x.amt,0)-recSp-sepSp,recSp,recN:recRows.length,rec,sepSp,used:sp.filter(x=>!recSet.has(x)&&!sepCat(x.cat))}}
 
 // ── 숫자 자체 점검: 오래된 값, 서로 안 맞는 숫자를 찾아 경고(자산 탭 맨 위, 홈 배지) ──
 function checks(){const out=[],now=new Date(),t0=new Date(now.getFullYear(),now.getMonth(),now.getDate()),age=d=>{const x=pd(d);return x?Math.round((t0-x)/864e5):null},md=d=>`${d.getMonth()+1}/${d.getDate()}`;
@@ -663,13 +664,26 @@ function render(){
   const today=new Date(),t0=new Date(today.getFullYear(),today.getMonth(),today.getDate());
   const daysAll=Math.round((P.e-P.s)/864e5)+1,daysLeft=offset===0?Math.round((P.e-t0)/864e5)+1:0;
   const spentDays=new Set(sp.map(x=>x.ds)),elapsed=offset===0?Math.round((t0-P.s)/864e5)+1:daysAll;
-  const F=[['key',FB?'자유롭게 쓴 돈':'쓴 돈',krw(spent),budget>0?`${FB?'쓸 수 있는 돈':'예산'} ${krw(budget)}의 ${Math.round(spent/budget*100)}%`:FB?`고정비 빼면 쓸 수 있는 돈 ${krw(budget)}`:'예산 탭을 채우면 비교해요'],
+  const used=(FB?FB.used:sp.filter(x=>!sepCat(x.cat))).slice().sort((a,b)=>b.date-a.date||(b.time||'').localeCompare(a.time||'')||b.row-a.row),sepAll=sp.filter(x=>sepCat(x.cat)).reduce((a,x)=>a+x.amt,0);
+  const F=[['key','사용한 금액',krw(spent),budget>0?`${FB?'쓸 수 있는 돈':'예산'} ${krw(budget)}의 ${Math.round(spent/budget*100)}%`:FB?`고정비 빼면 쓸 수 있는 돈 ${krw(budget)}`:'예산 탭을 채우면 비교해요'],
     ['',FB?'남은 돈':'남은 예산',budget?krw(budget-spent):'–',offset===0&&budget?`${daysLeft}일 남음 · 하루 ${krw(Math.max(0,(budget-spent)/Math.max(1,daysLeft)))}`:''],
     ['','무지출',`${Math.max(0,elapsed-spentDays.size)}일`,`${elapsed}일 중`],
-    ['','기록',`${sp.length}건`,sp.length?`건당 ${krw(spent/sp.length)}`:'']];
-  $('bsum').innerHTML=F.map(f=>`<div class="fig ${f[0]}"><span>${f[1]}</span><b>${f[2]}</b><small>${f[3]}</small></div>`).join('')
+    ['','기록',`${used.length}건`,used.length?`건당 ${krw(spent/used.length)}`:'']];
+  const W='일월화수목금토',usedSet=new Set(used),outRows=sp.filter(x=>!usedSet.has(x)).sort((a,b)=>b.date-a.date||b.row-a.row),allTot=sp.reduce((a,x)=>a+x.amt,0);
+  const li=(x,i,k)=>`<li data-${k}="${i}"><span>${esc(x.memo||x.cat)}<small>${x.date.getMonth()+1}/${x.date.getDate()}(${W[x.date.getDay()]})${x.time?' '+x.time:''} · ${esc(x.cat)}${x.pay?' · '+esc(rcPay(x.pay)):''}${k==='o'?` · ${tagO(x)}`:''}</small></span><b class="${x.amt<0?'up':''}">${won(x.amt)}</b></li>`;
+  const rkU=new Set(Object.keys(FB?.rec||{})),tagO=x=>sepCat(x.cat)?'세금(생활비와 따로)':recIn(rkU,x)?'할부·정기결제':'고정비';
+  const outTot=outRows.reduce((a,x)=>a+x.amt,0),outKinds=[...new Set(outRows.map(x=>tagO(x).replace(/\(.*\)/,'')))].join('·');
+  const uList=`<details class="fb uf" id="usedd"><summary>사용한 금액 내역 보기 (${used.length}건)</summary>
+      <p class="note">이 달 전체 기록 ${won(allTot)}${outRows.length?` − 빠진 것 ${won(outTot)}(${outRows.length}건)`:''} = 사용한 금액 ${won(spent)}</p>
+      <ul>${used.map((x,i)=>li(x,i,'u')).join('')}</ul>
+      ${outRows.length?`<p class="uf-h">빠진 것 ${krw(outTot)} · ${outKinds}</p><ul>${outRows.map((x,i)=>li(x,i,'o')).join('')}</ul>`:''}
+      <p class="note">환불(−)도 그대로 더해요. 내역을 누르면 분류를 바꾸거나 메모를 남길 수 있어요.</p></details>`;
+  const udOld=$('usedd'),udOpen=udOld?.open,udY=window.scrollY;
+  $('bsum').innerHTML=F.map(f=>`<div class="fig ${f[0]}"><span>${f[1]}</span><b>${f[2]}</b><small>${f[3]}</small></div>`).join('')+uList
     +(FB?`<details class="fb"><summary>쓸 수 있는 돈 ${krw(FB.free)} 계산 보기</summary><ul>${FB.lines.map(l=>`<li><span>${esc(l[0])}</span><b class="${l[1]>0?'up':''}">${l[1]>0?'+':'−'}${krw(Math.abs(l[1]))}</b></li>`).join('')}</ul>
-      <p class="note">할부·정기결제는 '쓴 돈'에서도 빼요(${FB.recN}건 ${krw(FB.recSp)}).${FB.sepSp>0?` 세금 ${krw(FB.sepSp)}도 생활비와 따로 봐서 빼요.`:''} 수입·고정비는 시트 '적립 계산'·'고정지출' 탭 기준.</p></details>`:'');
+      <p class="note">할부·정기결제는 '사용한 금액'에서도 빼요(${FB.recN}건 ${krw(FB.recSp)}).${FB.sepSp>0?` 세금 ${krw(FB.sepSp)}도 생활비와 따로 봐서 빼요.`:''} 수입·고정비는 시트 '적립 계산'·'고정지출' 탭 기준.</p></details>`:'');
+  {const ud=$('usedd');if(ud){if(udOpen){ud.open=true;window.scrollTo(0,udY)}ud.querySelectorAll('li[data-u]').forEach(li=>li.onclick=()=>openRecat(used[+li.dataset.u]));ud.querySelectorAll('li[data-o]').forEach(li=>li.onclick=()=>openRecat(outRows[+li.dataset.o]));
+    const kf=$('bsum').querySelector('.fig.key');if(kf){kf.classList.add('tap');kf.onclick=()=>{ud.open=true;ud.scrollIntoView({behavior:'smooth',block:'start'})}}}}
   const by={};for(const x of sp)by[x.cat]=(by[x.cat]||0)+x.amt;
   const cats=[...bs.map(b=>b.cat),...Object.keys(by).filter(c=>!bs.some(b=>b.cat===c))].sort((a,b)=>sepCat(a)-sepCat(b));
   const pace=offset===0?elapsed/daysAll:1;
