@@ -26,6 +26,11 @@ window.renderHome=()=>{
     if(T.ath)h+=`<p class="warn">오늘 QQQ 종가 신고가예요. 갖고 있는 QLD·TQQQ를 전부 QQQ로 바꾸는 날이에요.</p>`;
     const DA=window.dcaAdvice&&dcaAdvice();if(DA&&DA.out.length)h+=`<p class="note" style="margin-top:10px">주식모으기: ${DA.out[0].t}</p>`;
     $('h-today').innerHTML=h}
+  const KD=window.stackPlan&&stackPlan(),DA2=window.dcaAdvice&&dcaAdvice(),q=window.MARKET?.quotes||{};
+  if(KD){const day=KD.list.filter(x=>x.cycle==='매일').reduce((s,x)=>s+x.each,0);$('h-dca').hidden=false;
+    $('h-dca').innerHTML=`<span class="lbl">주식모으기${KD.est?' (추정)':''}</span><b class="num">하루 ${day.toLocaleString('ko-KR')}원</b><small>월 약 ${Math.round(KD.month/1e4)}만 · ${KD.list.length}종목</small>
+     <div class="dchips">${KD.list.map(x=>{const c=q[x.sym]?.chg;return `<span class="dchip"><b>${esc(x.sym)}</b> ${x.cycle==='매일'?'':x.cycle+' '}${(x.each/1e4).toFixed(x.each%10000?1:0)}만${c!=null?` <i class="${c>=0?'up':'dn'}">${pc(c)}</i>`:''}</span>`}).join('')}</div>
+     ${DA2&&DA2.out.length?`<small class="dadv">${esc(DA2.out[DA2.out.length>1&&DA2.out[0].k==='swap'?0:0].t)}</small>`:''}`}
   const B=window.budgetSummary&&budgetSummary();
   if(!B){return}
   // 이번 달 지출

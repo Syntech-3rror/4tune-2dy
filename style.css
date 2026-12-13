@@ -230,3 +230,9 @@ input,select{border:0;background:var(--fill);border-radius:12px}
  nav.bottom{justify-content:center;gap:48px}
  .cards{grid-template-columns:repeat(4,1fr)}
 }
+
+#h-dca{margin-bottom:12px}
+.dchips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+.dchip{background:var(--fill);border-radius:999px;padding:5px 11px;font-size:13px;font-variant-numeric:tabular-nums}
+.dchip i{font-style:normal;font-size:12px;margin-left:2px}
+.dadv{margin-top:8px}
