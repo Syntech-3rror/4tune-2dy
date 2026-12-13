@@ -24,6 +24,7 @@ window.renderHome=()=>{
     else{const nx=T.P.R.map(x=>`${x.sym} ${K2(x.man)}`).concat(T.P.items.map(x=>`${x.sym} ${K2(x.man)}(${shs(x)})`)).join(' + ');
       h+=!nx?`<b class="num">살 것 없음</b><small>이번 달은 적립 가능액이 0원이에요. 수입·지출은 가계부 탭 '이번 달 적립 가능액'에서 볼 수 있어요.</small>`:T.isDay?`<b class="num">오늘 적립 끝</b><small>다음 적립일은 내일 아침 데이터가 갱신되면 보여요.</small>`:`<b class="num">살 것 없음</b><small>다음 적립일 ${T.next} (${T.dleft}일 뒤)에 ${nx}</small>`}
     if(T.ath)h+=`<p class="warn">오늘 QQQ 종가 신고가예요. 갖고 있는 QLD·TQQQ를 전부 QQQ로 바꾸는 날이에요.</p>`;
+    const DA=window.dcaAdvice&&dcaAdvice();if(DA&&DA.out.length)h+=`<p class="note" style="margin-top:10px">주식모으기: ${DA.out[0].t}</p>`;
     $('h-today').innerHTML=h}
   const B=window.budgetSummary&&budgetSummary();
   if(!B){return}

@@ -317,5 +317,8 @@ const ro=new ResizeObserver(()=>draw());ro.observe($('c2'));
 new MutationObserver(()=>draw()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
 fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{D=j;window.MARKET=j;$('load').remove();$('st').max=j.meta.last.slice(0,7);status();run();renderTable();renderBuy();showSel(false);dispatchEvent(new Event('market'))}).catch(e=>{$('load').textContent='데이터를 불러오지 못했어요: '+e.message});
-window.drawStrategy=()=>{if(D){renderTable();renderBuy();showSel(false)}};
+function renderDca(){const box=$('dca'),A=window.dcaAdvice&&window.dcaAdvice();if(!box||!A)return;
+  const K=A.K;box.innerHTML=`<div class="ch"><b>주식모으기 점검</b><span>${K?`월 약 ${manTxt(K.month/1e4)}원`:''}</span></div>${K?`<ul class="list">${K.list.map(x=>`<li><span class="n"><b>${x.sym}</b><small>${x.cycle} ${x.each.toLocaleString('ko-KR')}원</small></span><span class="r"><b>월 ${manTxt(x.month/1e4)}원</b></span></li>`).join('')}</ul>`:''}<ul class="nowl">${A.out.map(o=>`<li>${o.t}</li>`).join('')}</ul>`}
+window.renderDca=renderDca;
+window.drawStrategy=()=>{if(D){renderTable();renderBuy();try{renderDca()}catch(e){}showSel(false)}};
 }

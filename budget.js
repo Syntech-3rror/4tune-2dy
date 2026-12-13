@@ -67,7 +67,8 @@ window.overdraft=()=>data&&overdraft();
 const ymOf=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
 const ymAdd=(ym,k)=>{const [y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+k,1);return ymOf(d)};
 function planRows(){const t=sheet('적립 계산');if(!t)return null;const k=col(t,/구분/),n=col(t,/항목/),a=col(t,/금액/),s=col(t,/시작/),e=col(t,/끝/),r=col(t,/반복/);
-  return t.rows.filter(x=>x[k]&&x[n]).map(x=>({kind:String(x[k]).trim(),name:String(x[n]),amt:num(x[a]),start:String(x[s]||'').slice(0,7),end:String(x[e]||'').slice(0,7),rep:String(x[r]||'')}))}
+  let L=t.rows.filter(x=>x[k]&&x[n]).map(x=>({kind:String(x[k]).trim(),name:String(x[n]),amt:num(x[a]),start:String(x[s]||'').slice(0,7),end:String(x[e]||'').slice(0,7),rep:String(x[r]||'')}));
+  const K=stack();if(K)L=L.filter(x=>x.kind!=='투자').concat([{kind:'투자',name:'주식모으기(시트)',amt:K.month/1e4,start:'',end:'',rep:'매달'}]);return L}
 function planAt(R,ym){let inc=0,exp=0,slack=0,lump=0,auto=0;const lumps=[];
   for(const x of R){if(isNaN(x.amt))continue;if(x.start&&ym<x.start)continue;if(x.end&&ym>x.end)continue;
     if(x.kind==='목돈'){const hit=/매년/.test(x.rep)?ym.slice(5)===(x.start||ym).slice(5):ym===x.start;if(hit){lump+=x.amt;lumps.push(x)}continue}
@@ -181,6 +182,32 @@ function renderTax(){
   box.innerHTML=h;
 }
 
+
+// ── 주식모으기(시트 '주식모으기' 탭) 판단: 일 금액 올리기/내리기, 종목 바꾸기, 일회성 매수 ──
+function stack(){const t=sheet('주식모으기');if(!t)return null;const s=col(t,/종목/),p=col(t,/주기/),a=col(t,/금액/);
+  const per={매일:21,매주:4.35,매월:1};
+  const L=t.rows.filter(r=>r[s]&&!isNaN(num(r[a]))).map(r=>{const k=String(r[p]||'매일').trim(),n=per[k]||21;return {sym:String(r[s]).trim().toUpperCase(),cycle:k,each:num(r[a]),n,month:num(r[a])*n}});
+  return L.length?{list:L,month:L.reduce((x,y)=>x+y.month,0)}:null}
+window.stackPlan=()=>data&&stack();
+function dcaAdvice(){
+  const K=stack(),S=window.signalInfo&&window.signalInfo(),SP=savingPlan();if(!S)return null;
+  const out=[];const per=21;
+  if(!K){out.push({k:'ask',t:"시트 '주식모으기' 탭에 종목·주기·1회 금액을 적어 주면 올릴지 내릴지 판단해 드려요."});return {K,out}}
+  const man=K.month/1e4,sig=S.name,debt=SP&&SP.path.length?SP.path[0][2]:0,sur=SP?SP.now.surplus:0;
+  // 1) 종목: 200·1000일선 신호와 맞는지
+  const wrong=K.list.filter(x=>['QQQ','QLD','TQQQ'].includes(x.sym)&&x.sym!==sig);
+  if(wrong.length)out.push({k:'swap',t:`지금 신호는 ${sig}예요. ${wrong.map(x=>x.sym).join(', ')} 모으기를 ${sig}로 바꾸는 게 전략과 맞아요.`});
+  // 2) 금액: 남는 돈(모으기 뺀 뒤)과 마통 기준
+  if(sur<0&&debt>0){const cut=Math.min(man,-sur);out.push({k:'down',t:`모으기 월 ${Math.round(man)}만 중 ${Math.round(cut)}만은 마통으로 사는 셈이에요(매달 ${Math.round(-sur)}만 모자람). ${man-cut<=0?'마통을 갚을 때까지 모으기를 멈추거나 최소 금액만 남기는 걸 권해요.':`마통을 갚을 때까지 하루 ${Math.round((man-cut)*1e4/per/1000)*1000}원 정도로 줄이는 걸 권해요.`}`})}
+  else if(sur>0){const add=debt>0?sur/2:sur;out.push({k:'up',t:`모으기 말고도 매달 ${Math.round(sur)}만이 남아요. ${debt>0?'절반은 마통을 갚고 ':''}하루 금액을 ${Math.round((man+add)*1e4/per/1000)*1000}원으로 올려도 돼요.`})}
+  else out.push({k:'keep',t:`지금 금액(월 ${Math.round(man)}만)이 남는 돈과 맞아요. 그대로 두세요.`});
+  // 3) 일회성: 하락장 신호·QLD 주봉 진입·목돈 달
+  const BP=window.buyPlan&&window.buyPlan();const ex=BP?BP.L.filter(x=>x.id!=='ma'):[];
+  if(ex.length)out.push({k:'once',t:`일회성 추가 매수 신호: ${ex.map(x=>`${x.why} ${x.sym} ${Math.round(x.man)}만`).join(', ')}. 모으기 금액은 그대로 두고 한 번에 사세요.`});
+  const A=SP?planAt(SP.R,SP.ym):null;if(A&&A.lump&&debt<=0)out.push({k:'once',t:`이번 달 목돈(${A.lumps.map(x=>x.name).join(', ')}) ${Math.round(A.lump)}만은 모으기에 나눠 넣지 말고 ${sig}로 한 번에 사는 게 계획과 같아요.`});
+  return {K,out}}
+window.dcaAdvice=()=>data&&dcaAdvice();
+
 window.budgetSummary=()=>{
   if(!data)return null;const P=period(0),sp=spendRows().filter(x=>x.date>=P.s&&x.date<=P.e),bs=budgets();
   const t=new Date(),t0=new Date(t.getFullYear(),t.getMonth(),t.getDate()),t7=new Date(t0);t7.setDate(t7.getDate()+7);
@@ -195,6 +222,7 @@ function render(){
   $('bview').hidden=false;
   try{renderFaq()}catch(e){console.error(e)}
   try{renderTax()}catch(e){console.error(e)}
+  try{window.renderDca&&renderDca()}catch(e){console.error(e)}
   const P=period(offset);$('plabel').textContent=P.label;$('pnext').disabled=offset>=0;
   const all=spendRows(),sp=all.filter(x=>x.date>=P.s&&x.date<=P.e).sort((a,b)=>b.date-a.date||b.row-a.row),bs=budgets();
   const spent=sp.reduce((a,x)=>a+x.amt,0),budget=bs.reduce((a,x)=>a+x.amt,0);
@@ -230,7 +258,7 @@ function render(){
   if(M){const ys=M.head.slice(1),cs=['--mut','--l2','--q'];$('bmonthly').innerHTML=`<div class="leg">${ys.map((y,k)=>`<span><i style="background:var(${cs[k%3]})"></i>${esc(y)}</span>`).join('')}</div><div class="chart" id="mc"></div>`;
     bars($('mc'),M.rows.map(r=>String(r[0])),ys.map((y,k)=>({c:cs[k%3],v:M.rows.map(r=>num(r[k+1]))})))}
   else $('bmonthly').innerHTML='';
-  const known=['예산','지출','고정지출','목표','순자산','월별 생활비','보유','마통','금리특약','계좌','적립 계산','연말정산'];
+  const known=['주식모으기','_월별 계획','예산','지출','고정지출','목표','순자산','월별 생활비','보유','마통','금리특약','계좌','적립 계산','연말정산'];
   $('bextra').innerHTML=(data.sheets||[]).filter(s=>!known.includes(s.name)).map(s=>{const v=(s.values||[]).filter(r=>r.some(c=>c!==''));if(!v.length)return '';
     return `<h2>${esc(s.name)}</h2><div class="scroll"><table><thead><tr>${v[0].map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${v.slice(1).map(r=>`<tr>${v[0].map((_,i)=>`<td>${i&&!isNaN(num(r[i]))?num(r[i]).toLocaleString('ko-KR'):esc(r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}).join('');
   window.renderHome&&renderHome();window.renderHold&&renderHold();
