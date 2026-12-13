@@ -387,3 +387,6 @@ table.ms th,table.ms td{padding-left:4px;padding-right:4px;font-size:13px}
 table.fc td.odneg{color:var(--up,#f04452)}
 table.fc td.odover{font-weight:800;background:color-mix(in srgb,var(--up,#f04452) 14%,transparent);border-radius:6px}
 table.fc th small.thsub{display:block;font-weight:400;font-size:11.5px;color:var(--up,#f04452)}
+/* 신호 기록: 살 종목 배지 폭 고정, 열 가운데 정렬 */
+table.sig th:nth-child(2),table.sig td:nth-child(2){text-align:center}
+table.sig .tag{min-width:4.8em;padding:3px 8px;text-align:center;box-sizing:border-box}
