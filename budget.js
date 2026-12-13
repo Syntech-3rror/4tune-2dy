@@ -184,10 +184,18 @@ function renderTax(){
 
 
 // ── 주식모으기(시트 '주식모으기' 탭) 판단: 일 금액 올리기/내리기, 종목 바꾸기, 일회성 매수 ──
-function stack(){const t=sheet('주식모으기');if(!t)return null;const s=col(t,/종목/),p=col(t,/주기/),a=col(t,/금액/);
+const SYM={'엔비디아':'NVDA','S&P 500 뱅가드 ETF':'VOO','애플':'AAPL','테슬라':'TSLA','마이크로소프트':'MSFT'};
+function stackEstimate(){const t=sheet('보유 기록');if(!t)return null;const d=col(t,/날짜/),b=col(t,/증권/),s=col(t,/종목/),p=col(t,/원금/);
+  const dates=[...new Set(t.rows.map(r=>String(r[d]).slice(0,10)).filter(Boolean))].sort();if(dates.length<2)return null;
+  const d1=dates[dates.length-2],d2=dates[dates.length-1],get=dt=>{const m={};t.rows.filter(r=>String(r[d]).slice(0,10)===dt).forEach(r=>{m[r[b]+'|'+r[s]]=num(r[p])});return m};
+  const A=get(d1),B=get(d2);let n=0;for(let x=new Date(d1+'T12:00:00');x<new Date(d2+'T12:00:00');x.setDate(x.getDate()+1))if(x.getDay()%6)n++;if(!n)return null;
+  const rel=Object.keys(B).filter(k=>A[k]).map(k=>(B[k]-A[k])/A[k]).filter(v=>Math.abs(v)<0.01).sort((x,y)=>x-y),drift=rel.length?rel[Math.floor(rel.length/2)]:0;
+  const L=Object.keys(B).map(k=>{const prev=A[k]||0,buy=(B[k]-prev-prev*drift)/n,each=Math.round(buy/1000)*1000;const nm=k.split('|')[1];return {sym:(SYM[nm]||nm).toUpperCase(),broker:k.split('|')[0],cycle:'매일',each,n:21,month:each*21}}).filter(x=>x.each>=1000);
+  return L.length?{list:L,month:L.reduce((x,y)=>x+y.month,0),est:{d1,d2,days:n,drift}}:null}
+function stack(){const t=sheet('주식모으기');if(!t)return stackEstimate();const s=col(t,/종목/),p=col(t,/주기/),a=col(t,/금액/);
   const per={매일:21,매주:4.35,매월:1};
   const L=t.rows.filter(r=>r[s]&&!isNaN(num(r[a]))).map(r=>{const k=String(r[p]||'매일').trim(),n=per[k]||21;return {sym:String(r[s]).trim().toUpperCase(),cycle:k,each:num(r[a]),n,month:num(r[a])*n}});
-  return L.length?{list:L,month:L.reduce((x,y)=>x+y.month,0)}:null}
+  return L.length?{list:L,month:L.reduce((x,y)=>x+y.month,0)}:stackEstimate()}
 window.stackPlan=()=>data&&stack();
 function dcaAdvice(){
   const K=stack(),S=window.signalInfo&&window.signalInfo(),SP=savingPlan();if(!S)return null;
@@ -258,7 +266,7 @@ function render(){
   if(M){const ys=M.head.slice(1),cs=['--mut','--l2','--q'];$('bmonthly').innerHTML=`<div class="leg">${ys.map((y,k)=>`<span><i style="background:var(${cs[k%3]})"></i>${esc(y)}</span>`).join('')}</div><div class="chart" id="mc"></div>`;
     bars($('mc'),M.rows.map(r=>String(r[0])),ys.map((y,k)=>({c:cs[k%3],v:M.rows.map(r=>num(r[k+1]))})))}
   else $('bmonthly').innerHTML='';
-  const known=['주식모으기','_월별 계획','예산','지출','고정지출','목표','순자산','월별 생활비','보유','마통','금리특약','계좌','적립 계산','연말정산'];
+  const known=['보유 기록','주식모으기','_월별 계획','예산','지출','고정지출','목표','순자산','월별 생활비','보유','마통','금리특약','계좌','적립 계산','연말정산'];
   $('bextra').innerHTML=(data.sheets||[]).filter(s=>!known.includes(s.name)).map(s=>{const v=(s.values||[]).filter(r=>r.some(c=>c!==''));if(!v.length)return '';
     return `<h2>${esc(s.name)}</h2><div class="scroll"><table><thead><tr>${v[0].map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${v.slice(1).map(r=>`<tr>${v[0].map((_,i)=>`<td>${i&&!isNaN(num(r[i]))?num(r[i]).toLocaleString('ko-KR'):esc(r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}).join('');
   window.renderHome&&renderHome();window.renderHold&&renderHold();
