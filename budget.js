@@ -45,7 +45,7 @@ const rcPay=p=>String(p||'').replace(/ · 알림$/,'').trim();
 // 분류 이름 바꾸기(뱅샐 이름 → 앱 이름). 뱅샐·시트에 옛 이름으로 들어와도 앱에선 새 이름으로 봐요
 const CAT_RENAME={'식사':'외식'},catN=c=>CAT_RENAME[c]||c;
 const rcKey=x=>[x.ds,Math.round(x.amt0??x.amt),String(x.memo||'').trim(),rcPay(x.pay)].join('|');
-const rcLocal=()=>{try{return JSON.parse(localStorage.getItem(RCK)||'[]')}catch(e){return []}};
+const rcLocal=()=>{try{return JSON.parse(localStorage.getItem(RCK)||'[]').map(o=>o&&o.cat?{...o,cat:catN(o.cat)}:o)}catch(e){return []}};
 function rcSheet(){const t=sheet('분류 변경');if(!t)return [];const d=col(t,/날짜/),a=col(t,/금액/),m=col(t,/메모/),p=col(t,/결제/),c=col(t,/새 분류|분류/),r=col(t,/범위/);
   return t.rows.map(x=>({ds:String(x[d]).slice(0,10),amt:num(x[a]),memo:String(x[m]??'').trim(),pay:rcPay(x[p]),cat:catN(String(x[c]||'').trim()),scope:/가게/.test(String(x[r]))?'shop':'one'})).filter(x=>x.cat)}
 const rcSame=(a,b)=>a.ds===b.ds&&Math.round(a.amt)===Math.round(b.amt)&&a.memo===b.memo&&a.pay===b.pay&&a.cat===b.cat&&a.scope===b.scope;
@@ -105,8 +105,9 @@ function voidPairs(rows){VOID={pairs:0,part:0,dup:0,dupAmt:0,amt:0,left:[]};cons
     const y=part?(c.length===1?c[0]:null):c.sort((p,q)=>near(n,p)-near(n,q))[0];
     if(y){if(y.amt0==null)y.amt0=y.amt;y.amt-=a;y.partCut=(y.partCut||0)+a;drop.add(n);left.delete(n);paired.push(n);VOID.part++;VOID.amt+=a}}
   // 3) 같은 환불이 페이 줄과 카드 줄에 두 번 찍힌 것: 3일 안에 같은 금액 취소가 이미 짝지어졌거나(부분 취소 포함) 짝 없는 같은 금액 취소가 먼저 있으면 중복으로 빼서 합계에서도 제외
-  for(const n of neg){if(!left.has(n))continue;if(paired.some(o=>o!==n&&Math.round(o.amt)===Math.round(n.amt)&&near(o,n)<=3*864e5)){drop.add(n);left.delete(n);VOID.dup++;VOID.dupAmt-=n.amt;continue}
-    const f=neg.find(o=>o!==n&&left.has(o)&&D(o)<D(n)&&Math.round(o.amt)===Math.round(n.amt)&&D(n)-D(o)<=3*864e5);if(f){drop.add(n);left.delete(n);VOID.dup++;VOID.dupAmt-=n.amt}}
+  const twin=(o,n)=>o!==n&&Math.round(o.amt)===Math.round(n.amt)&&near(o,n)<=3*864e5&&k(o)!==k(n)&&(same(rcNorm(o.memo),rcNorm(n.memo))||/페이/.test(k(o)+k(n)));
+  for(const n of neg){if(!left.has(n))continue;if(paired.some(o=>twin(o,n))){drop.add(n);left.delete(n);VOID.dup++;VOID.dupAmt-=n.amt;continue}
+    const f=neg.find(o=>left.has(o)&&D(o)<=D(n)&&neg.indexOf(o)<neg.indexOf(n)&&twin(o,n));if(f){drop.add(n);left.delete(n);VOID.dup++;VOID.dupAmt-=n.amt}}
   VOID.left=neg.filter(n=>left.has(n));
   return rows.filter(x=>!drop.has(x))}
 function recat(x,cat,scope){const e={ds:x.ds,amt:Math.round(x.amt0??x.amt),memo:String(x.memo||'').trim(),pay:rcPay(x.pay),cat,scope,t:Date.now()};
@@ -450,7 +451,7 @@ function anRank(D){const g={};for(const x of D.sp){const k=anNorm(x.memo)||x.cat
 function cardRows(){const t=sheet('카드 실적');if(!t)return [];const n=col(t,/카드/),p=col(t,/결제/),m=col(t,/기준 금액|월 목표/),k=col(t,/합산/),y=col(t,/연 목표/),o=col(t,/혜택|메모/),q=col(t,/우선/),w=col(t,/이럴/),v=col(t,/원\/월/);
   return t.rows.map(r=>({name:String(r[n]||'').trim(),toks:String(r[p]||'').split(',').map(x=>x.trim()).filter(Boolean),mon:num(r[m])||0,k:Math.max(1,num(r[k])||1),yr:num(r[y])||0,memo:o>=0?String(r[o]||''):'',pri:q>=0?(num(r[q])||9):9,when:w>=0?String(r[w]||''):'',val:v>=0?(num(r[v])||0):0})).filter(x=>x.name&&x.toks.length).map((x,_,A)=>cardOwn(x,A))}
 // 이름에 '아직 없음'이 있는 카드: 기록에 그 카드 결제수단이 처음 나타나면 알아서 연결(다른 카드 줄에 안 걸리는 같은 브랜드 신용카드 이름이 하나뿐일 때)하고 '아직 없음'을 뗌
-function cardOwn(c,A){if(!/아직\s*없음/.test(c.name))return c;const pays=[...new Set(rawSpend().map(x=>rcPay(x.pay).replace(/ · 알림$/,'').trim()).filter(Boolean))];
+function cardOwn(c,A){if(!/아직\s*없음/.test(c.name))return c;const XR=exclRules(),pays=[...new Set(rawSpend().filter(x=>!XR.some(r=>ruleHit(r,x))).map(x=>rcPay(x.pay).replace(/ · 알림$/,'').trim()).filter(Boolean))];
   const brand=c.name.split(/\s/)[0].replace(/카드$/,''),hit=pays.filter(p=>cardHit(c.toks,p));
   const fresh0=brand.length>=2?pays.filter(p=>p.includes(brand)&&!hit.includes(p)&&!/체크|통장|계좌|은행|예금|이체|송금|페이|머니|포인트|대출/.test(p)&&!A.some(o=>o!==c&&cardHit(o.toks,p))):[],fresh=fresh0.length===1?fresh0:[];
   const linked=hit.concat(fresh);if(!linked.length)return {...c,none:true};
