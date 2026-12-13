@@ -450,8 +450,8 @@ function anRank(D){const g={};for(const x of D.sp){const k=anNorm(x.memo)||x.cat
   return {tot,list:Object.entries(g).map(([k,o])=>({k,name:Object.keys(o.names).sort((a,b)=>o.names[b]-o.names[a])[0],...o})).filter(o=>o.tot>0).sort((a,b)=>b.tot-a.tot).slice(0,10)}}
 
 // ── 카드 탭: 카드별 잔여실적(시트 '카드 실적'), 대출별 우대조건(시트 '대출 우대조건'), 카드 쓰는 순서 ──
-function cardRows(){const t=sheet('카드 실적');if(!t)return [];const n=col(t,/카드/),p=col(t,/결제/),m=col(t,/기준 금액|월 목표/),k=col(t,/합산/),y=col(t,/연 목표/),o=col(t,/혜택|메모/),q=col(t,/우선/),w=col(t,/이럴/),v=col(t,/원\/월/);
-  return t.rows.map(r=>({name:String(r[n]||'').trim(),toks:String(r[p]||'').split(',').map(x=>x.trim()).filter(Boolean),mon:num(r[m])||0,k:Math.max(1,num(r[k])||1),yr:num(r[y])||0,memo:o>=0?String(r[o]||''):'',pri:q>=0?(num(r[q])||9):9,when:w>=0?String(r[w]||''):'',val:v>=0?(num(r[v])||0):0})).filter(x=>x.name&&x.toks.length).map((x,_,A)=>cardOwn(x,A))}
+function cardRows(){const t=sheet('카드 실적');if(!t)return [];const n=col(t,/카드/),p=col(t,/결제/),m=col(t,/기준 금액|월 목표/),k=col(t,/합산/),y=col(t,/연 목표/),o=col(t,/혜택|메모/),q=col(t,/우선/),w=col(t,/이럴/),v=col(t,/원\/월/),cp=col(t,/월 한도/),ov=col(t,/넘으면/);
+  return t.rows.map(r=>({name:String(r[n]||'').trim(),toks:String(r[p]||'').split(',').map(x=>x.trim()).filter(Boolean),mon:num(r[m])||0,k:Math.max(1,num(r[k])||1),yr:num(r[y])||0,memo:o>=0?String(r[o]||''):'',pri:q>=0?(num(r[q])||9):9,when:w>=0?String(r[w]||''):'',val:v>=0?(num(r[v])||0):0,cap:cp>=0?(num(r[cp])||0):0,over:ov>=0?String(r[ov]||'').trim():''})).filter(x=>x.name&&x.toks.length).map((x,_,A)=>cardOwn(x,A))}
 // 이름에 '아직 없음'이 있는 카드: 기록에 그 카드 결제수단이 처음 나타나면 알아서 연결(다른 카드 줄에 안 걸리는 같은 브랜드 신용카드 이름이 하나뿐일 때)하고 '아직 없음'을 뗌
 function cardOwn(c,A){if(/해지/.test(c.name))return {...c,closing:true,mon:0,yr:0,val:0,pri:99};if(!/아직\s*없음/.test(c.name))return c;const XR=exclRules(),pays=[...new Set(rawSpend().filter(x=>!XR.some(r=>ruleHit(r,x))).map(x=>rcPay(x.pay).replace(/ · 알림$/,'').trim()).filter(Boolean))];
   const brand=c.name.split(/\s/)[0].replace(/카드$/,''),hit=pays.filter(p=>cardHit(c.toks,p));
@@ -464,8 +464,14 @@ function cardLink(toks){const out=toks.slice();for(const c of cardRows())if(c.to
 const cardHit=(toks,pay)=>{pay=String(pay||'').replace(/ · 알림$/,'').trim();return toks.some(t=>t[0]==='='?pay===t.slice(1):pay.includes(t))};
 const mStart=(d,o)=>new Date(d.getFullYear(),d.getMonth()+o,1),mEnd=(d,o)=>new Date(d.getFullYear(),d.getMonth()+o+1,0,23,59,59);
 const mN=(d,o)=>mStart(d,o).getMonth()+1;
-function cardStat(c,all,now){ // 지금 기간(지난 k-1달+이번 달)과 다음 기간(이번 달~다음 달)
-  const sum=(s,e)=>all.filter(x=>x.date>=s&&x.date<=e&&cardHit(c.toks,x.pay)).reduce((a,x)=>a+x.amt,0);
+// 월 한도가 있는 카드(예: 네이버페이 → 한 달 29만까지 한 카드, 넘는 몫은 '넘으면' 칸 카드). 넘을 카드가 아직 없으면 원래 카드에 둠
+function cardAssign(all,C){const A=new Map();for(const c of C){if(!(c.cap>0))continue;const o=c.over?C.find(d=>d!==c&&(d.name.includes(c.over)||c.over.includes(cardShort(d.name)))):null,go=o&&!o.none&&!o.closing?o:null;
+    const by={};for(const x of all)if(cardHit(c.toks,x.pay)){(by[x.ds.slice(0,7)]=by[x.ds.slice(0,7)]||[]).push(x)}
+    for(const m in by){let cum=0;by[m].sort((a,b)=>a.date-b.date||(a.time||'').localeCompare(b.time||'')).forEach(x=>{if(x.amt>0&&o&&cum+x.amt>c.cap)A.set(x,{card:go||c,from:c,over:true});else A.set(x,{card:c});cum+=Math.max(0,x.amt)})}}
+  return A}
+const cardOwns=(c,x,A)=>{const a=A&&A.get(x);return a?a.card===c:cardHit(c.toks,x.pay)};
+function cardStat(c,all,now,A){ // 지금 기간(지난 k-1달+이번 달)과 다음 기간(이번 달~다음 달)
+  const sum=(s,e)=>all.filter(x=>x.date>=s&&x.date<=e&&cardOwns(c,x,A)).reduce((a,x)=>a+x.amt,0);
   const thisM=sum(mStart(now,0),mEnd(now,0)),cur=sum(mStart(now,1-c.k),mEnd(now,0)),prev=sum(mStart(now,-c.k),mEnd(now,-1));
   const nxt=c.k>1?sum(mStart(now,2-c.k),mEnd(now,0)):0,yr=c.yr?sum(new Date(now.getFullYear(),0,1),mEnd(now,0)):0;
   const label=c.k>1?Array.from({length:c.k},(_,i)=>mN(now,1-c.k+i)+'월').join('+'):mN(now,0)+'월';
@@ -479,14 +485,14 @@ function placeRows(){const t=sheet('사용처 추천');if(!t)return [];const g=c
 function renderCardTab(){const box=$('ctab');if(!box)return;
   if(!data){box.innerHTML='<p class="note">설정(⚙)에서 구글시트를 연결하면 보여요.</p>';return}
   const C=cardRows(),LR=loanRows(),all=spendRows(),now=new Date(),left=mEnd(now,0).getDate()-now.getDate()+1,last=all.reduce((a,x)=>x.ds>a?x.ds:a,'');
-  const S=C.map(c=>({c,s:cardStat(c,all,now)}));
+  const CA=cardAssign(all,C),S=C.map(c=>({c,s:cardStat(c,all,now,CA)}));
   const bar=(v,t)=>`<div class="cd-bar"><i style="width:${Math.min(100,t?v/t*100:0)}%"></i></div>`;
   // 사용처 추천: 어느 카드로 낼지(조건 카드 실적·카드 있음 여부) + 최근 3달 기록으로 월평균(한 결제는 시트 위쪽 줄 하나에만 셈)
   const R=placeRows(),met=nm=>{const c=S.find(x=>x.c.name.includes(nm)||nm.includes(cardShort(x.c.name)));if(!c)return null;if(c.c.none||c.c.closing)return false;if(!c.c.mon)return null;return c.c.k>1?c.s.cur>=c.c.mon:c.s.prev>=c.c.mon};
-  const cardOf=t=>{t=String(t||'').toLowerCase();const L=S.filter(x=>!x.c.closing);return L.find(x=>t.includes(cardShort(x.c.name).toLowerCase()))||L.slice().sort((a,b)=>cardKey(b.c.name).length-cardKey(a.c.name).length).find(x=>t.includes(cardKey(x.c.name)))||null};
+  const cardOf=t=>{t=String(t||'').toLowerCase();const L=S.filter(x=>!x.c.closing);return L.find(x=>t.includes(cardShort(x.c.name).toLowerCase()))||L.map(x=>({x,n:cardShort(x.c.name).toLowerCase().split(/\s+/).filter(w=>w.length>=2&&t.includes(w)).length})).filter(o=>o.n).sort((a,b)=>b.n-a.n)[0]?.x||null};
   const M3=calN(3,-1),kwHit=(k,x)=>/^분류:/.test(k)?x.cat===k.slice(3):/^결제:/.test(k)?rcPay(x.pay).includes(k.slice(3)):(rcNorm(k).length>=2&&rcNorm(x.memo).includes(rcNorm(k)));
   R.forEach(x=>{const rc=cardOf(x.rec),m=x.cond?met(x.cond):null;x.none=!!(rc&&rc.c.none);x.m=x.none?false:m;x.use=(x.none||m===false)&&x.alt?x.alt:x.rec;x.card=cardOf(x.use);x.avg=0});
-  if(M3.length)for(const r of all){if(r.date<M3[0].s||r.date>M3[M3.length-1].e)continue;const x=R.find(x=>x.kw.length&&x.kw.some(k=>kwHit(k,r)));if(x)x.avg+=r.amt/M3.length}
+  if(M3.length)for(const r of all){if(r.date<M3[0].s||r.date>M3[M3.length-1].e)continue;const a=CA.get(r),x=(a&&a.over&&R.find(x=>x.kw.some(k=>/^넘침:/.test(k)&&a.from.name.includes(k.slice(3).trim()))))||R.find(x=>x.kw.length&&x.kw.some(k=>!/^넘침:/.test(k)&&kwHit(k,r)));if(x)x.avg+=r.amt/M3.length}
   // ① 카드 쓰는 순서
   const pr=S.slice().sort((a,b)=>a.c.pri-b.c.pri);
   const head=pr.filter(x=>x.c.pri<=1).map(x=>esc(x.c.name.replace(/\s*\(.*?\)/,''))).join(' · ');
@@ -527,8 +533,8 @@ function renderCardTab(){const box=$('ctab');if(!box)return;
   const sal=k=>fixed().filter(f=>/급여/.test(f.name)&&f.kind==='이체').reduce((a,f)=>a+f.amt,0)*k;
   h+=`<h2>대출별 우대금리 조건</h2>`+loans.map(L=>`<section class="card ln"><h3>${esc(L)}</h3><ul class="ln-ul">`+LR.filter(x=>x.loan===L).map(x=>{
     let val=null,ok=null,how='';
-    if(/^카드:/.test(x.auto)){const toks=cardLink(x.auto.slice(3).split(',').map(t=>t.trim()).filter(Boolean)),k=x.k;
-      val=all.filter(r=>r.date>=mStart(now,1-k)&&r.date<=mEnd(now,0)&&cardHit(toks,r.pay)).reduce((a,r)=>a+r.amt,0);const ms=Array.from({length:k},(_,i)=>mN(now,1-k+i)+'월').join('+');
+    if(/^카드:/.test(x.auto)){const t0=x.auto.slice(3).split(',').map(t=>t.trim()).filter(Boolean),toks=cardLink(t0),k=x.k,cc=C.find(c=>c.toks.some(t=>t0.includes(t)));
+      val=all.filter(r=>r.date>=mStart(now,1-k)&&r.date<=mEnd(now,0)&&(cc?cardOwns(cc,r,CA):cardHit(toks,r.pay))).reduce((a,r)=>a+r.amt,0);const ms=Array.from({length:k},(_,i)=>mN(now,1-k+i)+'월').join('+');
       if(isNaN(x.th))how=`${ms} ${krw(val)} (기준 금액 칸이 비어 있어요)`;else{ok=val>=x.th;how=`${ms} ${krw(val)} / ${krw(x.th)}${ok?'':` · ${krw(x.th-val)} 남음`} → ${mN(now,1)}월 금리`}}
     else if(/급여/.test(x.auto)){val=sal(x.k);if(isNaN(x.th))how=`예정 ${krw(val)} (고정지출 탭)`;else{ok=val>=x.th;how=`예정 ${krw(val)} / ${krw(x.th)} (고정지출 탭)`}}
     if(/^O$/i.test(x.st))ok=true;else if(/^X$/i.test(x.st))ok=false;else if(x.st&&!/^[OX]$/i.test(x.st))ok=null;
