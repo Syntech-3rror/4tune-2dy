@@ -47,14 +47,19 @@ const rcLocal=()=>{try{return JSON.parse(localStorage.getItem(RCK)||'[]')}catch(
 function rcSheet(){const t=sheet('분류 변경');if(!t)return [];const d=col(t,/날짜/),a=col(t,/금액/),m=col(t,/메모/),p=col(t,/결제/),c=col(t,/새 분류|분류/),r=col(t,/범위/);
   return t.rows.map(x=>({ds:String(x[d]).slice(0,10),amt:num(x[a]),memo:String(x[m]??'').trim(),pay:rcPay(x[p]),cat:String(x[c]||'').trim(),scope:/가게/.test(String(x[r]))?'shop':'one'})).filter(x=>x.cat)}
 const rcSame=(a,b)=>a.ds===b.ds&&Math.round(a.amt)===Math.round(b.amt)&&a.memo===b.memo&&a.pay===b.pay&&a.cat===b.cat&&a.scope===b.scope;
+const rcK=o=>o.scope+'#'+(o.scope==='shop'?rcNorm(o.memo):rcKey(o));
+// 기기 기록 정리: 같은 대상(rcK)의 기기 기록 중 마지막 것만 의미가 있음. 시트의 그 대상 마지막 기록이 같고, 시트가 그 뒤에 불러온 것이면 묶음째 지움
+function rcPrune(loc,sh){const up=Date.parse(data?.updated||''),g={};loc.forEach(l=>{(g[rcK(l)]=g[rcK(l)]||[]).push(l)});const keep=new Set();
+  for(const k in g){const L=g[k],l=L[L.length-1],same=sh.filter(x=>rcK(x)===k);if(same.length&&rcSame(same[same.length-1],l)&&(!l.t||(!isNaN(up)&&up>l.t)))continue;keep.add(l)}
+  return loc.filter(l=>keep.has(l))}
 let SR={d:null,v:-1,rows:null},rcVer=0;
 function spendRows(){if(SR.d===data&&SR.v===rcVer&&SR.rows)return SR.rows;
-  const rows=rawSpend(),sh=rcSheet(),loc=rcLocal().filter(l=>!sh.some(x=>rcSame(x,l)));
+  const rows=rawSpend(),sh=rcSheet(),loc=rcPrune(rcLocal(),sh);
   if(loc.length!==rcLocal().length)localStorage.setItem(RCK,JSON.stringify(loc)); // 시트에 들어간 건 기기에서 정리
   const one={},shop={};[...sh,...loc].forEach((o,i)=>{const m=o.scope==='shop'?shop:one,k=o.scope==='shop'?rcNorm(o.memo):rcKey(o);if(!k)return;if(o.cat===RESET)delete m[k];else m[k]={cat:o.cat,i,local:!sh.includes(o)}});
   for(const x of rows){x.cat0=x.cat;const a=one[rcKey(x)],b=shop[rcNorm(x.memo)],w=a&&b?(a.i>b.i?a:b):(a||b);if(w){x.cat=w.cat;x.recat=true;x.rcLocal=w.local}}
   rows.forEach((x,i)=>x.id=i);SR={d:data,v:rcVer,rows};return rows}
-function recat(x,cat,scope){const e={ds:x.ds,amt:Math.round(x.amt),memo:String(x.memo||'').trim(),pay:rcPay(x.pay),cat,scope};
+function recat(x,cat,scope){const e={ds:x.ds,amt:Math.round(x.amt),memo:String(x.memo||'').trim(),pay:rcPay(x.pay),cat,scope,t:Date.now()};
   const L=rcLocal();L.push(e);localStorage.setItem(RCK,JSON.stringify(L));rcVer++;
   // 시트에도 저장(Apps Script 새 버전이 배포돼 있어야 함). 응답은 못 읽으니 다음 불러오기 때 시트에 있으면 기기 쪽을 지움
   const url=localStorage.getItem(LS.url),key=localStorage.getItem(LS.key);
@@ -160,6 +165,8 @@ function savingPlan(){
   // 달마다: 남는 돈(+목돈) → 마통 규칙대로 갚고 나머지 투자, 모자라면 마통이 늘어남
   let P=isNaN(P0)?0:P0;const D=(O?O.list:[]).map(x=>({...x}));const r=Math.pow(1+ret/100,1/12)-1;
   let eta=null,free=D.every(x=>!x.used)?ym:null;const path=[];
+  // 달마다 표를 어디까지 보여 줄지: 적립 계산 탭 설정 '표 끝'(끝 열 연-월), 없으면 2년 뒤 12월
+  const TE=R.find(r=>r.kind==='설정'&&/표 끝/.test(r.name)),tEnd=TE&&/^\d{4}-\d{2}$/.test(TE.end||TE.start)?(TE.end||TE.start):`${+ym.slice(0,4)+2}-12`;
   for(let i=0;i<600;i++){const m=ymAdd(ym,i),A=planAt(R,m);
     D.forEach(d=>{d.used*=1+(isNaN(d.rate)?0:d.rate)/1200});P*=1+r;
     let s=A.surplus,l=A.lump,rep=0;
@@ -167,11 +174,11 @@ function savingPlan(){
     if(s<0){let need=-s;for(const d of D.slice().reverse()){const room=(isNaN(d.limit)?0:d.limit)-d.used;const t=Math.min(need,Math.max(0,room));d.used+=t;need-=t}P-=need;s=0}
     for(const d of D){if(s<=0||d.used<=0)continue;const hi=d.rate>=HUR||d.rate>Math.min(...D.map(x=>x.rate));const p=Math.min(d.used,hi?s:s/2);d.used-=p;s-=p;rep+=p;if(!hi)break}
     P+=s+l+A.auto;const debt=D.reduce((a,d)=>a+d.used,0);if(!free&&debt<1)free=m;
-    path.push([m,P,debt,s+l+A.auto,rep]);if(!eta&&!isNaN(goal)&&P>=goal)eta=m;if(eta&&m>='2028-12')break}
+    path.push([m,P,debt,s+l+A.auto,rep]);if(!eta&&!isNaN(goal)&&P>=goal)eta=m;if(eta&&m>=tEnd)break}
   let need=null,needPure=null,retYM=null;
   if(!isNaN(birth)&&!isNaN(goal)){retYM=`${birth+rAge}-12`;const n=(birth+rAge-new Date().getFullYear())*12+(12-new Date().getMonth());const f=Math.pow(1+r,n);const lumpY=R.filter(x=>x.kind==='목돈'&&/매년/.test(x.rep)&&!x.end&&!isNaN(x.amt)).reduce((s,x)=>s+x.amt,0);needPure=n>0?Math.max(0,(goal-(P0||0)*f)*r/(f-1)):null;need=needPure==null?null:Math.max(0,needPure-lumpY/12)}
   const target=set('목표 월 적립');
-  return {R,ym,now,auto,target:isNaN(target)?null:target,ret,birth,rAge,goal,P0,eta,free,path,need,needPure,retYM,next12:Array.from({length:12},(_,i)=>{const m=ymAdd(ym,i),A=planAt(R,m);return [m,A.surplus,A.lump]})};
+  return {R,ym,tEnd,now,auto,target:isNaN(target)?null:target,ret,birth,rAge,goal,P0,eta,free,path,need,needPure,retYM,next12:Array.from({length:12},(_,i)=>{const m=ymAdd(ym,i),A=planAt(R,m);return [m,A.surplus,A.lump]})};
 }
 window.savingPlan=()=>data&&savingPlan();
 
@@ -185,22 +192,6 @@ function acctFlows(){
     else if(f.kind==='수입'){g(f.acct||'기타').inn+=f.amt;g(f.acct||'기타').items.push(f)}else{g(f.acct||'기타').out+=f.amt;g(f.acct||'기타').items.push(f)}}
   const bt=sheet('계좌'),bal={};if(bt){const n=col(bt,/이름/),b=col(bt,/잔고/),d=col(bt,/기준/);bt.rows.forEach(r=>{if(r[n]&&!isNaN(num(r[b])))bal[String(r[n]).trim()]={v:num(r[b]),d:r[d]}})}
   return {end:e,list:Object.values(A).map(x=>({...x,bal:bal[x.name]})).sort((a,b)=>(b.out-b.inn)-(a.out-a.inn))}}
-function rateCheck(){
-  const t=sheet('금리특약');if(!t)return null;const n=col(t,/항목/),b=col(t,/기준/),c=col(t,/감면/),a=col(t,/자동/),m=col(t,/직접/);
-  const now=new Date(),apply=new Date(now.getFullYear(),now.getMonth()+1,1),m1=ymOf(new Date(apply.getFullYear(),apply.getMonth()-1,1)),m2=ymOf(new Date(apply.getFullYear(),apply.getMonth()-2,1));
-  const sp=spendRows().filter(x=>x.ds.slice(0,7)===m1||x.ds.slice(0,7)===m2),lastD=spendRows().reduce((a,x)=>x.ds>a?x.ds:a,'');
-  const card=sp.filter(x=>/BLISS/.test(x.pay)||String(x.pay).trim()==='네이버페이 간편결제').reduce((s,x)=>s+x.amt,0);
-  const sal=fixed().filter(f=>/급여/.test(f.name)&&f.kind==='이체').reduce((s,f)=>s+f.amt,0)*2;
-  let base=NaN,loan=NaN;const items=[];
-  t.rows.forEach(r=>{const nm=String(r[n]||'');if(/기본 금리/.test(nm)){base=num(r[b]);return}if(/대출 원금/.test(nm)){loan=num(r[b])*1e4;return}if(!nm)return;
-    const th=num(r[b])*1e4,cut=num(r[c]),man=String(r[m]||'').trim().toUpperCase(),auto=String(r[a]||'');let val=null,ok=null,how='';
-    if(/카드/.test(auto)){val=card;ok=card>=th;how=`${m2.slice(5)}월+${m1.slice(5)}월 지출 탭(${lastD}까지)`}
-    else if(/급여/.test(auto)){val=sal;ok=sal>=th;how='고정지출 탭 예정 기준'}
-    if(man==='O')ok=true;else if(man==='X')ok=false;if(man)how='직접 확인';
-    items.push({nm,th,cut,val,ok,how})});
-  const miss=items.filter(x=>x.ok!==true).reduce((s,x)=>s+(isNaN(x.cut)?0:x.cut),0),rate=base+items.filter(x=>x.ok===false).reduce((s,x)=>s+x.cut,0);
-  const days=new Date(apply.getFullYear(),apply.getMonth()+1,0).getDate();
-  return {items,base,rate,worst:base+miss,apply:ymOf(apply),days,interest:loan*rate/100*days/365,worstInt:loan*(base+miss)/100*days/365}}
 function momStatus(){const t=sheet('순자산');if(!t)return null;const i=col(t,/받을 돈/);if(i<0)return null;
   const rows=t.rows.filter(r=>!isNaN(num(r[i]))).map(r=>[String(r[0]).slice(0,10),num(r[i])]);const lab=String(t.head[i]).replace(/받을 돈/,'').trim(),f=fixed().find(x=>lab&&x.name.includes(lab)&&x.kind==='수입');
   return {rows,last:rows[rows.length-1],prev:rows[rows.length-2],fixed:f,head:String(t.head[i])}}
@@ -210,8 +201,6 @@ function renderFaq(){
   h+=`<section class="card"><h3>월급(${F.end.getMonth()+1}/${F.end.getDate()}) 전까지 계좌별로 나갈 돈</h3><ul class="list">${F.list.map(a=>{const net=a.out-a.inn,need=a.bal?Math.max(0,net-a.bal.v):null;
     return `<li><span class="n">${esc(a.name)}<small>${a.items.map(f=>`${f.date.getMonth()+1}/${f.date.getDate()} ${esc(f.name)}`).join(', ')}</small></span><span class="r"><b class="${net>0?'':'up'}">${net>0?'−':'+'}${krw(Math.abs(net))}</b><small>${a.bal?(need>0?`잔고 ${krw(a.bal.v)} · <b class="dn">${krw(need)} 채우기</b>`:`잔고 ${krw(a.bal.v)} · 충분`):'잔고는 계좌 탭에'}</small></span></li>`}).join('')}</ul>
    <p class="note">고정지출 탭 기준(카드값은 지난 청구액). 계좌 탭에 잔고를 넣으면 채울 금액까지 계산해요.</p></section>`;
-  const C=rateCheck();
-  // 대출 금리특약은 카드 탭으로 옮김
   const M=momStatus();
   if(M&&M.last)h+=`<section class="card"><h3>${esc(M.head.replace(/받을 돈/,'').trim()||'받을 돈')} 정산</h3><div class="ch"><b>받을 돈 ${man(M.last[1])}</b><span>${M.last[0]} 기록${M.prev?` · 직전 대비 ${M.last[1]-M.prev[1]>=0?'+':''}${man(M.last[1]-M.prev[1])}`:''}</span></div>
    <ul class="list">${M.rows.slice(-6).reverse().map(r=>`<li><span class="n">${r[0]}</span><span class="r"><b>${man(r[1])}</b></span></li>`).join('')}</ul>
@@ -220,34 +209,35 @@ function renderFaq(){
   if(S){const n=S.now;h+=`<section class="card"><h3>이번 달 적립 가능액</h3><div class="ch"><b>${man(S.auto)}</b><span>${n.surplus<0?`매달 ${man(-n.surplus)} 모자라요`:''}</span></div>
    <ul class="list">${S.R.filter(x=>['수입','지출','여유','투자'].includes(x.kind)&&!isNaN(x.amt)&&(!x.start||S.ym>=x.start)&&(!x.end||S.ym<=x.end)).map(x=>`<li><span class="n">${esc(x.name)}</span><span class="r"><b class="${x.kind==='수입'?'up':''}">${x.kind==='수입'?'+':'−'}${man(x.amt)}</b></span></li>`).join('')}</ul>
    <details><summary class="note">생활비 ${man(budgets().reduce((a,x)=>a+x.amt,0)/1e4)} 항목별(1년 평균)</summary><ul class="list">${budgets().map(x=>`<li><span class="n">${esc(x.cat)}</span><span class="r"><b>−${krw(x.amt)}</b></span></li>`).join('')}</ul></details>
-   <h3>2028년 말까지 달마다 갚을 돈·투자할 돈 (만원)</h3>
-   ${(()=>{const rows=S.path.filter(r=>r[0]<='2028-12').map(r=>{const A=planAt(S.R,r[0]);const kind=A.lumps.length?A.lumps.map(x=>x.name.replace(/\(세후\).*/,'')).join('+')+' 달':'일반 달';return {m:r[0],A,kind,rep:r[4]||0,inv:r[3]||0,debt:r[2]}});
+   <h3>${S.tEnd.slice(0,4)}년 ${+S.tEnd.slice(5)}월까지 달마다 갚을 돈·투자할 돈 (만원)</h3>
+   ${(()=>{const rows=S.path.filter(r=>r[0]<=S.tEnd).map(r=>{const A=planAt(S.R,r[0]);const kind=A.lumps.length?A.lumps.map(x=>x.name.replace(/\(세후\).*/,'')).join('+')+' 달':'일반 달';return {m:r[0],A,kind,rep:r[4]||0,inv:r[3]||0,debt:r[2]}});
      const grp={};rows.forEach(x=>{const k=x.kind+(x.A.surplus<0?' (적자)':'');(grp[k]=grp[k]||[]).push(x)});
      return `<ul class="list">${Object.entries(grp).map(([k,v])=>`<li><span class="n">${k}<small>${v.map(x=>x.m.slice(2).replace('-','.')).join(', ')}</small></span><span class="r"><b>상환 ${Math.round(v[0].rep)} · 투자 ${Math.round(v[0].inv)}</b><small>첫 달 기준</small></span></li>`).join('')}</ul>
      <div class="scroll"><table class="fc"><thead><tr><th>달</th><th>종류</th><th>남는 돈</th><th>목돈</th><th>마통 상환</th><th>투자</th><th>마통 잔액</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${x.m.slice(2).replace('-','.')}</td><td>${x.kind.replace(' 달','')}</td><td class="${x.A.surplus<0?'dn':''}">${x.A.surplus>=0?'+':''}${Math.round(x.A.surplus)}</td><td>${x.A.lump?'+'+Math.round(x.A.lump):''}</td><td>${x.rep?Math.round(x.rep):''}</td><td>${x.inv?Math.round(x.inv):''}</td><td>${Math.round(x.debt)}</td></tr>`).join('')}</tbody></table></div>`})()}
-   <p class="note">남는 돈 = 수입 − 생활비(항목별 1년 평균) − 대출·할부·관리비·보험 − 여유 30만 + 목돈. 남으면 마통 규칙대로 갚고 나머지를 적립, 모자라면 마통이 늘어나요.</p>
-   <p class="note">적립 계산 탭에서 고쳐요. 모자라는 달은 마통이 늘어나는 걸로, 목돈(PI·PS)은 마통부터 갚는 걸로 계산해요.</p></section>`}
+   <p class="note">남는 돈 = 수입 − 생활비(항목별 1년 평균) − 대출·할부·관리비·보험${n.slack?` − 여유 ${man(n.slack)}`:''} + 목돈. 남으면 마통 규칙대로 갚고 나머지를 적립, 모자라면 마통이 늘어나요.</p>
+   <p class="note">적립 계산 탭에서 고쳐요. 모자라는 달은 마통이 늘어나는 걸로, 목돈(성과급 등)은 마통부터 갚는 걸로 계산해요.</p></section>`}
   box.innerHTML=h;
 }
 
 
 // ── 연말정산(시트 '연말정산' 탭) + 카드 소득공제는 지출 탭으로 계산 ──
-function taxCard(gross,mr,extra){
-  const y=String(new Date().getFullYear()),sp=spendRows().filter(x=>x.ds.startsWith(y)),last=sp.reduce((a,x)=>x.ds>a?x.ds:a,'');
+const taxYear=set=>{const v=set(/귀속/);if(v>=2000&&v<2100)return v;const d=new Date();return d.getMonth()<2?d.getFullYear()-1:d.getFullYear()};
+function taxCard(gross,mr,extra,yr){const past=yr<new Date().getFullYear();
+  const y=String(yr),sp=spendRows().filter(x=>x.ds.startsWith(y)),last=sp.reduce((a,x)=>x.ds>a?x.ds:a,'');
   const isDeb=p=>/체크|통장|예금/.test(p),skip=p=>/포인트/.test(p);
   let C=0,K=0;sp.forEach(x=>{if(skip(x.pay))return;if(isDeb(x.pay))K+=x.amt;else C+=x.amt});
   const T=gross*0.25,lim=(gross>7000e4?250e4:300e4)+extra;
   let ded=0;if(C+K>T){ded=C>=T?(C-T)*0.15+K*0.3:(K-(T-C))*0.3}const capped=Math.min(ded,lim);
   const tip=C+K<T?`문턱까지 ${krw(T-C-K)} 더 써야 공제가 시작돼요. 남은 달은 어떤 카드든 같아요.`:capped>=lim?'공제 한도를 다 채웠어요. 남은 달은 혜택 큰 신용카드를 써도 돼요.':`문턱을 넘었으니 남은 달은 체크카드(30%)가 신용카드(15%)보다 2배 유리해요. 체크로 100만 쓰면 약 ${krw(30e4*mr)} 돌려받아요.`;
-  return {C,K,T,lim,ded:capped,save:capped*mr,tip,last}}
+  return {C,K,T,lim,ded:capped,save:capped*mr,tip:past?`${yr}년 사용분 최종 계산이에요.`:tip,last}}
 function renderTax(){
   const box=$('btax'),t=sheet('연말정산');if(!box)return;if(!t){box.innerHTML='<p class="note">시트에 \'연말정산\' 탭을 만들면 보여요.</p>';return}
   const k=col(t,/구분/),n=col(t,/항목/),s=col(t,/절세/),d=col(t,/마감/),w=col(t,/할 일/),m=col(t,/조건|메모/);
   const set=re=>{const r=t.rows.find(x=>x[k]==='설정'&&re.test(String(x[n])));return r?num(r[s]):NaN};
-  const gross=set(/총급여/)*1e4,mr=(set(/세율/)||26.4)/100,extra=(set(/추가한도/)||0)*1e4;
+  const yr=taxYear(set);if($('btaxh'))$('btaxh').textContent=`연말정산 (${yr}년 귀속)`;const gross=set(/총급여/)*1e4,mr=(set(/세율/)||16.5)/100,extra=(set(/추가한도/)||0)*1e4;
   let h='';
-  if(!isNaN(gross)){const c=taxCard(gross,mr,extra);
-    h+=`<section class="card"><h3>카드 소득공제 (${c.last}까지)</h3><div class="ch"><b>공제 ${krw(c.ded)} · 약 ${krw(c.save)} 환급</b><span>한도 ${krw(c.lim)}</span></div>
+  if(!isNaN(gross)){const c=taxCard(gross,mr,extra,yr);
+    h+=`<section class="card"><h3>카드 소득공제 (${c.last||yr+'년 기록 없음'}${c.last?'까지':''})</h3><div class="ch"><b>공제 ${krw(c.ded)} · 약 ${krw(c.save)} 환급</b><span>한도 ${krw(c.lim)}</span></div>
      ${bar(Math.min(1,(c.C+c.K)/c.T))}<p class="note">쓴 돈 ${krw(c.C+c.K)}(신용 ${krw(c.C)} · 체크·현금 ${krw(c.K)}) / 문턱 총급여 25% ${krw(c.T)}</p><p>${c.tip}</p></section>`}
   const today=ymOf(new Date())+'-'+String(new Date().getDate()).padStart(2,'0');
   const rows=t.rows.filter(x=>x[k]==='할일'&&x[n]);
@@ -292,9 +282,9 @@ function dcaAdvice(){
 window.dcaAdvice=()=>data&&dcaAdvice();
 
 window.budgetSummary=()=>{
-  if(!data)return null;const P=period(0),sp=spendRows().filter(x=>x.date>=P.s&&x.date<=P.e),bs=budgets();
+  if(!data)return null;const P=period(0),all=spendRows(),sp=all.filter(x=>x.date>=P.s&&x.date<=P.e),bs=budgets();let FB=null;try{FB=freeBudget(P,sp,all)}catch(e){console.error(e)}
   const t=new Date(),t0=new Date(t.getFullYear(),t.getMonth(),t.getDate()),t7=new Date(t0);t7.setDate(t7.getDate()+7);
-  return {P,spent:sp.reduce((a,x)=>a+x.amt,0),budget:bs.reduce((a,x)=>a+x.amt,0),count:sp.length,days:Math.round((P.e-t0)/864e5)+1,due:fixedIn(t0,t7),nw:netWorth(),goals:goals()};
+  return {P,fb:!!FB,spent:FB?FB.spent:sp.reduce((a,x)=>a+x.amt,0),budget:FB?FB.free:bs.reduce((a,x)=>a+x.amt,0),count:sp.length,days:Math.round((P.e-t0)/864e5)+1,due:fixedIn(t0,t7),nw:netWorth(),goals:goals()};
 };
 
 const bar=(p,cls)=>`<div class="bar ${cls||''}"><i style="width:${Math.max(0,Math.min(100,p*100)).toFixed(1)}%"></i></div>`;
@@ -350,7 +340,7 @@ function anTrendSvg(T){const W=360,H=150,pl=4,pr=4,pt=22,pb=20,bw=(W-pl-pr)/T.le
     return `<g class="an-bar${AN.sel===i?' on':''}${t.live?' live':''}" data-i="${i}"><rect x="${pl+i*bw}" y="0" width="${bw}" height="${H}" fill="transparent"/>${path?`<path d="${path}"/>`:''}<text x="${x+w/2}" y="${H-5}" text-anchor="middle">${(t.P.s.getDate()>=15?t.P.e:t.P.s).getMonth()+1}</text></g>`}).join('');
   return `<svg class="an-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 12개월 월별 지출">${avg?`<line x1="${pl}" x2="${W-pr}" y1="${y(avg)}" y2="${y(avg)}" class="an-avg"/><text x="${W-pr}" y="${y(avg)-5}" text-anchor="end" class="an-avgt">평균 ${krw(avg)}</text>`:''}${bars}</svg>`}
 function anFixed(D){
-  const pr=planRows(),fx=fixed().filter(f=>f.kind==='지출'&&!/카드|BLISS/i.test(f.name)).map(f=>({name:f.name,amt:f.amt,sub:`${f.day>=31?'말일':f.day+'일'} · ${f.acct||'고정지출 탭'}`}));
+  const pr=planRows(),fx=fixed().filter(f=>f.kind==='지출'&&!/카드/.test(f.name)&&!cardRows().some(c=>[c.name.replace(/\(.*?\)/g,'').trim(),...c.toks.filter(t=>t[0]!=='=')].some(t=>t.length>2&&f.name.toLowerCase().includes(t.toLowerCase())))).map(f=>({name:f.name,amt:f.amt,sub:`${f.day>=31?'말일':f.day+'일'} · ${f.acct||'고정지출 탭'}`}));
   const ym=ymd(new Date()).slice(0,7);
   if(pr)for(const x of pr)if(x.kind==='지출'&&!/생활비|대출/.test(x.name)&&!isNaN(x.amt)&&(!x.start||ym>=x.start)&&(!x.end||ym<=x.end))fx.push({name:x.name,amt:x.amt*1e4,sub:'적립 계산 탭'});
   const rec=anRecurring(D.all),rk=new Set(Object.keys(rec));
@@ -533,7 +523,7 @@ function render(){
   if(M){const ys=M.head.slice(1),cs=['--mut','--l2','--q'];$('bmonthly').innerHTML=`<div class="leg">${ys.map((y,k)=>`<span><i style="background:var(${cs[k%3]})"></i>${esc(y)}</span>`).join('')}</div><div class="chart" id="mc"></div>`;
     bars($('mc'),M.rows.map(r=>String(r[0])),ys.map((y,k)=>({c:cs[k%3],v:M.rows.map(r=>num(r[k+1]))})))}
   else $('bmonthly').innerHTML='';
-  const known=['대출 우대조건','분류 변경','카드 실적','알림 지출','보유 기록','주식모으기','_월별 계획','예산','지출','고정지출','목표','순자산','월별 생활비','보유','마통','금리특약','계좌','적립 계산','연말정산'];
+  const known=['사용처 추천','_메모','대출 우대조건','분류 변경','카드 실적','알림 지출','보유 기록','주식모으기','_월별 계획','예산','지출','고정지출','목표','순자산','월별 생활비','보유','마통','금리특약','계좌','적립 계산','연말정산'];
   $('bextra').innerHTML=(data.sheets||[]).filter(s=>!known.includes(s.name)).map(s=>{const v=(s.values||[]).filter(r=>r.some(c=>c!==''));if(!v.length)return '';
     return `<h2>${esc(s.name)}</h2><div class="scroll"><table><thead><tr>${v[0].map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${v.slice(1).map(r=>`<tr>${v[0].map((_,i)=>`<td>${i&&!isNaN(num(r[i]))?num(r[i]).toLocaleString('ko-KR'):esc(r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}).join('');
   window.renderHome&&renderHome();window.renderHold&&renderHold();
@@ -572,7 +562,7 @@ $('bedit').onclick=()=>{location.hash='#settings'};
 window.openSettings=()=>{$('burl').value=localStorage.getItem(LS.url)||'';$('bkey').value=localStorage.getItem(LS.key)||'';$('bkey').type='password';$('bshow').textContent='보기';$('bstart').value=startDay();
   if(!localStorage.getItem(LS.url))setStatus('아직 연결하지 않았어요.');else if(!$('sst').textContent)setStatus($('bst').textContent,$('bst').classList.contains('err'))};
 $('bstart').onchange=e=>{localStorage.setItem(LS.start,Math.min(28,Math.max(1,+e.target.value||25)));offset=0;render()};
-$('bforget').onclick=()=>{if(!confirm('이 기기에 저장된 연결 정보와 가계부를 지울까요? 시트는 그대로예요.'))return;Object.values(LS).forEach(k=>localStorage.removeItem(k));data=null;$('burl').value='';$('bkey').value='';setStatus('이 기기에서 지웠어요.');render()};
+$('bforget').onclick=()=>{if(!confirm('이 기기에 저장된 연결 정보와 가계부를 지울까요? 시트는 그대로예요.'))return;[...Object.values(LS),RCK,'an.view','an.range','retire','bought','bt','strat.sel'].forEach(k=>localStorage.removeItem(k));location.replace('#settings');location.reload()};
 $('breload').onclick=load;
 $('sl-q').oninput=e=>{SL.q=e.target.value;SL.n=150;renderSpendList()};$('sl-m').onchange=e=>{SL.m=e.target.value;SL.n=150;renderSpendList()};$('sl-c').onchange=e=>{SL.cat=e.target.value;SL.n=150;renderSpendList()};
 $('pprev').onclick=()=>{offset--;render()};$('pnext').onclick=()=>{if(offset<0){offset++;render()}};
