@@ -372,3 +372,4 @@ nav.bottom a{min-height:48px}nav.bottom a span{font-size:11.5px}
 .fb li span{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.45}
 .fb li b{flex:none;padding-left:4px}
 .fb .note{margin:10px 0 0;line-height:1.5}
+.cat.sep .ch small{font-weight:400;color:var(--mut);font-size:12px;margin-left:4px}

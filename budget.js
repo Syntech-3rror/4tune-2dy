@@ -44,6 +44,8 @@ const rcNorm=t=>String(t||'').replace(/\(주\)|㈜|주식회사|\(.*?\)|\s|[^가
 const rcPay=p=>String(p||'').replace(/ · 알림$/,'').trim();
 // 분류 이름 바꾸기(뱅샐 이름 → 앱 이름). 뱅샐·시트에 옛 이름으로 들어와도 앱에선 새 이름으로 봐요
 const CAT_RENAME={'식사':'외식'},catN=c=>CAT_RENAME[c]||c;
+// 생활비와 따로 보는 분류(세금·과태료 등): 자유롭게 쓴 돈·생활비 비교에서 빼고 따로 표시
+const SEP_CATS=new Set(['세금']),sepCat=c=>SEP_CATS.has(c);
 const rcKey=x=>[x.ds,Math.round(x.amt0??x.amt),String(x.memo||'').trim(),rcPay(x.pay)].join('|');
 const rcLocal=()=>{try{return JSON.parse(localStorage.getItem(RCK)||'[]').map(o=>o&&o.cat?{...o,cat:catN(o.cat)}:o)}catch(e){return []}};
 function rcSheet(){const t=sheet('분류 변경');if(!t)return [];const d=col(t,/날짜/),a=col(t,/금액/),m=col(t,/메모/),p=col(t,/결제/),c=col(t,/새 분류|분류/),r=col(t,/범위/);
@@ -116,7 +118,7 @@ function recat(x,cat,scope){const e={ds:x.ds,amt:Math.round(x.amt0??x.amt),memo:
   const url=localStorage.getItem(LS.url),key=localStorage.getItem(LS.key);
   if(url&&key)fetch(url,{method:'POST',mode:'no-cors',body:new URLSearchParams({key,action:'recat',ds:e.ds,amt:e.amt,memo:e.memo,pay:e.pay,cat,scope})}).catch(()=>{});
   render();window.renderSpendList&&renderSpendList();window.renderHome&&renderHome()}
-function allCats(){const c=[...budgets().map(b=>b.cat)];for(const x of spendRows())if(!c.includes(x.cat0))c.push(x.cat0);for(const x of spendRows())if(!c.includes(x.cat))c.push(x.cat);return c.filter(Boolean)}
+function allCats(){const c=[...budgets().map(b=>b.cat),...[...SEP_CATS].filter(k=>!budgets().some(b=>b.cat===k))];for(const x of spendRows())if(!c.includes(x.cat0))c.push(x.cat0);for(const x of spendRows())if(!c.includes(x.cat))c.push(x.cat);return c.filter(Boolean)}
 // 분류 바꾸기 시트(아래에서 올라오는 창)
 function openRecat(x){if(typeof x==='number')x=spendRows()[x];if(!x)return;const box=$('rcsheet'),same=spendRows().filter(y=>rcNorm(y.memo)&&rcNorm(y.memo)===rcNorm(x.memo)).length;
   box.innerHTML=`<div class="rc-in" role="dialog" aria-modal="true" aria-label="분류 바꾸기"><div class="rc-grab"></div>
@@ -298,7 +300,8 @@ const taxYear=set=>{const v=set(/귀속/);if(v>=2000&&v<2100)return v;const d=ne
 function taxCard(gross,mr,extra,yr){const past=yr<new Date().getFullYear();
   const y=String(yr),sp=spendRows().filter(x=>x.ds.startsWith(y)),last=sp.reduce((a,x)=>x.ds>a?x.ds:a,'');
   const isDeb=p=>/체크|통장|예금/.test(p),skip=p=>/포인트/.test(p);
-  let C=0,K=0;sp.forEach(x=>{if(skip(x.pay))return;if(isDeb(x.pay))K+=x.amt;else C+=x.amt});
+  let C=0,K=0;sp.forEach(x=>{if(skip(x.pay)||sepCat(x.cat))return; // 세금·과태료 카드 납부는 카드 소득공제 대상 아님
+  if(isDeb(x.pay))K+=x.amt;else C+=x.amt});
   const T=gross*0.25,lim=(gross>7000e4?250e4:300e4)+extra;
   let ded=0;if(C+K>T){ded=C>=T?(C-T)*0.15+K*0.3:(K-(T-C))*0.3}const capped=Math.min(ded,lim);
   const tip=C+K<T?`문턱까지 ${krw(T-C-K)} 더 써야 공제가 시작돼요. 남은 달은 어떤 카드든 같아요.`:capped>=lim?'공제 한도를 다 채웠어요. 남은 달은 혜택 큰 신용카드를 써도 돼요.':`문턱을 넘었으니 남은 달은 체크카드(30%)가 신용카드(15%)보다 2배 유리해요. 체크로 100만 쓰면 약 ${krw(30e4*mr)} 돌려받아요.`;
@@ -357,7 +360,7 @@ window.dcaAdvice=()=>data&&dcaAdvice();
 window.budgetSummary=()=>{
   if(!data)return null;const P=period(0),all=spendRows(),sp=all.filter(x=>x.date>=P.s&&x.date<=P.e),bs=budgets();let FB=null;try{FB=freeBudget(P,sp,all)}catch(e){console.error(e)}
   const t=new Date(),t0=new Date(t.getFullYear(),t.getMonth(),t.getDate()),t7=new Date(t0);t7.setDate(t7.getDate()+7);
-  return {P,fb:!!FB,spent:FB?FB.spent:sp.reduce((a,x)=>a+x.amt,0),budget:FB?FB.free:bs.reduce((a,x)=>a+x.amt,0),count:sp.length,days:Math.round((P.e-t0)/864e5)+1,due:fixedIn(t0,t7),nw:netWorth(),goals:goals()};
+  return {P,fb:!!FB,spent:FB?FB.spent:sp.filter(x=>!sepCat(x.cat)).reduce((a,x)=>a+x.amt,0),budget:FB?FB.free:bs.filter(b=>!sepCat(b.cat)).reduce((a,x)=>a+x.amt,0),count:sp.length,days:Math.round((P.e-t0)/864e5)+1,due:fixedIn(t0,t7),nw:netWorth(),goals:goals()};
 };
 
 const bar=(p,cls)=>`<div class="bar ${cls||''}"><i style="width:${Math.max(0,Math.min(100,p*100)).toFixed(1)}%"></i></div>`;
@@ -601,7 +604,8 @@ function freeBudget(P,sp,all,off=0){const pr=planRows();if(!pr)return null;const
   const rk=new Set(Object.keys(rec)),recTot=Object.values(rec).reduce((a,r)=>a+r.amt,0);
   if(recTot)lines.push([`카드 할부·정기결제(${Object.values(rec).sort((a,b)=>b.amt-a.amt).slice(0,3).map(r=>String(r.name).replace(/\(주\)|주식회사|㈜/g,'').trim()).join(', ')}${Object.keys(rec).length>3?' 등':''})`,-recTot]);
   const kw=fixedKw(),recRows=sp.filter(x=>recIn(rk,x)||isFixedRow(x,kw)),recSp=recRows.reduce((a,x)=>a+x.amt,0);
-  return {free:lines.reduce((a,l)=>a+l[1],0),lines,spent:sp.reduce((a,x)=>a+x.amt,0)-recSp,recSp,recN:recRows.length,rec}}
+  const recSet=new Set(recRows),sepSp=sp.filter(x=>sepCat(x.cat)&&!recSet.has(x)).reduce((a,x)=>a+x.amt,0);
+  return {free:lines.reduce((a,l)=>a+l[1],0),lines,spent:sp.reduce((a,x)=>a+x.amt,0)-recSp-sepSp,recSp,recN:recRows.length,rec,sepSp}}
 
 // ── 숫자 자체 점검: 오래된 값, 서로 안 맞는 숫자를 찾아 경고(자산 탭 맨 위, 홈 배지) ──
 function checks(){const out=[],now=new Date(),t0=new Date(now.getFullYear(),now.getMonth(),now.getDate()),age=d=>{const x=pd(d);return x?Math.round((t0-x)/864e5):null},md=d=>`${d.getMonth()+1}/${d.getDate()}`;
@@ -634,7 +638,7 @@ function checks(){const out=[],now=new Date(),t0=new Date(now.getFullYear(),now.
    if(L.length)add('info',`원래 결제를 못 찾은 취소·환불 ${L.length}건(${krw(la)})`,`${L.slice(0,4).map(x=>`${+x.ds.slice(5,7)}/${+x.ds.slice(8)} ${x.memo||x.cat} −${krw(-x.amt)}`).join(' · ')}${L.length>4?' 외':''}. 합계에선 빼고 있어요. 원래 결제가 다른 카드·다른 이름으로 잡혔을 수 있어요.`);
    const lv=raw.filter(x=>x.live&&x.amt>0&&/취소/.test(x.memo));if(lv.length)add('warn',`알림 지출에 '취소'인데 더해진 건 ${lv.length}건`,`${lv.slice(0,3).map(x=>`${x.ds.slice(5)} ${x.memo} ${krw(x.amt)}`).join(' · ')}. 알림 지출 탭에서 금액 앞에 −를 붙여 주세요.`)}
   // 7) 생활비 예산 vs 최근 6개월 실제(끝난 달, 반복 결제 포함 전체)
-  const bs=budgets().reduce((a,x)=>a+x.amt,0);if(bs>0){const M=calN(6,-1),tot=M.map(P=>all.filter(x=>x.date>=P.s&&x.date<=P.e).reduce((a,x)=>a+x.amt,0)),avg=tot.reduce((a,b)=>a+b,0)/6;
+  const bs=budgets().filter(b=>!sepCat(b.cat)).reduce((a,x)=>a+x.amt,0);if(bs>0){const M=calN(6,-1),tot=M.map(P=>all.filter(x=>x.date>=P.s&&x.date<=P.e&&!sepCat(x.cat)).reduce((a,x)=>a+x.amt,0)),avg=tot.reduce((a,b)=>a+b,0)/6;
     if(avg>0&&Math.abs(bs-avg)/avg>.2)add('info',`생활비 예산 ${krw(bs)} vs 최근 6개월 실제 평균 ${krw(avg)}`,`${M.map((P,i)=>`${P.s.getMonth()+1}월 ${krw(tot[i])}`).join(' · ')}. 적립 가능액은 예산 탭 합계로 계산해요. 차이가 크면 예산 탭을 고쳐 주세요.`)}
   return out}
 window.numChecks=()=>{try{return data?checks():null}catch(e){console.error(e);return null}};
@@ -655,7 +659,7 @@ function render(){
   try{window.renderDca&&renderDca()}catch(e){console.error(e)}
   const P=period(offset);$('plabel').textContent=P.label;$('pnext').disabled=offset>=0;
   const all=spendRows(),sp=all.filter(x=>x.date>=P.s&&x.date<=P.e).sort((a,b)=>b.date-a.date||b.row-a.row),bs=budgets();
-  const FB=freeBudget(P,sp,all,offset),spent=FB?FB.spent:sp.reduce((a,x)=>a+x.amt,0),budget=FB?FB.free:bs.reduce((a,x)=>a+x.amt,0);
+  const FB=freeBudget(P,sp,all,offset),spent=FB?FB.spent:sp.filter(x=>!sepCat(x.cat)).reduce((a,x)=>a+x.amt,0),budget=FB?FB.free:bs.filter(b=>!sepCat(b.cat)).reduce((a,x)=>a+x.amt,0);
   const today=new Date(),t0=new Date(today.getFullYear(),today.getMonth(),today.getDate());
   const daysAll=Math.round((P.e-P.s)/864e5)+1,daysLeft=offset===0?Math.round((P.e-t0)/864e5)+1:0;
   const spentDays=new Set(sp.map(x=>x.ds)),elapsed=offset===0?Math.round((t0-P.s)/864e5)+1:daysAll;
@@ -665,11 +669,12 @@ function render(){
     ['','기록',`${sp.length}건`,sp.length?`건당 ${krw(spent/sp.length)}`:'']];
   $('bsum').innerHTML=F.map(f=>`<div class="fig ${f[0]}"><span>${f[1]}</span><b>${f[2]}</b><small>${f[3]}</small></div>`).join('')
     +(FB?`<details class="fb"><summary>쓸 수 있는 돈 ${krw(FB.free)} 계산 보기</summary><ul>${FB.lines.map(l=>`<li><span>${esc(l[0])}</span><b class="${l[1]>0?'up':''}">${l[1]>0?'+':'−'}${krw(Math.abs(l[1]))}</b></li>`).join('')}</ul>
-      <p class="note">할부·정기결제는 '쓴 돈'에서도 빼요(${FB.recN}건 ${krw(FB.recSp)}). 수입·고정비는 시트 '적립 계산'·'고정지출' 탭 기준.</p></details>`:'');
+      <p class="note">할부·정기결제는 '쓴 돈'에서도 빼요(${FB.recN}건 ${krw(FB.recSp)}).${FB.sepSp>0?` 세금 ${krw(FB.sepSp)}도 생활비와 따로 봐서 빼요.`:''} 수입·고정비는 시트 '적립 계산'·'고정지출' 탭 기준.</p></details>`:'');
   const by={};for(const x of sp)by[x.cat]=(by[x.cat]||0)+x.amt;
-  const cats=[...bs.map(b=>b.cat),...Object.keys(by).filter(c=>!bs.some(b=>b.cat===c))];
+  const cats=[...bs.map(b=>b.cat),...Object.keys(by).filter(c=>!bs.some(b=>b.cat===c))].sort((a,b)=>sepCat(a)-sepCat(b));
   const pace=offset===0?elapsed/daysAll:1;
   $('bcats').innerHTML=cats.length?cats.map(c=>{const b=bs.find(x=>x.cat===c)?.amt||0,s=by[c]||0,r=b?s/b:(s>0?1.01:0);
+    if(sepCat(c))return s?`<div class="cat sep"><div class="ch"><b>${esc(c)} <small>생활비와 따로</small></b><span>${krw(s)}</span></div></div>`:'';
     return `<div class="cat"><div class="ch"><b>${esc(c)}</b><span>${krw(s)}${b?` / ${krw(b)}`:''}</span></div>${bar(r,r>1?'over':r>pace+.1?'warn':'')}</div>`}).join(''):'<p class="note">시트 \'예산\' 탭에 분류와 월 예산을 넣어 주세요.</p>';
   const fx=fixedIn(P.s,P.e),inc=fx.filter(f=>f.kind==='수입').reduce((a,f)=>a+f.amt,0),out=fx.filter(f=>f.kind==='지출').reduce((a,f)=>a+f.amt,0);
   $('bfixed').innerHTML=fx.length?fx.map(f=>`<li class="${f.date<t0?'past':''}"><span class="d">${f.date.getMonth()+1}/${f.date.getDate()}</span><span class="n">${esc(f.name)}<small>${esc(f.acct)}${srcTag(f)}</small></span><b class="${f.kind==='수입'?'up':f.kind==='이체'?'mut':''}">${f.kind==='수입'?'+':f.kind==='이체'?'↔':'−'}${krw(f.amt)}</b></li>`).join('')+
