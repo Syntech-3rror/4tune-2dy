@@ -365,3 +365,10 @@ nav.bottom a{min-height:48px}nav.bottom a span{font-size:11.5px}
 
 /* 고정 바: 헤더 바로 밑에 붙고, 그 사이 틈은 배경색으로 가려 내용이 비치지 않게 */
 .subnav::before{content:'';position:absolute;left:-8px;right:-8px;top:-12px;height:12px;background:var(--bg)}
+.cd-pri .cd-pl{color:var(--ink)}.cd-pri li .cd-b{margin-left:6px;padding:2px 8px;font-size:12px;vertical-align:1px}.pl-use small{color:var(--mut);font-weight:400}
+.fb{background:var(--card);margin-top:0;padding:2px 20px 16px}
+.fb summary{padding:12px 0 8px}
+.fb li{align-items:flex-start;padding:8px 0}
+.fb li span{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.45}
+.fb li b{flex:none;padding-left:4px}
+.fb .note{margin:10px 0 0;line-height:1.5}
