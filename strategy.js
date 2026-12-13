@@ -5,7 +5,7 @@ const NS='http://www.w3.org/2000/svg';
 let D=null,R=null;
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const won=x=>{x=Math.round(x);if(x>=10000){const e=Math.floor(x/10000),m=x%10000;return e+'억'+(m?' '+m.toLocaleString('ko-KR')+'만':'')}return x.toLocaleString('ko-KR')+'만'};
-const pct=x=>(x>=0?'+':'')+(x*100).toFixed(1)+'%';
+const sr1=x=>Math.round(x*1000)/10||0,pct=x=>{const v=sr1(x);return (v>0?'+':'')+v.toFixed(1)+'%'},spcls=x=>sr1(x)>=0?'up':'dn';
 const pct0=x=>(x*100).toFixed(0)+'%';
 
 function backtest(startYM,amt,tax){
@@ -170,7 +170,7 @@ function run(){
   $('figs').innerHTML=F.map(f=>`<div class="fig ${f[0]}"><span>${f[1]}</span><b>${f[2]}</b><small>${f[3]}</small></div>`).join('');
   $('tb').tBodies[0].innerHTML=r.sw.length?r.sw.slice().reverse().map(s=>`<tr><td>${s[0]}</td><td>${won(s[1])}</td><td>${s[2]<.01?(s[2]*100).toFixed(1)+'%':pct0(s[2])}</td>${tx?`<td>${won(s[3])}</td>`:''}</tr>`).join(''):'<tr><td colspan="3">이 기간엔 스위칭이 없었어요</td></tr>';
   $('tbtax').hidden=!tx;
-  $('yb').innerHTML=r.years.slice().reverse().map(o=>`<tr><td>${o.y}</td><td class="${o.rS>=0?'up':'dn'}">${pct(o.rS)}</td><td class="${o.rB>=0?'up':'dn'}">${pct(o.rB)}</td><td>${(o.rS-o.rB>=0?'+':'')+((o.rS-o.rB)*100).toFixed(1)}%p</td><td>${won(o.S)}</td></tr>`).join('');
+  $('yb').innerHTML=r.years.slice().reverse().map(o=>`<tr><td>${o.y}</td><td class="${spcls(o.rS)}">${pct(o.rS)}</td><td class="${spcls(o.rB)}">${pct(o.rB)}</td><td>${(o.rS-o.rB>=0?'+':'')+((o.rS-o.rB)*100).toFixed(1)}%p</td><td>${won(o.S)}</td></tr>`).join('');
   const m=D.meta;
   $('asm').innerHTML=[
    `시세: 야후 파이낸스 일별 종가, ${m.last}까지. 수익률은 배당 재투자를 반영한 수정주가 기준이고, 신호(이평선·신고가)는 QQQ 종가로 판단해요.`,
@@ -318,7 +318,7 @@ new MutationObserver(()=>draw()).observe(document.documentElement,{attributes:tr
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
 fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{D=j;window.MARKET=j;$('load').remove();$('st').max=j.meta.last.slice(0,7);status();run();renderTable();renderBuy();showSel(false);dispatchEvent(new Event('market'))}).catch(e=>{$('load').textContent='데이터를 불러오지 못했어요: '+e.message});
 function renderDca(){const box=$('dca'),A=window.dcaAdvice&&window.dcaAdvice();if(!box||!A)return;
-  const K=A.K;box.innerHTML=`<div class="ch"><b>주식모으기</b><span>${K?`하루 ${K.list.filter(x=>x.cycle==='매일').reduce((a,x)=>a+x.each,0).toLocaleString('ko-KR')}원 · 월 약 ${manTxt(K.month/1e4)}원`:''}</span></div>${K&&K.est?`<p class="note">보유 기록 ${K.est.d1} → ${K.est.d2}(거래일 ${K.est.days}일) 원금 변화로 추정했어요. 환율 변동 ${(K.est.drift*100).toFixed(2)}%는 뺐어요.</p>`:''}${K?`<ul class="list">${K.list.map(x=>`<li><span class="n"><b>${x.sym}</b><small>${x.broker?x.broker+' · ':''}${x.cycle} 자동 매수${x.broker?' (추정)':''}</small></span><span class="r"><b>${x.cycle==='매일'?'하루 ':''}${x.each.toLocaleString('ko-KR')}원</b><small>월 ${manTxt(x.month/1e4)}원${(window.MARKET?.quotes||{})[x.sym]?` · 오늘 ${((window.MARKET.quotes[x.sym].chg>=0?'+':'')+(window.MARKET.quotes[x.sym].chg*100).toFixed(1))}%`:''}</small></span></li>`).join('')}</ul>`:''}<ul class="nowl">${A.out.map(o=>`<li>${o.t}</li>`).join('')}</ul>`}
+  const K=A.K;box.innerHTML=`<div class="ch"><b>주식모으기</b><span>${K?`하루 ${K.list.filter(x=>x.cycle==='매일').reduce((a,x)=>a+x.each,0).toLocaleString('ko-KR')}원 · 월 약 ${manTxt(K.month/1e4)}원`:''}</span></div>${K&&K.est?`<p class="note">보유 기록 ${K.est.d1} → ${K.est.d2}(거래일 ${K.est.days}일) 원금 변화로 추정했어요. 환율 변동 ${(K.est.drift*100).toFixed(2)}%는 뺐어요.</p>`:''}${K?`<ul class="list">${K.list.map(x=>`<li><span class="n"><b>${x.sym}</b><small>${x.broker?x.broker+' · ':''}${x.cycle} 자동 매수${x.broker?' (추정)':''}</small></span><span class="r"><b>${x.cycle==='매일'?'하루 ':''}${x.each.toLocaleString('ko-KR')}원</b><small>월 ${manTxt(x.month/1e4)}원${(window.MARKET?.quotes||{})[x.sym]?` · 오늘 <i class="${spcls(window.MARKET.quotes[x.sym].chg)}">${pct(window.MARKET.quotes[x.sym].chg)}</i>`:''}</small></span></li>`).join('')}</ul>`:''}<ul class="nowl">${A.out.map(o=>`<li>${o.t}</li>`).join('')}</ul>`}
 window.renderDca=renderDca;
 window.drawStrategy=()=>{if(D){renderTable();renderBuy();try{renderDca()}catch(e){}showSel(false)}};
 }

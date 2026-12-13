@@ -236,3 +236,4 @@ input,select{border:0;background:var(--fill);border-radius:12px}
 .dchip{background:var(--fill);border-radius:999px;padding:5px 11px;font-size:13px;font-variant-numeric:tabular-nums}
 .dchip i{font-style:normal;font-size:12px;margin-left:2px}
 .dadv{margin-top:8px}
+.fig small i,.list small i{font-style:normal}

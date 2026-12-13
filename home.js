@@ -2,7 +2,8 @@
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const pc=x=>(x>=0?'+':'')+(x*100).toFixed(1)+'%';
+// 한국 주식 앱 기준: 0 이상 빨강(up), 0 미만 파랑(dn). 표시 반올림 뒤 부호로 판단
+const r1=x=>Math.round(x*1000)/10||0,pc=x=>{const v=r1(x);return (v>0?'+':'')+v.toFixed(1)+'%'},pcls=x=>r1(x)>=0?'up':'dn';
 const set=(id,num,small)=>{const c=$(id);c.querySelector('.num').textContent=num;c.querySelector('small').innerHTML=small||''};
 
 window.renderHome=()=>{
@@ -29,7 +30,7 @@ window.renderHome=()=>{
   const KD=window.stackPlan&&stackPlan(),DA2=window.dcaAdvice&&dcaAdvice(),q=window.MARKET?.quotes||{};
   if(KD){const day=KD.list.filter(x=>x.cycle==='매일').reduce((s,x)=>s+x.each,0);$('h-dca').hidden=false;
     $('h-dca').innerHTML=`<span class="lbl">주식모으기${KD.est?' (추정)':''}</span><b class="num">하루 ${day.toLocaleString('ko-KR')}원</b><small>월 약 ${Math.round(KD.month/1e4)}만 · ${KD.list.length}종목</small>
-     <div class="dchips">${KD.list.map(x=>{const c=q[x.sym]?.chg;return `<span class="dchip"><b>${esc(x.sym)}</b> ${x.cycle==='매일'?'':x.cycle+' '}${(x.each/1e4).toFixed(x.each%10000?1:0)}만${c!=null?` <i class="${c>=0?'up':'dn'}">${pc(c)}</i>`:''}</span>`}).join('')}</div>
+     <div class="dchips">${KD.list.map(x=>{const c=q[x.sym]?.chg;return `<span class="dchip"><b>${esc(x.sym)}</b> ${x.cycle==='매일'?'':x.cycle+' '}${(x.each/1e4).toFixed(x.each%10000?1:0)}만${c!=null?` <i class="${pcls(c)}">${pc(c)}</i>`:''}</span>`}).join('')}</div>
      ${DA2&&DA2.out.length?`<small class="dadv">${esc(DA2.out[DA2.out.length>1&&DA2.out[0].k==='swap'?0:0].t)}</small>`:''}`}
   const B=window.budgetSummary&&budgetSummary();
   if(!B){return}
@@ -40,7 +41,7 @@ window.renderHome=()=>{
   $('h-spend').querySelector('.lbl').textContent=`이번 달 쓴 돈 (${B.P.label})`;
   if(B.nw)set('h-nw',M(B.nw.val),`${esc(String(B.nw.last[0]).slice(0,10))} 기록${B.nw.diff!=null?` · 직전 대비 ${B.nw.diff>=0?'+':''}${M(B.nw.diff)}`:''}`);
   const H=window.holdings&&holdings();
-  if(H&&H.items.length)set('h-hold',K(H.total),H.cost?`산 돈 대비 ${pc(H.costV/H.cost-1)} · ${H.items.filter(x=>x.live).length?'시세 반영':'시트 평가액 기준'}`:'');
+  if(H&&H.items.length)set('h-hold',K(H.total),H.cost?`산 돈 대비 <i class="${pcls(H.costV/H.cost-1)}">${pc(H.costV/H.cost-1)}</i> · ${H.items.filter(x=>x.live).length?'시세 반영':'시트 평가액 기준'}`:'');
   // 다가오는 7일
   const today=new Date();today.setHours(0,0,0,0);
   $('h-due').innerHTML=B.due.length?B.due.map(f=>{const dd=Math.round((f.date-today)/864e5);return `<li><span class="d">${dd===0?'오늘':dd===1?'내일':(f.date.getMonth()+1)+'/'+f.date.getDate()}</span><span class="n">${esc(f.name)}<small>${esc(f.acct)}</small></span><b class="${f.kind==='수입'?'up':''}">${f.kind==='수입'?'+':'−'}${K(f.amt)}</b></li>`}).join(''):'<li class="note">7일 안에 정해진 결제나 입금이 없어요.</li>';
@@ -68,8 +69,8 @@ window.renderRetire=()=>{
 window.renderHold=()=>{
   const H=window.holdings&&holdings(),K=window.fmtKRW;if(!H||!H.items.length)return;
   const q=window.MARKET?.quotes||{};
-  $('hold').innerHTML=`<div class="figs"><div class="fig key"><span>평가액 합계</span><b>${K(H.total)}</b><small>${H.cost?`산 돈 ${K(H.cost)} 대비 ${pc(H.costV/H.cost-1)}`:''}${H.fx?` · 환율 ${H.fx.toFixed(0)}원`:''}</small></div></div>
-  <ul class="list">${H.items.map(x=>`<li><span class="n">${esc(x.name)}<small>${esc(x.acct)}${x.live?' · 오늘 시세':' · 시트 평가액'}</small></span><span class="r"><b>${K(x.v)}</b><small class="${x.chg>=0?'up':'dn'}">${x.chg!=null?pc(x.chg)+' 오늘':(!isNaN(x.cost)&&x.cost?pc(x.v/x.cost-1):'')}</small></span></li>`).join('')}</ul>
+  $('hold').innerHTML=`<div class="figs"><div class="fig key"><span>평가액 합계</span><b>${K(H.total)}</b><small>${H.cost?`산 돈 ${K(H.cost)} 대비 <i class="${pcls(H.costV/H.cost-1)}">${pc(H.costV/H.cost-1)}</i>`:''}${H.fx?` · 환율 ${H.fx.toFixed(0)}원`:''}</small></div></div>
+  <ul class="list">${H.items.map(x=>`<li><span class="n">${esc(x.name)}<small>${esc(x.acct)}${x.live?' · 오늘 시세':' · 시트 평가액'}</small></span><span class="r"><b>${K(x.v)}</b>${(()=>{const r=x.chg!=null?x.chg:(!isNaN(x.cost)&&x.cost?x.v/x.cost-1:null);return r==null?'':`<small class="${pcls(r)}">${pc(r)}${x.chg!=null?' 오늘':''}</small>`})()}</span></li>`).join('')}</ul>
   <p class="note">시트 '보유' 탭에 수량을 넣으면 매일 아침 시세로 다시 계산해요. 지원: ${Object.keys(q).filter(k=>k!=='KRW=X').map(k=>k.replace('-USD','')).join(', ')}</p>`;
 };
 addEventListener('load',()=>{window.renderHome();window.renderHold()});
