@@ -174,7 +174,7 @@ function rawSpend(){const b=bankRows(),last=b.reduce((a,x)=>x.ds>a?x.ds:a,''),t=
     .filter(x=>x.date&&!isNaN(x.amt)&&x.ds>=last).filter(x=>{if(x.ds>last)return true;const k=lastAmt.indexOf(x.amt);if(k<0)return true;lastAmt.splice(k,1);return false});
   return b.concat(L)}
 // 결제 시각: 'HH:MM' 글자, 시트가 시간으로 바꾼 0~1 숫자, '…T11:06…' 모두 받음. 없으면 ''
-const hmOf=v=>{if(v==null||v==='')return '';if(typeof v==='number'){if(v<0||v>=1)return '';const m=Math.round(v*1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}const x=/(?:^|T|\s)(\d{1,2}):(\d{2})/.exec(String(v).replace(/^'/,''));return x&&+x[1]<24?x[1].padStart(2,'0')+':'+x[2]:''};
+const hmOf=v=>{if(v==null||v==='')return '';if(typeof v==='number'){if(v<0||v>=1)return '';const m=Math.min(1439,Math.floor(v*1440+1e-6));return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}const x=/(?:^|T|\s)(\d{1,2}):(\d{2})/.exec(String(v).replace(/^'/,''));return x&&+x[1]<24&&+x[2]<60?x[1].padStart(2,'0')+':'+x[2]:''};
 function bankRows(){const t=sheet('지출');if(!t)return [];const di=col(t,/날짜/),ci=col(t,/분류/),ai=col(t,/금액/),mi=col(t,/메모/),pi=col(t,/결제/),ti=col(t,/시간|시각/);
   return t.rows.map((r,i)=>({row:i+2,date:pd(r[di]),ds:String(r[di]).slice(0,10),cat:catN(String(r[ci]||'기타')),amt:num(r[ai]),memo:r[mi]??'',pay:r[pi]??'',time:ti>=0?hmOf(r[ti]):''})).filter(x=>x.date&&!isNaN(x.amt))}
 function budgets(){const t=sheet('예산');if(!t)return [];const ci=col(t,/분류/),ai=col(t,/예산/);return t.rows.map(r=>({cat:catN(String(r[ci])),amt:num(r[ai])})).filter(x=>x.cat&&!isNaN(x.amt))}
