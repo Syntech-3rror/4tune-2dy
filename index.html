@@ -60,7 +60,7 @@
   <div id="bcats"></div>
   <h2>이번 달 결제 일정</h2>
   <ul class="list" id="bfixed"></ul>
-  <h2>지출 내역</h2>
+  <h2 class="hrow">지출 내역 <a href="#spend">전체 보기 ›</a></h2>
   <ul class="list" id="bspend"></ul>
   <h2>순자산</h2>
   <div id="bnw"></div>
@@ -145,6 +145,18 @@
  <h1 id="sb" hidden></h1>
 </section>
 </main>
+<!-- 사용내역 -->
+<section id="tab-spend" class="tab" hidden>
+ <div class="sl-bar">
+  <input id="sl-q" type="search" placeholder="가게, 결제수단, 분류 검색" autocomplete="off">
+  <div class="sl-f"><select id="sl-m" aria-label="기간"></select><select id="sl-c" aria-label="분류"></select></div>
+ </div>
+ <p class="sl-sum" id="sl-sum"></p>
+ <div id="slist"></div>
+ <p class="note">내역을 누르면 분류를 바꿀 수 있어요. 바꾼 분류는 지출 분석, 예산, 카드 실적에 바로 반영돼요.</p>
+</section>
+<div id="rcsheet" class="rc" hidden></div>
+
 <!-- 설정 -->
 <section id="tab-settings" class="tab" hidden>
  <h2>화면 테마</h2>
@@ -178,10 +190,10 @@
 <script src="home.js"></script>
 <script>
 {
-const T={home:'홈',budget:'가계부',invest:'투자',settings:'설정'};
+const T={home:'홈',budget:'가계부',invest:'투자',settings:'설정',spend:'사용내역'};
 const show=t=>{for(const k in T){document.getElementById('tab-'+k).hidden=k!==t;const a=document.querySelector(`nav a[data-tab=${k}]`);if(a)a.setAttribute('aria-current',k===t?'page':'false')}document.querySelector('.gear').setAttribute('aria-current',t==='settings'?'page':'false');
   document.getElementById('ttl').textContent=T[t];scrollTo(0,0);
-  if(t==='budget')window.openBudget&&openBudget();if(t==='invest')window.drawStrategy&&drawStrategy();if(t==='home')window.renderHome&&renderHome();if(t==='settings')window.openSettings&&openSettings();};
+  if(t==='budget')window.openBudget&&openBudget();if(t==='invest')window.drawStrategy&&drawStrategy();if(t==='home')window.renderHome&&renderHome();if(t==='settings')window.openSettings&&openSettings();if(t==='spend')window.openSpend&&openSpend();};
 const fromHash=()=>{const h=location.hash.slice(1).split('?')[0];show(T[h]?h:(h==='strategy'?'invest':'home'))};
 addEventListener('hashchange',fromHash);fromHash();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');

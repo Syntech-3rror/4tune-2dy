@@ -29,7 +29,7 @@ async function load(){
   setStatus('구글시트에서 불러오는 중…');
   try{const j=await api({});data=j;localStorage.setItem(LS.cache,JSON.stringify(j));setStatus(`${new Date(j.updated).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}에 불러옴`)}
   catch(e){if(!data){const c=localStorage.getItem(LS.cache);if(c)data=JSON.parse(c)}setStatus(`불러오지 못했어요(${e.message}).`+(data?' 마지막으로 받은 내용이에요.':''),true)}
-  render();
+  render();window.renderSpendList&&renderSpendList();
 }
 
 // 한 달 기간: 시작일(월급날) 기준
@@ -37,8 +37,66 @@ function period(off){
   const sd=startDay(),t=new Date();let y=t.getFullYear(),m=t.getMonth();if(t.getDate()<sd)m--;m+=off;
   const s=new Date(y,m,sd),e=new Date(y,m+1,sd-1);return {s,e,label:sd===1?`${s.getFullYear()}년 ${s.getMonth()+1}월`:`${s.getMonth()+1}/${s.getDate()} ~ ${e.getMonth()+1}/${e.getDate()}`};
 }
+
+// ── 분류 변경: 시트 '분류 변경' 탭 + 이 기기(localStorage)에 저장. 이 건(날짜·금액·메모·결제수단) 또는 이 가게(메모) 단위 ──
+const RCK='budget.recat',RESET='(원래대로)';
+const rcNorm=t=>String(t||'').replace(/\(주\)|㈜|주식회사|\(.*?\)|\s|[^가-힣A-Za-z0-9]/g,'').toLowerCase();
+const rcPay=p=>String(p||'').replace(/ · 알림$/,'').trim();
+const rcKey=x=>[x.ds,Math.round(x.amt),String(x.memo||'').trim(),rcPay(x.pay)].join('|');
+const rcLocal=()=>{try{return JSON.parse(localStorage.getItem(RCK)||'[]')}catch(e){return []}};
+function rcSheet(){const t=sheet('분류 변경');if(!t)return [];const d=col(t,/날짜/),a=col(t,/금액/),m=col(t,/메모/),p=col(t,/결제/),c=col(t,/새 분류|분류/),r=col(t,/범위/);
+  return t.rows.map(x=>({ds:String(x[d]).slice(0,10),amt:num(x[a]),memo:String(x[m]??'').trim(),pay:rcPay(x[p]),cat:String(x[c]||'').trim(),scope:/가게/.test(String(x[r]))?'shop':'one'})).filter(x=>x.cat)}
+const rcSame=(a,b)=>a.ds===b.ds&&Math.round(a.amt)===Math.round(b.amt)&&a.memo===b.memo&&a.pay===b.pay&&a.cat===b.cat&&a.scope===b.scope;
+let SR={d:null,v:-1,rows:null},rcVer=0;
+function spendRows(){if(SR.d===data&&SR.v===rcVer&&SR.rows)return SR.rows;
+  const rows=rawSpend(),sh=rcSheet(),loc=rcLocal().filter(l=>!sh.some(x=>rcSame(x,l)));
+  if(loc.length!==rcLocal().length)localStorage.setItem(RCK,JSON.stringify(loc)); // 시트에 들어간 건 기기에서 정리
+  const one={},shop={};[...sh,...loc].forEach((o,i)=>{const m=o.scope==='shop'?shop:one,k=o.scope==='shop'?rcNorm(o.memo):rcKey(o);if(!k)return;if(o.cat===RESET)delete m[k];else m[k]={cat:o.cat,i,local:!sh.includes(o)}});
+  for(const x of rows){x.cat0=x.cat;const a=one[rcKey(x)],b=shop[rcNorm(x.memo)],w=a&&b?(a.i>b.i?a:b):(a||b);if(w){x.cat=w.cat;x.recat=true;x.rcLocal=w.local}}
+  rows.forEach((x,i)=>x.id=i);SR={d:data,v:rcVer,rows};return rows}
+function recat(x,cat,scope){const e={ds:x.ds,amt:Math.round(x.amt),memo:String(x.memo||'').trim(),pay:rcPay(x.pay),cat,scope};
+  const L=rcLocal();L.push(e);localStorage.setItem(RCK,JSON.stringify(L));rcVer++;
+  // 시트에도 저장(Apps Script 새 버전이 배포돼 있어야 함). 응답은 못 읽으니 다음 불러오기 때 시트에 있으면 기기 쪽을 지움
+  const url=localStorage.getItem(LS.url),key=localStorage.getItem(LS.key);
+  if(url&&key)fetch(url,{method:'POST',mode:'no-cors',body:new URLSearchParams({key,action:'recat',ds:e.ds,amt:e.amt,memo:e.memo,pay:e.pay,cat,scope})}).catch(()=>{});
+  render();window.renderSpendList&&renderSpendList();window.renderHome&&renderHome()}
+function allCats(){const c=[...budgets().map(b=>b.cat)];for(const x of spendRows())if(!c.includes(x.cat0))c.push(x.cat0);for(const x of spendRows())if(!c.includes(x.cat))c.push(x.cat);return c.filter(Boolean)}
+// 분류 바꾸기 시트(아래에서 올라오는 창)
+function openRecat(id){const x=spendRows()[id];if(!x)return;const box=$('rcsheet'),same=spendRows().filter(y=>rcNorm(y.memo)&&rcNorm(y.memo)===rcNorm(x.memo)).length;
+  box.innerHTML=`<div class="rc-in" role="dialog" aria-modal="true" aria-label="분류 바꾸기"><div class="rc-grab"></div>
+   <div class="rc-h"><b>${esc(x.memo||x.cat)}</b><span>${x.date.getMonth()+1}월 ${x.date.getDate()}일 · ${won(x.amt)}${x.pay?' · '+esc(rcPay(x.pay)):''}</span></div>
+   ${same>1?`<label class="rc-all"><input type="checkbox" id="rcall"> '${esc(String(x.memo).slice(0,18))}' 결제 ${same}건 모두 바꾸기<small>앞으로 들어올 결제에도 적용돼요</small></label>`:''}
+   <div class="rc-grid">${allCats().map(c=>`<button data-c="${esc(c)}" class="${c===x.cat?'on':''}">${esc(c)}</button>`).join('')}</div>
+   <div class="rc-f">${x.recat?`<button class="btn ghost" id="rcreset">원래대로(${esc(x.cat0)})</button>`:''}<button class="btn ghost" id="rcclose">닫기</button></div></div>`;
+  box.hidden=false;document.body.classList.add('rc-open');
+  const close=()=>{box.hidden=true;document.body.classList.remove('rc-open')};
+  box.onclick=e=>{if(e.target===box)close()};$('rcclose').onclick=close;
+  box.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const all=$('rcall')?.checked;close();if(b.dataset.c!==x.cat||all)recat(x,b.dataset.c,all?'shop':'one')});
+  if($('rcreset'))$('rcreset').onclick=()=>{close();recat(x,RESET,'one');if(rcNorm(x.memo))recat(x,RESET,'shop')}}
+window.openRecat=openRecat;
+// ── 사용내역 목록 화면(#spend) ──
+const SL={q:'',cat:'',m:'',n:150};
+window.renderSpendList=()=>{const box=$('slist');if(!box||$('tab-spend').hidden)return;
+  if(!data){box.innerHTML='<p class="note">설정(⚙)에서 구글시트를 연결하면 보여요.</p>';return}
+  const all=spendRows().slice().sort((a,b)=>b.date-a.date||b.row-a.row),months=[...new Set(all.map(x=>x.ds.slice(0,7)))];
+  const cats=allCats();
+  $('sl-m').innerHTML=`<option value="">전체 기간</option>`+months.map(m=>`<option value="${m}" ${SL.m===m?'selected':''}>${m.slice(0,4)}년 ${+m.slice(5)}월</option>`).join('');
+  $('sl-c').innerHTML=`<option value="">전체 분류</option>`+cats.map(c=>`<option ${SL.cat===c?'selected':''}>${esc(c)}</option>`).join('');
+  const q=SL.q.trim().toLowerCase();
+  const L=all.filter(x=>(!SL.m||x.ds.startsWith(SL.m))&&(!SL.cat||x.cat===SL.cat)&&(!q||(String(x.memo)+' '+x.pay+' '+x.cat).toLowerCase().includes(q)));
+  const tot=L.reduce((a,x)=>a+x.amt,0),rc=all.filter(x=>x.recat).length,pend=rcLocal().length;
+  $('sl-sum').innerHTML=`<b>${L.length.toLocaleString('ko-KR')}건</b> · 합계 ${krw(tot)}${rc?` · 분류 바꾼 내역 ${rc}건`:''}${pend?`<small>바꾼 분류 ${pend}건은 아직 이 기기에만 있어요. Apps Script 새 버전이 배포되면 시트에도 저장돼요.</small>`:''}`;
+  let h='',cur='',shown=L.slice(0,SL.n);const W='일월화수목금토';
+  const dayTot={};for(const x of L)dayTot[x.ds]=(dayTot[x.ds]||0)+x.amt;
+  for(const x of shown){if(x.ds!==cur){if(cur)h+='</ul>';cur=x.ds;h+=`<div class="sl-d"><b>${x.date.getMonth()+1}월 ${x.date.getDate()}일 (${W[x.date.getDay()]})</b><span>${krw(dayTot[cur])}</span></div><ul class="sl-ul">`}
+    h+=`<li data-id="${x.id}"><span class="n">${esc(x.memo||x.cat)}<small><i class="sl-cat${x.recat?' rc':''}">${esc(x.cat)}</i>${x.pay?' · '+esc(rcPay(x.pay)):''}${x.live?' · 알림':''}</small></span><b class="${x.amt<0?'up':''}">${won(x.amt)}</b><span class="sl-go">›</span></li>`}
+  if(cur)h+='</ul>';
+  box.innerHTML=(h||'<p class="note">맞는 내역이 없어요.</p>')+(L.length>SL.n?`<button class="btn ghost sl-more" id="sl-more">더 보기 (${(L.length-SL.n).toLocaleString('ko-KR')}건 남음)</button>`:'');
+  box.querySelectorAll('li[data-id]').forEach(li=>li.onclick=()=>openRecat(+li.dataset.id));
+  if($('sl-more'))$('sl-more').onclick=()=>{SL.n+=300;renderSpendList()}};
+window.openSpend=()=>{if(!loaded){loaded=true;load()}renderSpendList()};
 // 뱅샐(지출 탭) + 폰 알림(알림 지출 탭). 알림은 뱅샐 마지막 날짜 이후 것만, 마지막 날은 같은 금액이 없을 때만 더함
-function spendRows(){const b=bankRows(),last=b.reduce((a,x)=>x.ds>a?x.ds:a,''),t=sheet('알림 지출');if(!t)return b;
+function rawSpend(){const b=bankRows(),last=b.reduce((a,x)=>x.ds>a?x.ds:a,''),t=sheet('알림 지출');if(!t)return b;
   const di=col(t,/날짜/),ci=col(t,/분류/),ai=col(t,/금액/),mi=col(t,/메모/),pi=col(t,/결제/),ti=col(t,/시각/);
   const lastAmt=b.filter(x=>x.ds===last).map(x=>x.amt);
   const L=t.rows.map((r,i)=>({row:1e6+i,date:pd(r[di]),ds:String(r[di]).slice(0,10),cat:String(r[ci]||'미분류'),amt:num(r[ai]),memo:r[mi]??'',pay:(r[pi]?r[pi]+' · ':'')+'알림',live:true,time:String(r[ti]||'')}))
@@ -355,7 +413,8 @@ function render(){
   const fx=fixedIn(P.s,P.e),inc=fx.filter(f=>f.kind==='수입').reduce((a,f)=>a+f.amt,0),out=fx.filter(f=>f.kind!=='수입').reduce((a,f)=>a+f.amt,0);
   $('bfixed').innerHTML=fx.length?fx.map(f=>`<li class="${f.date<t0?'past':''}"><span class="d">${f.date.getMonth()+1}/${f.date.getDate()}</span><span class="n">${esc(f.name)}<small>${esc(f.acct)}</small></span><b class="${f.kind==='수입'?'up':''}">${f.kind==='수입'?'+':'−'}${krw(f.amt)}</b></li>`).join('')+
     `<li class="sum"><span class="d"></span><span class="n">합계</span><b>+${krw(inc)} / −${krw(out)}</b></li>`:'<li class="note">시트 \'고정지출\' 탭을 채우면 보여요.</li>';
-  $('bspend').innerHTML=sp.length?sp.slice(0,80).map(x=>`<li><span class="d">${x.date.getMonth()+1}/${x.date.getDate()}</span><span class="n">${esc(x.memo||x.cat)}<small>${esc(x.cat)}${x.pay?' · '+esc(x.pay):''}</small></span><b>${won(x.amt)}</b></li>`).join(''):'<li class="note">이 기간 지출 기록이 없어요. 뱅크샐러드 내보내기 파일을 올려 주시면 시트에 채워 넣어요.</li>';
+  $('bspend').innerHTML=sp.length?sp.slice(0,80).map(x=>`<li data-id="${x.id}" class="tap"><span class="d">${x.date.getMonth()+1}/${x.date.getDate()}</span><span class="n">${esc(x.memo||x.cat)}<small>${esc(x.cat)}${x.pay?' · '+esc(x.pay):''}</small></span><b>${won(x.amt)}</b></li>`).join(''):'<li class="note">이 기간 지출 기록이 없어요. 뱅크샐러드 내보내기 파일을 올려 주시면 시트에 채워 넣어요.</li>';
+  $('bspend').querySelectorAll('li[data-id]').forEach(li=>li.onclick=()=>openRecat(+li.dataset.id));
   const N=netWorth();
   if(N){const parts=N.head.map((h,i)=>({h,i,v:num(N.last[i])})).filter(o=>o.i>0&&o.i!==N.ni&&!isNaN(o.v));
     const pos=parts.filter(o=>o.v>0),neg=parts.filter(o=>o.v<0),tot=pos.reduce((a,o)=>a+o.v,0),pal=['--q','--l2','--l3','--g1','--g2','--g3'];
@@ -371,7 +430,7 @@ function render(){
   if(M){const ys=M.head.slice(1),cs=['--mut','--l2','--q'];$('bmonthly').innerHTML=`<div class="leg">${ys.map((y,k)=>`<span><i style="background:var(${cs[k%3]})"></i>${esc(y)}</span>`).join('')}</div><div class="chart" id="mc"></div>`;
     bars($('mc'),M.rows.map(r=>String(r[0])),ys.map((y,k)=>({c:cs[k%3],v:M.rows.map(r=>num(r[k+1]))})))}
   else $('bmonthly').innerHTML='';
-  const known=['카드 실적','알림 지출','보유 기록','주식모으기','_월별 계획','예산','지출','고정지출','목표','순자산','월별 생활비','보유','마통','금리특약','계좌','적립 계산','연말정산'];
+  const known=['분류 변경','카드 실적','알림 지출','보유 기록','주식모으기','_월별 계획','예산','지출','고정지출','목표','순자산','월별 생활비','보유','마통','금리특약','계좌','적립 계산','연말정산'];
   $('bextra').innerHTML=(data.sheets||[]).filter(s=>!known.includes(s.name)).map(s=>{const v=(s.values||[]).filter(r=>r.some(c=>c!==''));if(!v.length)return '';
     return `<h2>${esc(s.name)}</h2><div class="scroll"><table><thead><tr>${v[0].map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${v.slice(1).map(r=>`<tr>${v[0].map((_,i)=>`<td>${i&&!isNaN(num(r[i]))?num(r[i]).toLocaleString('ko-KR'):esc(r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}).join('');
   window.renderHome&&renderHome();window.renderHold&&renderHold();
@@ -412,6 +471,7 @@ window.openSettings=()=>{$('burl').value=localStorage.getItem(LS.url)||'';$('bke
 $('bstart').onchange=e=>{localStorage.setItem(LS.start,Math.min(28,Math.max(1,+e.target.value||25)));offset=0;render()};
 $('bforget').onclick=()=>{if(!confirm('이 기기에 저장된 연결 정보와 가계부를 지울까요? 시트는 그대로예요.'))return;Object.values(LS).forEach(k=>localStorage.removeItem(k));data=null;$('burl').value='';$('bkey').value='';setStatus('이 기기에서 지웠어요.');render()};
 $('breload').onclick=load;
+$('sl-q').oninput=e=>{SL.q=e.target.value;SL.n=150;renderSpendList()};$('sl-m').onchange=e=>{SL.m=e.target.value;SL.n=150;renderSpendList()};$('sl-c').onchange=e=>{SL.cat=e.target.value;SL.n=150;renderSpendList()};
 $('pprev').onclick=()=>{offset--;render()};$('pnext').onclick=()=>{if(offset<0){offset++;render()}};
 
 // 설정 링크(#budget?u=…&k=…): 이 기기에 저장하고 주소창에서 지움. # 뒤는 서버로 안 감
