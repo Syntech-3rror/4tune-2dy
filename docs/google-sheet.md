@@ -38,7 +38,35 @@ function test() { Logger.log(doGet({ parameter: { key: KEY } }).getContent().sli
 ```
 
 ## 2. 앱에 연결
-앱의 **가계부** 탭 → 연결 설정에 웹 앱 URL과 KEY를 넣고 **연결**. 또는 `https://syntech-3rror.github.io/4tune-2dy/#budget?u=<URL 인코딩한 웹 앱 URL>&k=<KEY>` 링크를 한 번 열면 자동으로 저장돼요(# 뒤는 서버로 전송되지 않음). 둘 다 그 기기 브라우저에만 저장돼요.
+앱 오른쪽 위 **설정(⚙) → 구글시트 연결**에 웹 앱 URL과 KEY를 넣고 **저장하고 연결 확인**. 또는 `https://syntech-3rror.github.io/4tune-2dy/#budget?u=<URL 인코딩한 웹 앱 URL>&k=<KEY>` 링크를 한 번 열면 자동으로 저장돼요(# 뒤는 서버로 전송되지 않음). 둘 다 그 기기 브라우저에만 저장돼요.
+
+## 앱에서 시트에 쓰기(doPost)
+읽기(doGet)만 있어도 앱은 동작해요. 아래를 붙이면 앱에서 바꾼 분류와 내역 메모가 시트에도 저장돼 다른 기기에서도 보여요. 붙이기 전에는 그 기기에만 저장돼요.
+- `action=recat`(날짜 ds, 금액 amt, 메모 memo, 결제수단 pay, 새 분류 cat, 범위 scope=one/shop) → `분류 변경` 탭에 한 줄 추가
+- `action=note`(ds, amt, memo, pay, 내 메모 note) → `내역 메모` 탭에 한 줄 추가. 같은 건은 마지막 줄이 이기고, note가 비면 메모를 지운 걸로 봐요
+
+```js
+function doPost(e) {
+  const p = (e && e.parameter) || {};
+  if (p.key !== KEY) return out({ error: 'unauthorized' });
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    if (p.action === 'recat') return out(addRow('분류 변경', ['날짜', '금액(원)', '메모', '결제수단', '새 분류', '범위(이 건/이 가게)', '바꾼 때'],
+      p.ds && p.cat ? [String(p.cat).slice(0, 30), p.scope === 'shop' ? '이 가게' : '이 건'] : null, p));
+    if (p.action === 'note') return out(addRow('내역 메모', ['날짜', '금액(원)', '메모', '결제수단', '내 메모', '적은 때'],
+      p.ds ? [String(p.note || '').slice(0, 200)] : null, p));
+    return out({ error: 'unknown action' });
+  } finally { lock.releaseLock(); }
+}
+function addRow(name, head, extra, p) {
+  if (!extra) return { error: 'bad request' };
+  const ss = SpreadsheetApp.openById(SHEET_ID);
+  let sh = ss.getSheetByName(name);
+  if (!sh) { sh = ss.insertSheet(name); sh.appendRow(head); sh.setFrozenRows(1); }
+  sh.appendRow(["'" + String(p.ds).slice(0, 10), Number(p.amt) || 0, String(p.memo || '').slice(0, 80), String(p.pay || '').slice(0, 60), ...extra.map(v => "'" + v), new Date()]);
+  return { ok: true };
+}
+```
 
 ## 코드를 바꾼 뒤 다시 배포
 배포 → 배포 관리 → 연필(수정) → 버전: **새 버전** → 배포. 웹 앱 주소는 그대로라 앱 설정은 안 바꿔도 돼요.

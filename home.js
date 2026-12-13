@@ -11,7 +11,7 @@ window.renderHome=()=>{
   // 적립 종목
   const S=window.signalInfo&&signalInfo();
   if(S){const c={QQQ:'--q',QLD:'--l2',TQQQ:'--l3'}[S.name];$('h-sig').querySelector('.num').innerHTML=`<span class="tag" style="background:var(${c})">${S.name}</span>`;
-    const BP=window.buyPlan&&buyPlan();$('h-sig').querySelector('small').textContent=BP?(BP.repay?`마통 ${Math.round(BP.repay)}만원 + `:'')+BP.items.map(x=>`${x.sym} ${Math.round(x.man).toLocaleString('ko-KR')}만원(약 ${x.sh!=null?(x.sh<10?Math.floor(x.sh*10)/10:Math.floor(x.sh)):'-'}주)`).join(' + ')+` · ${S.next}`:`QQQ $${S.px.toFixed(2)} · 200일선 ${pc(S.px/S.m2-1)}`;}
+    const BP=window.buyPlan&&buyPlan();$('h-sig').querySelector('small').textContent=BP?(([BP.repay?`마통 ${Math.round(BP.repay)}만원`:'',...BP.items.map(x=>`${x.sym} ${Math.round(x.man).toLocaleString('ko-KR')}만원(약 ${x.sh!=null?(x.sh<10?Math.floor(x.sh*10)/10:Math.floor(x.sh)):'-'}주)`)].filter(Boolean).join(' + ')||'이번 달 적립 0원')+` · ${S.next}`):`QQQ $${S.px.toFixed(2)} · 200일선 ${pc(S.px/S.m2-1)}`;}
   const Q=window.qldWeekly&&qldWeekly();
   if(Q){const z={above:['대기','--mut'],between:['매수 구간','--l2'],below:['강한 매수','--l3']}[Q.zone];$('h-qw').querySelector('.num').innerHTML=`<span class="tag" style="background:var(${z[1]})">${z[0]}</span>`;
     $('h-qw').querySelector('small').textContent=`QLD $${Q.close.toFixed(2)} · 120주선 ${pc(Q.close/Q.ma120-1)} · 200주선 ${pc(Q.close/Q.ma200-1)}`}
@@ -23,7 +23,7 @@ window.renderHome=()=>{
       h+=`<b class="num">${K2(tot)}</b><ul class="list">${T.acts.map(a=>`<li><span class="n"><b>${a.sym}</b><small>${esc(a.why)}</small></span><span class="r"><b>${K2(a.man)}</b><small>${a.loan?'계좌로 넣기':shs(a)+' · $'+a.price.toFixed(2)}</small></span><button class="btn ghost sm" onclick="markBought('${a.key}')">샀어요</button></li>`).join('')}</ul>
       <small>${T.isDay?'오늘 밤 미국장에서 사요(한국 시간 23:30 개장).':'추가 매수 신호예요. 여유 자금이 있을 때만.'} 주 수는 전날 종가·환율 기준 대략값.</small>`}
     else{const nx=T.P.R.map(x=>`${x.sym} ${K2(x.man)}`).concat(T.P.items.map(x=>`${x.sym} ${K2(x.man)}(${shs(x)})`)).join(' + ');
-      h+=!nx?`<b class="num">살 것 없음</b><small>이번 달은 적립 가능액이 0원이에요. 수입·지출은 가계부 탭 '이번 달 적립 가능액'에서 볼 수 있어요.</small>`:T.isDay?`<b class="num">오늘 적립 끝</b><small>다음 적립일은 내일 아침 데이터가 갱신되면 보여요.</small>`:`<b class="num">살 것 없음</b><small>다음 적립일 ${T.next} (${T.dleft}일 뒤)에 ${nx}</small>`}
+      h+=!nx?`<b class="num">살 것 없음</b><small>이번 달은 적립 가능액이 0원이에요. 수입·지출은 자산 탭 '돈 흐름 · 적립 계획'에서 볼 수 있어요.</small>`:T.isDay?`<b class="num">오늘 적립 끝</b><small>다음 적립일은 내일 아침 데이터가 갱신되면 보여요.</small>`:`<b class="num">살 것 없음</b><small>다음 적립일 ${T.next} (${T.dleft}일 뒤)에 ${nx}</small>`}
     if(T.ath)h+=`<p class="warn">오늘 QQQ 종가 신고가예요. 갖고 있는 QLD·TQQQ를 전부 QQQ로 바꾸는 날이에요.</p>`;
     const DA=window.dcaAdvice&&dcaAdvice();if(DA&&DA.out.length)h+=`<p class="note" style="margin-top:10px">주식모으기: ${DA.out[0].t}</p>`;
     $('h-today').innerHTML=h}

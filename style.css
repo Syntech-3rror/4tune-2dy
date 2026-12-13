@@ -355,3 +355,9 @@ nav.bottom a{min-height:48px}nav.bottom a span{font-size:11.5px}
 .an-leg li>span:last-child{text-align:right;font-size:12px;color:var(--mut)}
 .an-leg .up{color:light-dark(#f04452,#ff6b78)!important}.an-leg .dn{color:light-dark(#3182f6,#5a9cff)!important}
 .rc-grab{box-sizing:content-box;background-clip:content-box;padding:10px 60px;margin:-10px auto 2px;touch-action:none}.rc-h{touch-action:none}
+/* 경고(채우기·마감 임박)는 하락 파랑과 구분 */
+.warn{color:var(--warn);font-weight:700}
+/* 내역 메모 */
+.rc-note{display:flex;gap:8px;margin-top:12px}
+.rc-note input{flex:1;min-width:0;font:inherit;font-size:15px;padding:11px 12px;border-radius:12px;border:0;background:var(--fill);color:var(--ink)}
+.sl-note{display:block;color:var(--mut);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
