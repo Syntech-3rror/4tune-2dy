@@ -319,9 +319,10 @@ window.markBought=k=>{const b=boughtGet(),m=ymdL(new Date()).slice(0,7);(b[m]=b[
 
 const opts=[['2000-01','2000년 1월 (닷컴 고점)'],['2003-01','2003년 1월'],['2007-11','2007년 11월 (금융위기 직전)'],['2010-03','2010년 3월 (TQQQ 상장 후)'],['2015-01','2015년 1월'],['2020-01','2020년 1월'],['2022-01','2022년 1월'],['2024-01','2024년 1월']];
 $('presets').innerHTML=opts.map(o=>`<button class="chip" data-v="${o[0]}">${o[1].replace(/ \(.*\)/,'')}</button>`).join('');
-$('presets').onclick=e=>{const b=e.target.closest('button');if(b){$('st').value=b.dataset.v;run()}};
-{let sv={};try{sv=JSON.parse(localStorage.getItem('bt')||'{}')}catch(e){}$('st').value=sv.st||'2010-03';if(sv.amt)$('amt').value=sv.amt;$('tax').checked=!!sv.tx}
-$('st').onchange=run;$('amt').oninput=run;$('tax').onchange=run;
+const markPre=()=>$('presets').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===$('st').value));
+$('presets').onclick=e=>{const b=e.target.closest('button');if(b){$('st').value=b.dataset.v;markPre();run()}};
+{let sv={};try{sv=JSON.parse(localStorage.getItem('bt')||'{}')}catch(e){}$('st').value=sv.st||'2010-03';if(sv.amt)$('amt').value=sv.amt;$('tax').checked=!!sv.tx;markPre()}
+$('st').onchange=()=>{markPre();run()};$('amt').oninput=run;$('tax').onchange=run;
 const ro=new ResizeObserver(()=>draw());ro.observe($('c2'));
 new MutationObserver(()=>draw()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);

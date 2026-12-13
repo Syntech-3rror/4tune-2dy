@@ -390,3 +390,7 @@ table.fc th small.thsub{display:block;font-weight:400;font-size:11.5px;color:var
 /* 신호 기록: 살 종목 배지 폭 고정, 열 가운데 정렬 */
 table.sig th:nth-child(2),table.sig td:nth-child(2){text-align:center}
 table.sig .tag{min-width:4.8em;padding:3px 8px;text-align:center;box-sizing:border-box}
+/* 내 적립으로 돌려보기: 시작 연도 버튼 4열 그리드(겹침·잘림 없이) */
+#presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;overflow:visible;padding:4px 0 14px}
+#presets .chip{padding:8px 4px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums;border-radius:10px;background:var(--fill,var(--card));color:var(--ink)}
+#presets .chip.on{background:var(--q);color:#fff;font-weight:700}
