@@ -75,3 +75,13 @@ window.renderHold=()=>{
 };
 addEventListener('load',()=>{window.renderHome();window.renderHold()});
 }
+
+// 화면 테마: 시스템 / 화이트 / 블랙 (localStorage 'theme')
+{const root=document.documentElement,meta=[...document.querySelectorAll('meta[name=theme-color]')];
+ const apply=t=>{if(t==='light'||t==='dark')root.dataset.theme=t;else delete root.dataset.theme;
+   const c=t==='light'?'#f2f4f6':t==='dark'?'#0f1115':null;meta.forEach(m=>{if(c){m.setAttribute('content',c)}else m.setAttribute('content',m.media.includes('dark')?'#0f1115':'#f2f4f6')});
+   document.querySelectorAll('#theme [data-t]').forEach(b=>b.setAttribute('aria-checked',b.dataset.t===(t||'system')));
+   window.dispatchEvent(new Event('themechange'))};
+ document.querySelectorAll('#theme [data-t]').forEach(b=>{b.setAttribute('role','radio');b.onclick=()=>{const t=b.dataset.t;if(t==='system')localStorage.removeItem('theme');else localStorage.setItem('theme',t);apply(t)}});
+ apply(localStorage.getItem('theme')||'system');
+ addEventListener('themechange',()=>{try{window.renderHome&&renderHome()}catch(e){}});}

@@ -14,7 +14,7 @@ const pd=s=>{const m=String(s).match(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);retu
 window.fmtKRW=krw;window.fmtMan=man;
 let data=null,offset=0;
 
-const setStatus=(t,err)=>{const s=$('bst');s.textContent=t||'';s.className='note'+(err?' err':'')};
+const setStatus=(t,err)=>{for(const id of ['bst','sst']){const s=$(id);if(s){s.textContent=t||'';s.className='note'+(err?' err':'')}}};
 const sheet=name=>{const s=(data?.sheets||[]).find(x=>x.name===name);if(!s)return null;const v=(s.values||[]).filter(r=>r.some(c=>c!==''&&c!=null));return v.length?{head:v[0],rows:v.slice(1)}:null};
 const col=(t,re)=>t.head.findIndex(h=>re.test(String(h)));
 const startDay=()=>Math.min(28,Math.max(1,+localStorage.getItem(LS.start)||25));
@@ -25,8 +25,8 @@ function api(params){
   return fetch(u,{redirect:'follow'}).then(r=>r.json()).then(j=>{if(j.error)throw new Error(j.error==='unauthorized'?'키가 맞지 않아요':j.error);return j});
 }
 async function load(){
-  if(!localStorage.getItem(LS.url)||!localStorage.getItem(LS.key)){$('bsetup').hidden=false;$('bview').hidden=true;setStatus('구글시트를 아직 연결하지 않았어요.');return}
-  $('bsetup').hidden=true;  setStatus('구글시트에서 불러오는 중…');
+  if(!localStorage.getItem(LS.url)||!localStorage.getItem(LS.key)){$('bview').hidden=true;setStatus('구글시트를 아직 연결하지 않았어요. 오른쪽 위 설정(⚙)에서 연결해 주세요.');return}
+  setStatus('구글시트에서 불러오는 중…');
   try{const j=await api({});data=j;localStorage.setItem(LS.cache,JSON.stringify(j));setStatus(`${new Date(j.updated).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}에 불러옴`)}
   catch(e){if(!data){const c=localStorage.getItem(LS.cache);if(c)data=JSON.parse(c)}setStatus(`불러오지 못했어요(${e.message}).`+(data?' 마지막으로 받은 내용이에요.':''),true)}
   render();
@@ -236,7 +236,7 @@ window.barHTML=bar;
 // ── 지출 분석: ① 분류별 비중 + 월별 추이 / ② 고정비·변동비 + 많이 쓴 곳 ──
 const AN={view:+(localStorage.getItem('an.view')||0),range:+(localStorage.getItem('an.range')||1),open:null};
 const PAL=['#257de0','#f47230','#00b894','#f2a600','#ee7fac','#008a17','#6a4ce2'],PALD=['#338ced','#e76624','#00a888','#d28e05','#e24d8b','#0aac23','#9887ef'];
-const dark=()=>matchMedia('(prefers-color-scheme: dark)').matches;
+const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
 const anNorm=t=>String(t||'').replace(/\(주\)|㈜|주식회사|\(.*?\)|\s|[^가-힣A-Za-z0-9]/g,'').toLowerCase();
 function anMonths(n){const o=[];for(let i=n-1;i>=0;i--)o.push(period(-i));return o}
 function anRecurring(all){ // 지난 6개 완료 기간 중 4번 이상, 금액이 비슷하게 나간 가맹점 = 반복 결제
@@ -374,13 +374,17 @@ function bars(box,labels,series){
   box.innerHTML=`<svg height="${H}">${g}</svg><p class="note">단위 만원</p>`;
 }
 
-// 설정
-$('bsave').onclick=()=>{const url=$('burl').value.trim(),key=$('bkey').value.trim();
+// 설정(설정 화면)
+let loaded=false;
+$('bsave').onclick=async()=>{const url=$('burl').value.trim(),key=$('bkey').value.trim();
   if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)){setStatus('주소는 https://script.google.com/ 으로 시작해야 해요.',true);return}
   if(!key){setStatus('키를 넣어 주세요.',true);return}
-  localStorage.setItem(LS.url,url);localStorage.setItem(LS.key,key);$('bsetup').hidden=true;load()};
-$('bedit').onclick=()=>{$('burl').value=localStorage.getItem(LS.url)||'';$('bkey').value=localStorage.getItem(LS.key)||'';$('bstart').value=startDay();$('bsetup').hidden=false;$('bsetup').scrollIntoView({behavior:'smooth'})};
-$('bclose').onclick=()=>{$('bsetup').hidden=true};
+  localStorage.setItem(LS.url,url);localStorage.setItem(LS.key,key);loaded=true;await load();
+  if(data&&!$('sst').classList.contains('err'))setStatus('연결됐어요. '+$('sst').textContent)};
+$('bshow').onclick=()=>{const i=$('bkey');i.type=i.type==='password'?'text':'password';$('bshow').textContent=i.type==='password'?'보기':'숨기기'};
+$('bedit').onclick=()=>{location.hash='#settings'};
+window.openSettings=()=>{$('burl').value=localStorage.getItem(LS.url)||'';$('bkey').value=localStorage.getItem(LS.key)||'';$('bkey').type='password';$('bshow').textContent='보기';$('bstart').value=startDay();
+  if(!localStorage.getItem(LS.url))setStatus('아직 연결하지 않았어요.');else if(!$('sst').textContent)setStatus($('bst').textContent,$('bst').classList.contains('err'))};
 $('bstart').onchange=e=>{localStorage.setItem(LS.start,Math.min(28,Math.max(1,+e.target.value||25)));offset=0;render()};
 $('bforget').onclick=()=>{if(!confirm('이 기기에 저장된 연결 정보와 가계부를 지울까요? 시트는 그대로예요.'))return;Object.values(LS).forEach(k=>localStorage.removeItem(k));data=null;$('burl').value='';$('bkey').value='';setStatus('이 기기에서 지웠어요.');render()};
 $('breload').onclick=load;
@@ -391,7 +395,6 @@ $('pprev').onclick=()=>{offset--;render()};$('pnext').onclick=()=>{if(offset<0){
   if(q.get('u'))localStorage.setItem(LS.url,q.get('u'));if(q.get('k'))localStorage.setItem(LS.key,q.get('k'));
   history.replaceState(null,'',location.pathname+'#budget')}}
 {const c=localStorage.getItem(LS.cache);if(c)try{data=JSON.parse(c)}catch(e){}}
-let loaded=false;
 window.openBudget=()=>{if(!loaded){loaded=true;load()}else render()};
 if(localStorage.getItem(LS.url)){loaded=true;load()}
 addEventListener('market',()=>{window.renderHold&&renderHold();window.renderHome&&renderHome()});
