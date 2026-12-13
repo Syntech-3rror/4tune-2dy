@@ -378,3 +378,6 @@ nav.bottom a{min-height:48px}nav.bottom a span{font-size:11.5px}
 .uf li{cursor:pointer}
 .uf li small{display:block;color:var(--mut);font-size:12px;margin-top:2px}
 .uf-h{margin:14px 0 2px;font-weight:600;font-size:13px}
+table.yb th,table.yb td{white-space:nowrap}
+table.yb th small{display:block;font-size:11px;opacity:.7;font-weight:400}
+table.yb th,table.yb td{padding-left:6px;padding-right:6px}

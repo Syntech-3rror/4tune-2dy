@@ -105,7 +105,8 @@
 
 
  <h2>연도별 수익률</h2>
- <div class="scroll"><table><thead><tr><th>연도</th><th>전략</th><th>QQQ만</th><th>차이</th><th>전략 연말 평가액</th></tr></thead><tbody id="yb"></tbody></table></div>
+ <p class="note" id="ybn"></p>
+ <div class="scroll"><table class="yb"><thead><tr><th>연도</th><th>전략</th><th>QQQ만</th><th>차이</th><th>연말 평가액<small>전략 계좌</small></th></tr></thead><tbody id="yb"></tbody></table></div>
  <h2>신고가 스위칭 기록</h2>
  <div class="scroll"><table id="tb"><thead><tr><th>날짜</th><th>QQQ로 바꾼 금액</th><th>그때 계좌 대비</th><th id="tbtax" hidden>양도세</th></tr></thead><tbody></tbody></table></div>
  <details class="card"><summary>규칙과 가정</summary>
@@ -113,7 +114,7 @@
 <div class="rules">
  <div class="rule" style="border-color:var(--q)"><b>QQQ ≥ 200일선</b>QQQ 매수</div>
  <div class="rule" style="border-color:var(--l2)"><b>1000일선 ≤ QQQ &lt; 200일선</b>QLD(2배) 매수</div>
- <div class="rule" style="border-color:var(--l3)"><b>QQQ &lt; 1000일선</b>TQQQ(3배) 매수</div>
+ <div class="rule" style="border-color:var(--l3)"><b>QQQ &lt; 200일선, 1000일선 둘 다</b>TQQQ(3배) 매수</div>
  <div class="rule" style="border-color:var(--ink)"><b>QQQ 종가 신고가</b>QLD·TQQQ 전부 매도 후 QQQ로</div>
 </div>
 <ul class="note" id="asm"></ul>

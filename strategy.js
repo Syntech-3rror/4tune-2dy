@@ -178,6 +178,7 @@ function run(){
   $('figs').innerHTML=F.map(f=>`<div class="fig ${f[0]}"><span>${f[1]}</span><b>${f[2]}</b><small>${f[3]}</small></div>`).join('');
   $('tb').tBodies[0].innerHTML=r.sw.length?r.sw.slice().reverse().map(s=>`<tr><td>${s[0]}</td><td>${won(s[1])}</td><td>${s[2]<.01?(s[2]*100).toFixed(1)+'%':pct0(s[2])}</td>${tx?`<td>${won(s[3])}</td>`:''}</tr>`).join(''):'<tr><td colspan="3">이 기간엔 스위칭이 없었어요</td></tr>';
   $('tbtax').hidden=!tx;
+  $('ybn').innerHTML=`<b>${y}년 ${+st.slice(5)}월부터 매달 첫 거래일 종가에 ${amt.toLocaleString('ko-KR')}만원씩</b> 산다고 가정했어요(위 '적립 시작'·'월 적립액'으로 바꿀 수 있어요). 살 종목은 그 전날 QQQ 종가로 정해요: 200일선 위면 QQQ, 200일선 아래면 QLD, 200일선과 1000일선 둘 다 아래면 TQQQ. 이미 산 건 그대로 두고, QQQ 종가가 신고가인 날 가진 QLD·TQQQ를 전부 QQQ로 옮겨요. 'QQQ만'은 같은 날 같은 금액으로 QQQ만 샀을 때예요. 수익률은 그해 새로 넣은 돈을 빼고 계산했고, ${r.years.length?r.years[r.years.length-1].y+'년은 지금까지예요.':''}${tx?' 양도세(신고가 날 옮길 때 22%)는 반영했고, 수수료·환율은 넣지 않았어요.':' 세금·수수료·환율은 계산에 넣지 않았어요.'}`;
   $('yb').innerHTML=r.years.slice().reverse().map(o=>`<tr><td>${o.y}</td><td class="${spcls(o.rS)}">${pct(o.rS)}</td><td class="${spcls(o.rB)}">${pct(o.rB)}</td><td>${(o.rS-o.rB>=0?'+':'')+((o.rS-o.rB)*100).toFixed(1)}%p</td><td>${won(o.S)}</td></tr>`).join('');
   const m=D.meta;
   $('asm').innerHTML=[
