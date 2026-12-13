@@ -334,15 +334,16 @@ const anNorm=t=>String(t||'').replace(/\(주\)|㈜|주식회사|\(.*?\)|\s|[^가
 function anMonths(n,off=0){const o=[];for(let i=n-1;i>=0;i--)o.push(period(off-i));return o}
 function anRecurring(all,off=0){ // 기준 기간(off) 앞 6개 기간 중 4번 이상, 금액이 비슷하게 나간 가맹점 = 반복 결제
   const M=anMonths(7,off).slice(0,6),g={};
-  for(const x of all){const k=anNorm(x.memo);if(!k)continue;const mi=M.findIndex(P=>x.date>=P.s&&x.date<=P.e);if(mi<0)continue;(g[k]=g[k]||{name:String(x.memo),cat:x.cat,m:Array(6).fill(0)}).m[mi]+=x.amt}
-  const out={};for(const k in g){const v=g[k].m.filter(a=>a>0);if(v.length<4)continue;const sv=v.slice().sort((a,b)=>a-b),med=sv[sv.length>>1];if(sv[sv.length-1]/sv[0]>1.6||med<5000)continue;out[k]={...g[k],amt:med}}
+  for(const x of all){const k=anNorm(x.memo);if(!k)continue;const mi=M.findIndex(P=>x.date>=P.s&&x.date<=P.e);if(mi<0)continue;const o=(g[k]=g[k]||{name:String(x.memo),cat:x.cat,m:Array(6).fill(0),c:Array(6).fill(0)});o.m[mi]+=x.amt;if(x.amt>0)o.c[mi]++}
+  const out={};for(const k in g){if(Math.max(...g[k].c)>2)continue; // 한 달에 3번 넘게 결제한 곳은 자주 가는 가게지 반복 결제가 아님
+    const v=g[k].m.filter(a=>a>0);if(v.length<4)continue;const sv=v.slice().sort((a,b)=>a-b),med=sv[sv.length>>1];if(sv[sv.length-1]/sv[0]>1.6||med<5000)continue;out[k]={...g[k],amt:med}}
   return out}
 // 분석 기간도 설정의 '한 달 시작일'을 따름
 function calP(off){return period(off)}
 const calN=(n,last=0)=>Array.from({length:n},(_,i)=>calP(last-(n-1)+i));
 function anData(){const all=spendRows(),n=[1,3,12][AN.range];
   const M=n===1?[calP(0)]:calN(n,-1),S=M[0].s,E=M[M.length-1].e,sp=all.filter(x=>x.date>=S&&x.date<=E);
-  return {all,sp,avgSp:sp,div:n,n,label:n===1?'이번 달':`지난 ${n}개월 월평균`}}
+  return {all,sp,M,avgSp:sp,div:n,n,label:n===1?'이번 달':`지난 ${n}개월 월평균`}}
 function anCats(D){const by={};for(const x of D.avgSp)by[x.cat]=(by[x.cat]||0)+x.amt/D.div;
   const at={};for(const x of D.all)at[x.cat]=(at[x.cat]||0)+x.amt;const order=[...budgets().map(b=>b.cat),...Object.keys(at).sort((a,b)=>at[b]-at[a])].filter((c,i,a)=>a.indexOf(c)===i&&at[c]>0); // 기간을 바꿔도 색이 안 바뀌게 전체 기록 기준
   const pos=Object.entries(by).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]),tot=pos.reduce((a,e)=>a+e[1],0);
@@ -384,9 +385,20 @@ function anFixed(D){
   // 고정비 목록은 지금도 이어지는 반복 결제만(끝난 할부 빠짐). 변동비에선 예전 반복 결제(끝난 할부 포함)도 빼서 이중으로 안 셈
   const rec=recActive(D.all,period(0),0),rk=new Set(Object.keys(rec)),rkAll=new Set(Object.keys(anRecurring(D.all)));
   for(const k of rk)fx.push({name:rec[k].name,amt:rec[k].amt,sub:`${rec[k].cat} · 매달 반복 결제(지출 기록에서 찾음)`});
+  if(D.n>1)return anFixedAvg(D,fx.filter(f=>!/적립 계산|반복 결제/.test(f.sub)),pr);
   fx.sort((a,b)=>b.amt-a.amt);
   const kw=fixedKw(),varSp=D.avgSp.filter(x=>!rk.has(anNorm(x.memo))&&!isFixedRow(x,kw)&&!(D.n>1&&rkAll.has(anNorm(x.memo)))),vby={};for(const x of varSp)vby[x.cat]=(vby[x.cat]||0)+x.amt/D.div;
   return {fx,fixTot:fx.reduce((a,f)=>a+f.amt,0),vars:Object.entries(vby).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]),varTot:Object.values(vby).reduce((a,v)=>a+v,0)}}
+// 3·12개월: 그 기간에 실제로 나간 고정비 ÷ 개월 수(월평균). 끝난 할부도 그 기간에 나갔으면 포함, 항목마다 나간 횟수 표시
+function anFixedAvg(D,base,pr){const n=D.n,yms=D.M.map(P=>ymOf(P.e)),fx=[];
+  for(const f of base)fx.push({...f,amt:f.amt,sub:`${f.sub} · 매달`});
+  if(pr)for(const x of pr){if(x.kind!=='지출'||/생활비|대출/.test(x.name)||isNaN(x.amt))continue;const c=yms.filter(m=>(!x.start||m>=x.start)&&(!x.end||m<=x.end)).length;if(c)fx.push({name:x.name,amt:x.amt*1e4*c/n,sub:`적립 계산 탭 · ${n}달 중 ${c}달`})}
+  const rkAll=new Set([...Object.keys(anRecurring(D.all)),...(n>6?[1,2,3,4,5,6].flatMap(k=>Object.keys(anRecurring(D.all,-k))):[])]),g={};
+  for(const x of D.avgSp){const k=anNorm(x.memo);if(!rkAll.has(k))continue;const o=g[k]=g[k]||{name:String(x.memo),cat:x.cat,tot:0,c:0};o.tot+=x.amt;if(x.amt>0)o.c++}
+  for(const k in g){const o=g[k];if(o.tot>0)fx.push({name:o.name,amt:o.tot/n,sub:`${o.cat} · 반복 결제 ${o.c}번(지출 기록)`})}
+  fx.sort((a,b)=>b.amt-a.amt);
+  const kw=fixedKw(),vby={};for(const x of D.avgSp){if(rkAll.has(anNorm(x.memo))||isFixedRow(x,kw))continue;vby[x.cat]=(vby[x.cat]||0)+x.amt/n}
+  return {fx,avg:true,fixTot:fx.reduce((a,f)=>a+f.amt,0),vars:Object.entries(vby).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]),varTot:Object.values(vby).filter(v=>v>0).reduce((a,v)=>a+v,0)}}
 function anRank(D){const g={};for(const x of D.sp){const k=anNorm(x.memo)||x.cat;const o=g[k]=g[k]||{names:{},cat:x.cat,tot:0,n:0,rows:[]};o.names[x.memo||x.cat]=(o.names[x.memo||x.cat]||0)+1;o.tot+=x.amt;if(x.amt>0)o.n++;o.rows.push(x)}
   const tot=D.sp.reduce((a,x)=>a+x.amt,0);
   return {tot,list:Object.entries(g).map(([k,o])=>({k,name:Object.keys(o.names).sort((a,b)=>o.names[b]-o.names[a])[0],...o})).filter(o=>o.tot>0).sort((a,b)=>b.tot-a.tot).slice(0,10)}}
@@ -484,9 +496,9 @@ function renderAnalysis(){const box=$('ban');if(!box)return;const D=anData();
     h=`<section class="card"><h3>고정비 · 변동비 <small>${D.label}</small></h3>
       ${all?`<div class="an-split"><div style="flex:${F.fixTot}"><i style="background:${pal[0]}"></i><span>고정비</span><b>${krw(F.fixTot)}</b><small>${Math.round(F.fixTot/all*100)}%</small></div><div style="flex:${F.varTot}"><i style="background:${pal[1]}"></i><span>변동비</span><b>${krw(F.varTot)}</b><small>${Math.round(F.varTot/all*100)}%</small></div></div>
       <div class="an-stack"><i style="flex:${F.fixTot};background:${pal[0]}"></i><i style="flex:${F.varTot};background:${pal[1]}"></i></div>`:''}
-      <details class="an-det" open><summary>고정비 ${F.fx.length}개 · 매달 ${krw(F.fixTot)}</summary><ul class="an-list">${F.fx.map(f=>`<li><span class="an-dot" style="background:${pal[0]}"></span><span class="n">${esc(f.name)}<small>${esc(f.sub)}</small></span><b>${krw(f.amt)}</b></li>`).join('')}</ul></details>
+      <details class="an-det" open><summary>고정비 ${F.fx.length}개 · ${F.avg?'월평균':'매달'} ${krw(F.fixTot)}</summary><ul class="an-list">${F.fx.map(f=>`<li><span class="an-dot" style="background:${pal[0]}"></span><span class="n">${esc(f.name)}<small>${esc(f.sub)}</small></span><b>${krw(f.amt)}</b></li>`).join('')}</ul></details>
       <details class="an-det"><summary>변동비 분류별 · ${krw(F.varTot)}</summary><ul class="an-list">${F.vars.map(([c,v])=>`<li><span class="an-dot" style="background:${pal[1]}"></span><span class="n">${esc(c)}</span><span class="p">${Math.round(v/F.varTot*100)}%</span><b>${krw(v)}</b></li>`).join('')}</ul></details>
-      <p class="note">고정비 = 고정지출 탭(카드값 제외)과 적립 계산 탭의 할부 + 지출 기록에서 6개월 중 4번 넘게 비슷한 금액으로 나갔고 지금도 이어지는 결제(끝난 할부는 빠져요). 나머지는 변동비예요.</p></section>
+      <p class="note">${F.avg?`${D.n}개월 고정비 월평균이에요. 고정지출 탭(카드값 제외)은 지금 금액으로 매달, 적립 계산 탭 할부는 그 기간에 걸친 달만, 반복 결제(할부·구독)는 그 기간에 실제 결제된 금액만 넣어요. 그 기간에 끝난 할부도 나간 만큼 들어가요. 나머지는 변동비예요.`:'고정비 = 고정지출 탭(카드값 제외)과 적립 계산 탭의 할부 + 지출 기록에서 6개월 중 4번 넘게 비슷한 금액으로 나갔고 지금도 이어지는 결제(끝난 할부는 빠져요). 나머지는 변동비예요.'}</p></section>
      <section class="card"><h3>많이 쓴 곳 <small>${D.n===1?'이번 달':`지난 ${D.n}개월 합계`} ${krw(R.tot)}</small></h3>
       <ol class="an-rank">${R.list.map((o,i)=>`<li data-k="${esc(o.k)}" class="${AN.open===o.k?'open':''}"><span class="r">${i+1}</span><span class="n">${esc(o.name)}<small>${esc(o.cat)} · ${o.n}번${o.n?` · 한 번에 ${krw(o.tot/o.n)}`:''}</small></span><span class="v"><b>${krw(o.tot)}</b><small>${Math.round(o.tot/R.tot*100)}%</small></span>
         <div class="an-bar2"><i style="width:${o.tot/R.list[0].tot*100}%"></i></div>
