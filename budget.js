@@ -453,7 +453,7 @@ function anRank(D){const g={};for(const x of D.sp){const k=anNorm(x.memo)||x.cat
 function cardRows(){const t=sheet('카드 실적');if(!t)return [];const n=col(t,/카드/),p=col(t,/결제/),m=col(t,/기준 금액|월 목표/),k=col(t,/합산/),y=col(t,/연 목표/),o=col(t,/혜택|메모/),q=col(t,/우선/),w=col(t,/이럴/),v=col(t,/원\/월/);
   return t.rows.map(r=>({name:String(r[n]||'').trim(),toks:String(r[p]||'').split(',').map(x=>x.trim()).filter(Boolean),mon:num(r[m])||0,k:Math.max(1,num(r[k])||1),yr:num(r[y])||0,memo:o>=0?String(r[o]||''):'',pri:q>=0?(num(r[q])||9):9,when:w>=0?String(r[w]||''):'',val:v>=0?(num(r[v])||0):0})).filter(x=>x.name&&x.toks.length).map((x,_,A)=>cardOwn(x,A))}
 // 이름에 '아직 없음'이 있는 카드: 기록에 그 카드 결제수단이 처음 나타나면 알아서 연결(다른 카드 줄에 안 걸리는 같은 브랜드 신용카드 이름이 하나뿐일 때)하고 '아직 없음'을 뗌
-function cardOwn(c,A){if(!/아직\s*없음/.test(c.name))return c;const XR=exclRules(),pays=[...new Set(rawSpend().filter(x=>!XR.some(r=>ruleHit(r,x))).map(x=>rcPay(x.pay).replace(/ · 알림$/,'').trim()).filter(Boolean))];
+function cardOwn(c,A){if(/해지/.test(c.name))return {...c,closing:true,mon:0,yr:0,val:0,pri:99};if(!/아직\s*없음/.test(c.name))return c;const XR=exclRules(),pays=[...new Set(rawSpend().filter(x=>!XR.some(r=>ruleHit(r,x))).map(x=>rcPay(x.pay).replace(/ · 알림$/,'').trim()).filter(Boolean))];
   const brand=c.name.split(/\s/)[0].replace(/카드$/,''),hit=pays.filter(p=>cardHit(c.toks,p));
   const fresh0=brand.length>=2?pays.filter(p=>p.includes(brand)&&!hit.includes(p)&&!/체크|통장|계좌|은행|예금|이체|송금|페이|머니|포인트|대출/.test(p)&&!A.some(o=>o!==c&&cardHit(o.toks,p))):[],fresh=fresh0.length===1?fresh0:[];
   const linked=hit.concat(fresh);if(!linked.length)return {...c,none:true};
@@ -482,8 +482,8 @@ function renderCardTab(){const box=$('ctab');if(!box)return;
   const S=C.map(c=>({c,s:cardStat(c,all,now)}));
   const bar=(v,t)=>`<div class="cd-bar"><i style="width:${Math.min(100,t?v/t*100:0)}%"></i></div>`;
   // 사용처 추천: 어느 카드로 낼지(조건 카드 실적·카드 있음 여부) + 최근 3달 기록으로 월평균(한 결제는 시트 위쪽 줄 하나에만 셈)
-  const R=placeRows(),met=nm=>{const c=S.find(x=>x.c.name.includes(nm)||nm.includes(cardShort(x.c.name)));if(!c)return null;if(c.c.none)return false;if(!c.c.mon)return null;return c.c.k>1?c.s.cur>=c.c.mon:c.s.prev>=c.c.mon};
-  const cardOf=t=>{t=String(t||'').toLowerCase();return S.find(x=>t.includes(cardKey(x.c.name)))||null};
+  const R=placeRows(),met=nm=>{const c=S.find(x=>x.c.name.includes(nm)||nm.includes(cardShort(x.c.name)));if(!c)return null;if(c.c.none||c.c.closing)return false;if(!c.c.mon)return null;return c.c.k>1?c.s.cur>=c.c.mon:c.s.prev>=c.c.mon};
+  const cardOf=t=>{t=String(t||'').toLowerCase();const L=S.filter(x=>!x.c.closing);return L.find(x=>t.includes(cardShort(x.c.name).toLowerCase()))||L.slice().sort((a,b)=>cardKey(b.c.name).length-cardKey(a.c.name).length).find(x=>t.includes(cardKey(x.c.name)))||null};
   const M3=calN(3,-1),kwHit=(k,x)=>/^분류:/.test(k)?x.cat===k.slice(3):/^결제:/.test(k)?rcPay(x.pay).includes(k.slice(3)):(rcNorm(k).length>=2&&rcNorm(x.memo).includes(rcNorm(k)));
   R.forEach(x=>{const rc=cardOf(x.rec),m=x.cond?met(x.cond):null;x.none=!!(rc&&rc.c.none);x.m=x.none?false:m;x.use=(x.none||m===false)&&x.alt?x.alt:x.rec;x.card=cardOf(x.use);x.avg=0});
   if(M3.length)for(const r of all){if(r.date<M3[0].s||r.date>M3[M3.length-1].e)continue;const x=R.find(x=>x.kw.length&&x.kw.some(k=>kwHit(k,r)));if(x)x.avg+=r.amt/M3.length}
@@ -496,13 +496,13 @@ function renderCardTab(){const box=$('ctab');if(!box)return;
     if(c.none)st='';
     const mine=R.filter(x=>c.none?cardOf(x.rec)?.c===c:x.card?.c===c),gs=[...new Set(mine.map(x=>x.g))],av=mine.reduce((a,x)=>a+x.avg,0);
     const plc=gs.length?`<small class="cd-pl">${c.none?'만들면 쓸 곳':'쓸 곳'}: ${esc(gs.join(' · '))}${av>=5e3?` · 최근 3달 월 약 ${krw(av)}`:''}</small>`:'';
-    return `<li><span class="cd-pn">${c.pri<9?c.pri:'–'}</span><div><b>${esc(c.none?cardShort(c.name):c.name)}</b>${c.none?'<span class="cd-b mut">아직 없음</span>':''}<small>${esc(c.when||'')}</small>${c.none?'<small class="cd-st">카드를 만들면 사용 금액이 자동으로 잡혀요. 그 전엔 대안 카드로</small>':''}${plc}${st?`<small class="cd-st${(c.k>1?s.need||s.nneed:s.need)?' on':''}">${st}</small>`:''}</div></li>`}).join('')+`</ol></section>`;
+    return `<li><span class="cd-pn">${c.pri<9?c.pri:'–'}</span><div><b>${esc(c.none||c.closing?cardShort(c.name):c.name)}</b>${c.none?'<span class="cd-b mut">아직 없음</span>':''}${c.closing?'<span class="cd-b mut">해지 예정</span>':''}<small>${esc(c.when||'')}</small>${c.none?'<small class="cd-st">카드를 만들면 사용 금액이 자동으로 잡혀요. 그 전엔 대안 카드로</small>':''}${plc}${st?`<small class="cd-st${(c.k>1?s.need||s.nneed:s.need)?' on':''}">${st}</small>`:''}</div></li>`}).join('')+`</ol></section>`;
   // ② 카드별 잔여실적
   // 실적 더 채워야 하는 카드 먼저(채우면 받는 혜택 큰 순), 채운 카드·조건 없는 카드는 아래로
   const rem=({c,s})=>!c.mon||c.none?0:(c.k>1?(s.need||s.nneed):s.need);
   const SS=S.slice().sort((a,b)=>(rem(b)>0)-(rem(a)>0)||b.c.val-a.c.val||a.c.pri-b.c.pri);
   h+=`<h2>카드별 잔여실적</h2><p class="note cd-top">${mN(now,0)}월 ${left}일 남음${last?` · ${last.slice(5).replace('-','/')}까지 기록`:''} · 채울 카드 먼저, 혜택 큰 순</p>`+SS.map(({c,s})=>{
-    const badge=c.none?'<span class="cd-b mut">아직 없음</span>':!c.mon?'<span class="cd-b mut">실적 조건 없음</span>':s.need?`<span class="cd-b">${krw(s.need)} 남음</span>`:(c.k>1&&s.nneed)?`<span class="cd-b">다음 기간 ${krw(s.nneed)} 남음</span>`:'<span class="cd-b ok">✓ 달성</span>';
+    const badge=c.closing?'<span class="cd-b mut">해지 예정</span>':c.none?'<span class="cd-b mut">아직 없음</span>':!c.mon?'<span class="cd-b mut">실적 조건 없음</span>':s.need?`<span class="cd-b">${krw(s.need)} 남음</span>`:(c.k>1&&s.nneed)?`<span class="cd-b">다음 기간 ${krw(s.nneed)} 남음</span>`:'<span class="cd-b ok">✓ 달성</span>';
     let body='';
     if(c.none)body=`<p class="cd-s">카드를 만들면 사용 금액이 자동으로 잡혀요. 매달 ${krw(c.mon)}을 채우는 게 목표예요.</p>`;
     else if(c.mon&&c.k>1)body=`<div class="cd-n"><b>${krw(s.cur)}</b><span> / ${krw(c.mon)} · ${s.label} 합산</span></div>${bar(s.cur,c.mon)}
@@ -512,7 +512,7 @@ function renderCardTab(){const box=$('ctab');if(!box)return;
       <p class="cd-s">${s.need?`남은 ${left}일 동안 하루 ${krw(s.need/left)}씩 쓰면 채워요`:`이번 달 목표를 채웠어요 (+${krw(s.cur-c.mon)})`}</p>
       <p class="cd-s">지난달 ${krw(s.prev)} → 이번 달 혜택 ${s.prev>=c.mon?'<b class="cd-ok">받아요</b>':'<b class="cd-no">못 받아요</b>'}</p>`;
     else body=`<div class="cd-n"><b>${krw(s.thisM)}</b><span> 이번 달 사용</span></div>`;
-    return `<section class="card cd"><div class="cd-h"><b>${esc(c.none?cardShort(c.name):c.name)}</b>${badge}</div>${body}
+    return `<section class="card cd"><div class="cd-h"><b>${esc(c.none||c.closing?cardShort(c.name):c.name)}</b>${badge}</div>${body}
       ${c.yr?`<div class="cd-y"><span>올해 ${krw(s.yr)} / ${krw(c.yr)}</span><span>${s.yr>=c.yr?'✓ 달성':krw(c.yr-s.yr)+' 남음'}</span></div>${bar(s.yr,c.yr)}`:''}
       ${c.memo?`<details class="cd-m"><summary>혜택 조건</summary><p>${esc(c.memo)}</p></details>`:''}</section>`}).join('');
   // ③ 사용처별 추천(시트 '사용처 추천'). 조건 칸의 카드가 지난달 실적을 채웠으면 추천, 아니면 '못 채웠으면' 칸
