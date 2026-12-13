@@ -359,12 +359,12 @@ function anStack(n){const M=calN(n),all=spendRows(),order=anOrder(),keys=order.s
     const vv=v.map(a=>Math.max(0,a));return {P,live:P===M[M.length-1],v:vv,tot:vv.reduce((a,b)=>a+b,0)}});
   // 실제로 쓴 분류만
   const use=keys.map((k,i)=>T.some(t=>t.v[i]>0));return {T,keys:keys.filter((k,i)=>use[i]),cols:cols.filter((c,i)=>use[i]),T2:T.map(t=>({...t,v:t.v.filter((a,i)=>use[i])}))}}
-function anStackSvg(S,sel){const T=S.T2,W=360,H=170,pl=4,pr=4,pt=10,pb=20,n=T.length,bw=(W-pl-pr)/n,w=Math.min(46,bw*(n>6?0.58:0.42)),mx=Math.max(...T.map(t=>t.tot),1)*1.05;
+function anStackSvg(S,sel){const T=S.T2,W=360,H=184,pl=4,pr=4,pt=22,pb=20,n=T.length,bw=(W-pl-pr)/n,w=Math.min(46,bw*(n>6?0.58:0.42)),mx=Math.max(...T.map(t=>t.tot),1)*1.05;
   const y=v=>pt+(H-pt-pb)*(1-v/mx),X=i=>pl+i*bw+(bw-w)/2;
   const cum=T.map(t=>{let a=0;return t.v.map(v=>a+=v)});
   let g='';
   T.forEach((t,i)=>{let b=0;const segs=t.v.map((v,k)=>{const y0=y(b),y1=y(b+v);b+=v;return v>0?`<rect x="${X(i)}" y="${y1}" width="${w}" height="${Math.max(0,y0-y1-(k<t.v.length-1?0:0))}" fill="${S.cols[k]}" stroke="var(--card)" stroke-width="1"/>`:''}).join('');
-    g+=`<g class="an-sb${sel===i?' on':''}" data-i="${i}"><rect x="${pl+i*bw}" y="0" width="${bw}" height="${H}" fill="transparent"/>${segs}<text x="${X(i)+w/2}" y="${H-5}" text-anchor="middle">${t.P.e.getMonth()+1}</text></g>`});
+    g+=`<g class="an-sb${sel===i?' on':''}" data-i="${i}"><rect x="${pl+i*bw}" y="0" width="${bw}" height="${H}" fill="transparent"/>${segs}${t.tot>0?`<text class="an-tot${n>6?' sm':''}" x="${X(i)+w/2}" y="${y(t.tot)-5}" text-anchor="middle">${krw(t.tot)}</text>`:''}<text x="${X(i)+w/2}" y="${H-5}" text-anchor="middle">${t.P.e.getMonth()+1}</text></g>`});
   // 점선: 각 분류의 윗경계를 다음 달 막대의 같은 경계로
   let L='';for(let k=0;k<S.keys.length;k++)for(let i=0;i<n-1;i++){L+=`<line x1="${X(i)+w}" y1="${y(cum[i][k])}" x2="${X(i+1)}" y2="${y(cum[i+1][k])}" stroke="${S.cols[k]}" class="an-con"/>`}
   return `<svg class="an-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="월별 분류별 누적 지출">${L}${g}</svg>`}

@@ -361,3 +361,4 @@ nav.bottom a{min-height:48px}nav.bottom a span{font-size:11.5px}
 .rc-note{display:flex;gap:8px;margin-top:12px}
 .rc-note input{flex:1;min-width:0;font:inherit;font-size:15px;padding:11px 12px;border-radius:12px;border:0;background:var(--fill);color:var(--ink)}
 .sl-note{display:block;color:var(--mut);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.an-svg text.an-tot{fill:var(--ink);font-weight:700;font-size:11px}.an-svg text.an-tot.sm{font-size:8.5px}
