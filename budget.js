@@ -1,4 +1,4 @@
-// 가계부: 사용자의 비공개 구글시트(Apps Script 웹앱)를 이 기기에서만 읽는다(쓰기 없음). 지출은 뱅크샐러드 내보내기로 시트에 채운다.
+// 가계부: 사용자의 비공개 구글시트(Apps Script 웹앱)를 이 기기에서만 읽는다(쓰기 없음). 지출은 뱅크샐러드 내보내기 + 폰 결제 알림('알림 지출' 탭)으로 시트에 채운다.
 // 연결 주소·키·받아 둔 데이터는 이 기기 localStorage에만 있다. 공개 저장소에는 가계부 숫자가 없다.
 {
 const $=id=>document.getElementById(id);
@@ -37,7 +37,14 @@ function period(off){
   const sd=startDay(),t=new Date();let y=t.getFullYear(),m=t.getMonth();if(t.getDate()<sd)m--;m+=off;
   const s=new Date(y,m,sd),e=new Date(y,m+1,sd-1);return {s,e,label:sd===1?`${s.getFullYear()}년 ${s.getMonth()+1}월`:`${s.getMonth()+1}/${s.getDate()} ~ ${e.getMonth()+1}/${e.getDate()}`};
 }
-function spendRows(){const t=sheet('지출');if(!t)return [];const di=col(t,/날짜/),ci=col(t,/분류/),ai=col(t,/금액/),mi=col(t,/메모/),pi=col(t,/결제/);
+// 뱅샐(지출 탭) + 폰 알림(알림 지출 탭). 알림은 뱅샐 마지막 날짜 이후 것만, 마지막 날은 같은 금액이 없을 때만 더함
+function spendRows(){const b=bankRows(),last=b.reduce((a,x)=>x.ds>a?x.ds:a,''),t=sheet('알림 지출');if(!t)return b;
+  const di=col(t,/날짜/),ci=col(t,/분류/),ai=col(t,/금액/),mi=col(t,/메모/),pi=col(t,/결제/),ti=col(t,/시각/);
+  const lastAmt=b.filter(x=>x.ds===last).map(x=>x.amt);
+  const L=t.rows.map((r,i)=>({row:1e6+i,date:pd(r[di]),ds:String(r[di]).slice(0,10),cat:String(r[ci]||'미분류'),amt:num(r[ai]),memo:r[mi]??'',pay:(r[pi]?r[pi]+' · ':'')+'알림',live:true,time:String(r[ti]||'')}))
+    .filter(x=>x.date&&!isNaN(x.amt)&&x.ds>=last).filter(x=>{if(x.ds>last)return true;const k=lastAmt.indexOf(x.amt);if(k<0)return true;lastAmt.splice(k,1);return false});
+  return b.concat(L)}
+function bankRows(){const t=sheet('지출');if(!t)return [];const di=col(t,/날짜/),ci=col(t,/분류/),ai=col(t,/금액/),mi=col(t,/메모/),pi=col(t,/결제/);
   return t.rows.map((r,i)=>({row:i+2,date:pd(r[di]),ds:String(r[di]).slice(0,10),cat:String(r[ci]||'기타'),amt:num(r[ai]),memo:r[mi]??'',pay:r[pi]??''})).filter(x=>x.date&&!isNaN(x.amt))}
 function budgets(){const t=sheet('예산');if(!t)return [];const ci=col(t,/분류/),ai=col(t,/예산/);return t.rows.map(r=>({cat:String(r[ci]),amt:num(r[ai])})).filter(x=>x.cat&&!isNaN(x.amt))}
 function fixed(){const t=sheet('고정지출');if(!t)return [];const ni=col(t,/이름/),di=col(t,/일\)?$/),ai=col(t,/금액/),ki=col(t,/구분/),ci=col(t,/계좌/);
@@ -266,7 +273,7 @@ function render(){
   if(M){const ys=M.head.slice(1),cs=['--mut','--l2','--q'];$('bmonthly').innerHTML=`<div class="leg">${ys.map((y,k)=>`<span><i style="background:var(${cs[k%3]})"></i>${esc(y)}</span>`).join('')}</div><div class="chart" id="mc"></div>`;
     bars($('mc'),M.rows.map(r=>String(r[0])),ys.map((y,k)=>({c:cs[k%3],v:M.rows.map(r=>num(r[k+1]))})))}
   else $('bmonthly').innerHTML='';
-  const known=['보유 기록','주식모으기','_월별 계획','예산','지출','고정지출','목표','순자산','월별 생활비','보유','마통','금리특약','계좌','적립 계산','연말정산'];
+  const known=['알림 지출','보유 기록','주식모으기','_월별 계획','예산','지출','고정지출','목표','순자산','월별 생활비','보유','마통','금리특약','계좌','적립 계산','연말정산'];
   $('bextra').innerHTML=(data.sheets||[]).filter(s=>!known.includes(s.name)).map(s=>{const v=(s.values||[]).filter(r=>r.some(c=>c!==''));if(!v.length)return '';
     return `<h2>${esc(s.name)}</h2><div class="scroll"><table><thead><tr>${v[0].map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${v.slice(1).map(r=>`<tr>${v[0].map((_,i)=>`<td>${i&&!isNaN(num(r[i]))?num(r[i]).toLocaleString('ko-KR'):esc(r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}).join('');
   window.renderHome&&renderHome();window.renderHold&&renderHold();
