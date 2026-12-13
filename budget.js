@@ -84,12 +84,12 @@ function savingPlan(){
   let eta=null,free=D.every(x=>!x.used)?ym:null;const path=[];
   for(let i=0;i<600;i++){const m=ymAdd(ym,i),A=planAt(R,m);
     D.forEach(d=>{d.used*=1+(isNaN(d.rate)?0:d.rate)/1200});P*=1+r;
-    let s=A.surplus,l=A.lump;
-    for(const d of D){if(l<=0)break;const p=Math.min(d.used,l);d.used-=p;l-=p}
+    let s=A.surplus,l=A.lump,rep=0;
+    for(const d of D){if(l<=0)break;const p=Math.min(d.used,l);d.used-=p;l-=p;rep+=p}
     if(s<0){let need=-s;for(const d of D.slice().reverse()){const room=(isNaN(d.limit)?0:d.limit)-d.used;const t=Math.min(need,Math.max(0,room));d.used+=t;need-=t}P-=need;s=0}
-    for(const d of D){if(s<=0||d.used<=0)continue;const hi=d.rate>=HUR||d.rate>Math.min(...D.map(x=>x.rate));const p=Math.min(d.used,hi?s:s/2);d.used-=p;s-=p;if(!hi)break}
+    for(const d of D){if(s<=0||d.used<=0)continue;const hi=d.rate>=HUR||d.rate>Math.min(...D.map(x=>x.rate));const p=Math.min(d.used,hi?s:s/2);d.used-=p;s-=p;rep+=p;if(!hi)break}
     P+=s+l;const debt=D.reduce((a,d)=>a+d.used,0);if(!free&&debt<1)free=m;
-    path.push([m,P,debt,s+l]);if(!eta&&!isNaN(goal)&&P>=goal){eta=m;if(m>='2027-12')break}}
+    path.push([m,P,debt,s+l,rep]);if(!eta&&!isNaN(goal)&&P>=goal)eta=m;if(eta&&m>='2028-12')break}
   let need=null,needPure=null,retYM=null;
   if(!isNaN(birth)&&!isNaN(goal)){retYM=`${birth+rAge}-12`;const n=(birth+rAge-new Date().getFullYear())*12+(12-new Date().getMonth());const f=Math.pow(1+r,n);const lumpY=R.filter(x=>x.kind==='목돈'&&/매년/.test(x.rep)&&!x.end&&!isNaN(x.amt)).reduce((s,x)=>s+x.amt,0);needPure=n>0?Math.max(0,(goal-(P0||0)*f)*r/(f-1)):null;need=needPure==null?null:Math.max(0,needPure-lumpY/12)}
   const target=set('목표 월 적립');
@@ -144,8 +144,11 @@ function renderFaq(){
   if(S){const n=S.now;h+=`<section class="card"><h3>이번 달 적립 가능액</h3><div class="ch"><b>${man(S.auto)}</b><span>${n.surplus<0?`매달 ${man(-n.surplus)} 모자라요`:''}</span></div>
    <ul class="list">${S.R.filter(x=>['수입','지출','여유'].includes(x.kind)&&!isNaN(x.amt)&&(!x.start||S.ym>=x.start)&&(!x.end||S.ym<=x.end)).map(x=>`<li><span class="n">${esc(x.name)}</span><span class="r"><b class="${x.kind==='수입'?'up':''}">${x.kind==='수입'?'+':'−'}${man(x.amt)}</b></span></li>`).join('')}</ul>
    <details><summary class="note">생활비 ${man(budgets().reduce((a,x)=>a+x.amt,0)/1e4)} 항목별(1년 평균)</summary><ul class="list">${budgets().map(x=>`<li><span class="n">${esc(x.cat)}</span><span class="r"><b>−${krw(x.amt)}</b></span></li>`).join('')}</ul></details>
-   <h3>2027년 말까지 달마다 남는 돈 (만원)</h3>
-   <div class="scroll"><table class="fc"><thead><tr><th>달</th><th>수입</th><th>생활비·고정</th><th>여유</th><th>목돈</th><th>남는 돈</th><th>적립</th><th>마통 잔액</th></tr></thead><tbody>${S.path.filter(r=>r[0]<='2027-12').map(r=>{const A=planAt(S.R,r[0]);const left=A.surplus+A.lump;return `<tr><td>${r[0].slice(2).replace('-','.')}</td><td>${Math.round(A.inc)}</td><td>−${Math.round(A.exp)}</td><td>−${Math.round(A.slack)}</td><td>${A.lump?'+'+Math.round(A.lump):''}</td><td class="${left<0?'dn':'up'}">${left>=0?'+':''}${Math.round(left)}</td><td>${Math.round(r[3]||0)}</td><td>${Math.round(r[2])}</td></tr>`}).join('')}</tbody></table></div>
+   <h3>2028년 말까지 달마다 갚을 돈·투자할 돈 (만원)</h3>
+   ${(()=>{const rows=S.path.filter(r=>r[0]<='2028-12').map(r=>{const A=planAt(S.R,r[0]);const kind=A.lumps.length?A.lumps.map(x=>x.name.replace(/\(세후\).*/,'')).join('+')+' 달':'일반 달';return {m:r[0],A,kind,rep:r[4]||0,inv:r[3]||0,debt:r[2]}});
+     const grp={};rows.forEach(x=>{const k=x.kind+(x.A.surplus<0?' (적자)':'');(grp[k]=grp[k]||[]).push(x)});
+     return `<ul class="list">${Object.entries(grp).map(([k,v])=>`<li><span class="n">${k}<small>${v.map(x=>x.m.slice(2).replace('-','.')).join(', ')}</small></span><span class="r"><b>상환 ${Math.round(v[0].rep)} · 투자 ${Math.round(v[0].inv)}</b><small>첫 달 기준</small></span></li>`).join('')}</ul>
+     <div class="scroll"><table class="fc"><thead><tr><th>달</th><th>종류</th><th>남는 돈</th><th>목돈</th><th>마통 상환</th><th>투자</th><th>마통 잔액</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${x.m.slice(2).replace('-','.')}</td><td>${x.kind.replace(' 달','')}</td><td class="${x.A.surplus<0?'dn':''}">${x.A.surplus>=0?'+':''}${Math.round(x.A.surplus)}</td><td>${x.A.lump?'+'+Math.round(x.A.lump):''}</td><td>${x.rep?Math.round(x.rep):''}</td><td>${x.inv?Math.round(x.inv):''}</td><td>${Math.round(x.debt)}</td></tr>`).join('')}</tbody></table></div>`})()}
    <p class="note">남는 돈 = 수입 − 생활비(항목별 1년 평균) − 대출·할부·관리비·보험 − 여유 30만 + 목돈. 남으면 마통 규칙대로 갚고 나머지를 적립, 모자라면 마통이 늘어나요.</p>
    <p class="note">적립 계산 탭에서 고쳐요. 모자라는 달은 마통이 늘어나는 걸로, 목돈(PI·PS)은 마통부터 갚는 걸로 계산해요.</p></section>`}
   box.innerHTML=h;
