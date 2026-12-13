@@ -113,14 +113,22 @@ function status(){
   const up=D.meta.updated?new Date(D.meta.updated).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
   $('nowd').textContent=`${d} 종가 기준 · 매일 아침 7시 자동 갱신${up?` (마지막 ${up})`:''}`;
   const b=document.createElement('b');b.textContent=S.name;b.style.background=css(cv[k]);
-  $('pick').innerHTML='<span>이번 달 적립 종목</span>';$('pick').appendChild(b);
+  $('pick').innerHTML='<span>지금 기준 살 종목</span>';$('pick').appendChild(b);
   const sm=document.createElement('small');sm.textContent=`다음 적립일 ${S.next} · 그 전날 종가로 다시 판단`;$('pick').appendChild(sm);
   // 신호가 바뀌는 가격
   const lines=[];
-  if(k==='Q')lines.push(`QQQ가 <b>$${m2.toFixed(2)}</b>(${g(m2,px)}) 아래로 내려가면 QLD로 바뀌어요.`);
-  if(k==='L2'){lines.push(`QQQ가 <b>$${m2.toFixed(2)}</b>(${g(m2,px)}) 위로 올라가면 QQQ로 바뀌어요.`);lines.push(`<b>$${m1.toFixed(2)}</b>(${g(m1,px)}) 아래로 내려가면 TQQQ로 바뀌어요.`)}
-  if(k==='L3')lines.push(`QQQ가 <b>$${m1.toFixed(2)}</b>(${g(m1,px)}) 위로 올라가면 QLD로 바뀌어요.`);
-  lines.push(d===athd?`오늘이 종가 신고가예요. 전략대로면 QLD·TQQQ를 전부 QQQ로 바꾸는 날이에요.`:`신고가 $${ath.toFixed(2)}(${athd})까지 ${g(ath,px)} 남았어요. 넘는 날 QLD·TQQQ를 전부 QQQ로 바꿔요.`);
+  // 이 줄들은 '다음 적립 때 살 종목'만 바꿈. 가진 종목은 신고가 날에만 QQQ로 옮김
+  // 종목: 종가 ≥ 200일선 QQQ, 1000일선 ≤ 종가 < 200일선 QLD, 종가 < 1000일선 TQQQ (200일선이 1000일선 아래면 QLD 구간 없음)
+  const gp=(a,b)=>{const v=(a/b-1)*100;return (v>0?'+':'')+v.toFixed(1)+'%'};
+  const pq=(nm,v,t)=>`다음 적립일 전날 QQQ 종가가 ${nm} <b>$${v.toFixed(2)}</b>(지금보다 ${gp(v,px)}) ${t}`;
+  const below2=m2>m1?'QLD':'TQQQ';
+  if(k==='Q')lines.push(pq('200일선',m2,`아래면 그 달에는 <b>${below2}</b>를 사요.`));
+  else{lines.push(pq('200일선',m2,'위면 그 달에는 <b>QQQ</b>를 사요.'));
+    if(k==='L2')lines.push(pq('1000일선',m1,'아래면 그 달에는 <b>TQQQ</b>를 사요.'));
+    if(k==='L3'&&m1<m2)lines.push(pq('1000일선',m1,'위면 그 달에는 <b>QLD</b>를 사요.'))}
+  lines.push('살 종목이 바뀌어도 이미 가진 종목은 팔지 않고 그대로 둬요.');
+  lines.push(d===athd?`${d} QQQ 종가가 신고가예요. 전략대로면 가진 QLD·TQQQ를 전부 팔아서 QQQ로 옮길 때예요.`:`가진 QLD·TQQQ를 파는 때는 QQQ 종가가 신고가(${athd}, $${ath.toFixed(2)})를 넘는 날 하나뿐이에요. 그날 전부 팔아서 QQQ로 옮겨요. 지금 신고가까지 ${g(ath,px)} 남았어요.`);
+  lines.push('200일선·1000일선은 매일 조금씩 움직여서 위 가격도 적립일까지 조금 바뀌어요.');
   $('nowl').innerHTML=lines.map(t=>`<li>${t}</li>`).join('');
   const C=[[px>=m2,'QQQ ≥ 200일선',`QQQ $${px.toFixed(2)} · 200일선 $${m2.toFixed(2)} · ${g(px,m2)}`],
    [px<m2&&px>=m1,'1000일선 ≤ QQQ &lt; 200일선',`200일선 대비 ${g(px,m2)} · 1000일선 대비 ${g(px,m1)}`],
@@ -174,7 +182,7 @@ function run(){
   const m=D.meta;
   $('asm').innerHTML=[
    `시세: 야후 파이낸스 일별 종가, ${m.last}까지. 수익률은 배당 재투자를 반영한 수정주가 기준이고, 신호(이평선·신고가)는 QQQ 종가로 판단해요.`,
-   `매달 첫 거래일에 전날 종가 기준 신호로 종목을 고르고 그날 종가에 사요. 신고가는 종가 기준으로 매일 확인해 그날 종가에 바꿔요.`,
+   `매달 첫 거래일에 전날 종가 기준 신호로 종목을 고르고 그날 종가에 사요. 이미 산 종목은 팔지 않고 두다가, QQQ 종가가 신고가인 날에만 가진 QLD·TQQQ를 전부 팔아 그날 종가에 QQQ로 옮겨요.`,
    `이 기간 매수 횟수: QQQ ${r.buys.Q}번, QLD ${r.buys.L2}번, TQQQ ${r.buys.L3}번.`,
    `실제 ETF가 없던 기간은 QQQ 하루 수익률에 배수를 곱하고 연 ${(m.drag2*100).toFixed(1)}%(2배)·${(m.drag3*100).toFixed(1)}%(3배)를 빼서 만들었어요. 이 차감률은 실제 QLD(${m.qld_real_from}~)·TQQQ(${m.tqqq_real_from}~)와 누적 수익이 맞도록 맞춘 값이에요. 2000년대 초는 금리가 높아 실제 비용이 더 컸을 수 있어서, 2010년 이전 시작 결과는 전략에 다소 유리하게 나와요.`,
    `QQQ 상장(${m.qqq_real_from}) 전 이평선은 나스닥100 지수로 이어 붙여 계산했어요.`,

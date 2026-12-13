@@ -198,7 +198,7 @@ def main(path):
     if prev.get("signal") and prev["signal"] != signal:
         alert.append(f"살 종목이 {prev['signal']} → {signal}로 바뀌었어요 ({last[0]} 종가 ${last[1]:.2f}, 200일선 ${last[2]:.2f}, 1000일선 ${last[3]:.2f}).")
     if ath_d == last[0] and prev.get("ath_date") != last[0]:
-        alert.append(f"QQQ 종가 신고가예요 ({last[0]} ${last[1]:.2f}). 전략대로면 QLD·TQQQ를 전부 QQQ로 바꿀 날이에요.")
+        alert.append(f"QQQ 종가 신고가예요 ({last[0]} ${last[1]:.2f}). 전략대로면 가진 QLD·TQQQ를 전부 팔아서 QQQ로 옮길 날이에요.")
     zn = {"above": "120주선 위(대기)", "between": "120주선 아래(매수 구간)", "below": "200주선 아래(강한 매수 구간)"}
     if qw and prev.get("qldw_zone") and prev["qldw_zone"] != qw["zone"]:
         alert.append(f"QLD 주봉이 {zn[prev['qldw_zone']]} → {zn[qw['zone']]}로 바뀌었어요 (QLD ${qw['close']:.2f}, 120주선 ${qw['ma120']:.2f}, 200주선 ${qw['ma200']:.2f}).")
