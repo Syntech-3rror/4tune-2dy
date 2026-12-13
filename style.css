@@ -271,3 +271,14 @@ input,select{border:0;background:var(--fill);border-radius:12px}
 #theme button[aria-checked=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .setf label{display:block;font-size:14px;color:var(--mut);margin:0 0 12px}.setf input{display:block;width:100%;margin-top:6px;box-sizing:border-box}
 .keyrow{display:flex;gap:8px;align-items:center;margin-top:6px}.keyrow input{margin-top:0!important;flex:1}.keyrow .btn{flex:none}
+
+/* 카드 실적 */
+#bcard .cd{margin-bottom:10px}.cd-top{margin:0 0 8px}
+.cd-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.cd-h b{font-size:16px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cd-b{flex:none;font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;background:color-mix(in srgb,var(--q) 14%,transparent);color:var(--q)}
+.cd-b.ok{background:var(--fill);color:var(--ink)}.cd-b.mut{background:var(--fill);color:var(--mut);font-weight:600}
+.cd-n b{font-size:22px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.cd-n span{color:var(--mut);font-size:14px}
+.cd-bar{height:8px;border-radius:4px;background:var(--fill);overflow:hidden;margin:8px 0}.cd-bar i{display:block;height:100%;border-radius:4px;background:var(--q)}
+.cd-s{margin:4px 0 0;font-size:13px;color:var(--mut)}.cd-ok{color:var(--ink)}.cd-no{color:var(--warn)}
+.cd-y{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-top:12px}.cd-y+.cd-bar{height:5px;margin-top:6px}
+.cd-m summary{cursor:pointer;font-size:13px;color:var(--mut);margin-top:8px}.cd-m p{font-size:13px;color:var(--mut);margin:6px 0 0;line-height:1.5}

@@ -276,6 +276,29 @@ function anFixed(D){
 function anRank(D){const g={};for(const x of D.sp){const k=anNorm(x.memo)||x.cat;const o=g[k]=g[k]||{names:{},cat:x.cat,tot:0,n:0,rows:[]};o.names[x.memo||x.cat]=(o.names[x.memo||x.cat]||0)+1;o.tot+=x.amt;if(x.amt>0)o.n++;o.rows.push(x)}
   const tot=D.sp.reduce((a,x)=>a+x.amt,0);
   return {tot,list:Object.entries(g).map(([k,o])=>({k,name:Object.keys(o.names).sort((a,b)=>o.names[b]-o.names[a])[0],...o})).filter(o=>o.tot>0).sort((a,b)=>b.tot-a.tot).slice(0,10)}}
+
+// ── 카드 실적(시트 '카드 실적' 탭): 달력 기준 이번 달 채운 금액, 남은 금액, 지난달 충족 여부, 연 목표 ──
+function cardRows(){const t=sheet('카드 실적');if(!t)return [];const n=col(t,/카드/),p=col(t,/결제/),m=col(t,/월 목표/),y=col(t,/연 목표/),o=col(t,/메모/);
+  return t.rows.map(r=>({name:String(r[n]||'').trim(),toks:String(r[p]||'').split(',').map(x=>x.trim()).filter(Boolean),mon:num(r[m])||0,yr:num(r[y])||0,memo:String(r[o]||'')})).filter(x=>x.name&&x.toks.length)}
+const cardHit=(c,pay)=>{pay=String(pay||'').replace(/ · 알림$/,'').trim();return c.toks.some(t=>t[0]==='='?pay===t.slice(1):pay.includes(t))};
+function renderCards(){const box=$('bcard');if(!box)return;const C=cardRows();
+  if(!C.length){box.innerHTML='<p class="note">시트 \'카드 실적\' 탭에 카드와 목표 금액을 적으면 보여요.</p>';return}
+  const all=spendRows(),now=new Date(),y=now.getFullYear(),m=now.getMonth();
+  const ms=new Date(y,m,1),me=new Date(y,m+1,0,23,59),ps=new Date(y,m-1,1),pe=new Date(y,m,0,23,59),ys=new Date(y,0,1);
+  const left=me.getDate()-now.getDate()+1,last=all.reduce((a,x)=>x.ds>a?x.ds:a,'');
+  const sum=(c,s,e)=>all.filter(x=>x.date>=s&&x.date<=e&&cardHit(c,x.pay)).reduce((a,x)=>a+x.amt,0);
+  const bar=(v,t)=>`<div class="cd-bar"><i style="width:${Math.min(100,t?v/t*100:0)}%"></i></div>`;
+  box.innerHTML=`<p class="note cd-top">${m+1}월 1일~말일 기준 · ${last?last.slice(5).replace('-','/')+'까지 기록':''} · ${left}일 남음</p>`+C.map(c=>{
+    const cur=sum(c,ms,me),prev=sum(c,ps,pe),yr=c.yr?sum(c,ys,me):0,need=Math.max(0,c.mon-cur);
+    const badge=!c.mon?'<span class="cd-b mut">실적 조건 없음</span>':need?`<span class="cd-b">${krw(need)} 남음</span>`:'<span class="cd-b ok">✓ 달성</span>';
+    return `<section class="card cd"><div class="cd-h"><b>${esc(c.name)}</b>${badge}</div>
+      ${c.mon?`<div class="cd-n"><b>${krw(cur)}</b><span> / ${krw(c.mon)}</span></div>${bar(cur,c.mon)}
+        <p class="cd-s">${need?`남은 ${left}일 동안 하루 ${krw(need/left)}씩 쓰면 채워요`:`이번 달 목표를 채웠어요 (+${krw(cur-c.mon)})`}</p>
+        <p class="cd-s">지난달 ${krw(prev)} → 이번 달 혜택 ${prev>=c.mon?'<b class="cd-ok">받아요</b>':'<b class="cd-no">못 받아요</b>'}</p>`
+       :`<div class="cd-n"><b>${krw(cur)}</b><span> 이번 달 사용</span></div>`}
+      ${c.yr?`<div class="cd-y"><span>올해 ${krw(yr)} / ${krw(c.yr)}</span><span>${yr>=c.yr?'✓ 달성':krw(c.yr-yr)+' 남음'}</span></div>${bar(yr,c.yr)}`:''}
+      ${c.memo?`<details class="cd-m"><summary>혜택 조건</summary><p>${esc(c.memo)}</p></details>`:''}</section>`}).join('')+
+    `<p class="note">뱅샐 지출 기록과 폰 결제 알림으로 계산해요. 무이자할부, 상품권처럼 카드사가 실적에서 빼는 결제는 여기서 못 빼요. 알림에 '하나카드'처럼 카드 이름이 안 나오면 어느 카드인지 몰라서 뱅샐 내보내기 뒤에 더해져요.</p>`}
 function renderAnalysis(){const box=$('ban');if(!box)return;const D=anData();
   const seg=`<div class="an-seg" role="tablist">${['비중 · 추이','고정·변동 · 순위'].map((t,i)=>`<button role="tab" aria-selected="${AN.view===i}" data-v="${i}">${['①','②'][i]} ${t}</button>`).join('')}</div>
    <div class="an-rng">${['이번 달','지난 3개월','지난 12개월'].map((t,i)=>`<button class="${AN.range===i?'on':''}" data-r="${i}">${t}</button>`).join('')}</div>`;
@@ -309,6 +332,7 @@ function render(){
   if(!data){$('bview').hidden=true;window.renderHome&&renderHome();return}
   $('bview').hidden=false;
   try{renderAnalysis()}catch(e){console.error(e)}
+  try{renderCards()}catch(e){console.error(e)}
   try{renderFaq()}catch(e){console.error(e)}
   try{renderTax()}catch(e){console.error(e)}
   try{window.renderDca&&renderDca()}catch(e){console.error(e)}
@@ -347,7 +371,7 @@ function render(){
   if(M){const ys=M.head.slice(1),cs=['--mut','--l2','--q'];$('bmonthly').innerHTML=`<div class="leg">${ys.map((y,k)=>`<span><i style="background:var(${cs[k%3]})"></i>${esc(y)}</span>`).join('')}</div><div class="chart" id="mc"></div>`;
     bars($('mc'),M.rows.map(r=>String(r[0])),ys.map((y,k)=>({c:cs[k%3],v:M.rows.map(r=>num(r[k+1]))})))}
   else $('bmonthly').innerHTML='';
-  const known=['알림 지출','보유 기록','주식모으기','_월별 계획','예산','지출','고정지출','목표','순자산','월별 생활비','보유','마통','금리특약','계좌','적립 계산','연말정산'];
+  const known=['카드 실적','알림 지출','보유 기록','주식모으기','_월별 계획','예산','지출','고정지출','목표','순자산','월별 생활비','보유','마통','금리특약','계좌','적립 계산','연말정산'];
   $('bextra').innerHTML=(data.sheets||[]).filter(s=>!known.includes(s.name)).map(s=>{const v=(s.values||[]).filter(r=>r.some(c=>c!==''));if(!v.length)return '';
     return `<h2>${esc(s.name)}</h2><div class="scroll"><table><thead><tr>${v[0].map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${v.slice(1).map(r=>`<tr>${v[0].map((_,i)=>`<td>${i&&!isNaN(num(r[i]))?num(r[i]).toLocaleString('ko-KR'):esc(r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}).join('');
   window.renderHome&&renderHome();window.renderHold&&renderHold();
