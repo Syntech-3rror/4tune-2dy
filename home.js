@@ -30,7 +30,7 @@ window.renderHome=()=>{
   const KD=window.stackPlan&&stackPlan(),DA2=window.dcaAdvice&&dcaAdvice(),q=window.MARKET?.quotes||{};
   if(KD){const day=KD.list.filter(x=>x.cycle==='매일').reduce((s,x)=>s+x.each,0);$('h-dca').hidden=false;
     $('h-dca').innerHTML=`<span class="lbl">주식모으기${KD.est?' (추정)':''}</span><b class="num">하루 ${day.toLocaleString('ko-KR')}원</b><small>월 약 ${Math.round(KD.month/1e4)}만 · ${KD.list.length}종목</small>
-     <div class="dchips">${KD.list.map(x=>{const c=q[x.sym]?.chg;return `<span class="dchip"><b>${esc(x.sym)}</b> ${x.cycle==='매일'?'':x.cycle+' '}${(x.each/1e4).toFixed(x.each%10000?1:0)}만${c!=null?` <i class="${pcls(c)}">${pc(c)}</i>`:''}</span>`}).join('')}</div>
+     <div class="dchips">${KD.list.map(x=>{return `<span class="dchip"><b>${esc(x.sym)}</b> ${x.cycle==='매일'?'':x.cycle+' '}${(x.each/1e4).toFixed(x.each%10000?1:0)}만</span>`}).join('')}</div>
      ${DA2&&DA2.out.length?`<small class="dadv">${esc(DA2.out[DA2.out.length>1&&DA2.out[0].k==='swap'?0:0].t)}</small>`:''}`}
   const B=window.budgetSummary&&budgetSummary();
   const CK=window.numChecks&&numChecks(),cw=CK?CK.filter(x=>x.lvl==='warn'):[];$('h-chk').hidden=!cw.length;
@@ -72,7 +72,7 @@ window.renderHold=()=>{
   const H=window.holdings&&holdings(),K=window.fmtKRW;if(!H||!H.items.length)return;
   const q=window.MARKET?.quotes||{};
   $('hold').innerHTML=`<div class="figs"><div class="fig key"><span>평가액 합계</span><b>${K(H.total)}</b><small>${H.cost?`산 돈 ${K(H.cost)} 대비 <i class="${pcls(H.costV/H.cost-1)}">${pc(H.costV/H.cost-1)}</i>`:''}${H.fx?` · 환율 ${H.fx.toFixed(0)}원`:''}</small></div></div>
-  <ul class="list">${H.items.map(x=>`<li><span class="n">${esc(x.name)}<small>${esc(x.acct)}${x.live?' · 오늘 시세':' · 시트 평가액'}</small></span><span class="r"><b>${K(x.v)}</b>${(()=>{const r=x.chg!=null?x.chg:(!isNaN(x.cost)&&x.cost?x.v/x.cost-1:null);return r==null?'':`<small class="${pcls(r)}">${pc(r)}${x.chg!=null?' 오늘':''}</small>`})()}</span></li>`).join('')}</ul>
+  <ul class="list">${H.items.map(x=>`<li><span class="n">${esc(x.name)}<small>${esc(x.acct)}${x.live?' · 시세 반영':' · 시트 평가액'}</small></span><span class="r"><b>${K(x.v)}</b>${(()=>{if(isNaN(x.cost)||!x.cost)return '';const g=x.v-x.cost,r=x.v/x.cost-1;return `<small class="${pcls(g)}">${g>=0?'+':'-'}${K(Math.abs(g))} (${pc(r)})</small>`})()}</span></li>`).join('')}</ul>
   <p class="note">시트 '보유' 탭에 수량을 넣으면 매일 아침 시세로 다시 계산해요. 지원: ${Object.keys(q).filter(k=>k!=='KRW=X').map(k=>k.replace('-USD','')).join(', ')}</p>`;
 };
 addEventListener('load',()=>{window.renderHome();window.renderHold()});
