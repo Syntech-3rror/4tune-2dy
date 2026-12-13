@@ -90,9 +90,9 @@ function savingPlan(){
     for(const d of D){if(s<=0||d.used<=0)continue;const hi=d.rate>=HUR||d.rate>Math.min(...D.map(x=>x.rate));const p=Math.min(d.used,hi?s:s/2);d.used-=p;s-=p;if(!hi)break}
     P+=s+l;const debt=D.reduce((a,d)=>a+d.used,0);if(!free&&debt<1)free=m;
     path.push([m,P,debt,s+l]);if(!eta&&!isNaN(goal)&&P>=goal){eta=m;if(m>='2027-12')break}}
-  let need=null,retYM=null;
-  if(!isNaN(birth)&&!isNaN(goal)){retYM=`${birth+rAge}-12`;const n=(birth+rAge-new Date().getFullYear())*12+(12-new Date().getMonth());const f=Math.pow(1+r,n);need=n>0?Math.max(0,(goal-(P0||0)*f)*r/(f-1)):null}
-  return {R,ym,now,auto,ret,birth,rAge,goal,P0,eta,free,path,need,retYM,next12:Array.from({length:12},(_,i)=>{const m=ymAdd(ym,i),A=planAt(R,m);return [m,A.surplus,A.lump]})};
+  let need=null,needPure=null,retYM=null;
+  if(!isNaN(birth)&&!isNaN(goal)){retYM=`${birth+rAge}-12`;const n=(birth+rAge-new Date().getFullYear())*12+(12-new Date().getMonth());const f=Math.pow(1+r,n);const lumpY=R.filter(x=>x.kind==='목돈'&&/매년/.test(x.rep)&&!x.end&&!isNaN(x.amt)).reduce((s,x)=>s+x.amt,0);needPure=n>0?Math.max(0,(goal-(P0||0)*f)*r/(f-1)):null;need=needPure==null?null:Math.max(0,needPure-lumpY/12)}
+  return {R,ym,now,auto,ret,birth,rAge,goal,P0,eta,free,path,need,needPure,retYM,next12:Array.from({length:12},(_,i)=>{const m=ymAdd(ym,i),A=planAt(R,m);return [m,A.surplus,A.lump]})};
 }
 window.savingPlan=()=>data&&savingPlan();
 

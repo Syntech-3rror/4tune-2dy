@@ -56,7 +56,7 @@ window.renderRetire=()=>{
   box.innerHTML=`<div class="ch"><b>금융자산 ${M(P)}</b><span>목표 ${M(S.goal)}</span></div>${window.barHTML(p)}
    <p><b>${(p*100).toFixed(1)}%</b> 왔어요. 이번 달 적립 가능액은 <b>${M(S.auto)}</b>${S.now.surplus<0?`(매달 ${M(-S.now.surplus)} 모자람)`:''}이에요.</p>
    <p>지금 계획(적립 계산 탭)대로면 ${S.free?`마통은 <b>${ymTxt(S.free)}</b>에 다 갚고, `:''}15억엔 ${S.eta?`<b>${ymTxt(S.eta)}</b>(${yrs(S.eta)})`:'50년 안에 못'} 닿아요. 연 ${S.ret}% 가정.</p>
-   <p class="note">${S.need!=null?`${S.birth+S.rAge}년(${S.rAge}세) 은퇴까지 닿으려면 지금부터 매달 ${M(S.need)}씩 필요해요.`:`적립 계산 탭에 출생연도를 넣으면 ${S.rAge}세 은퇴까지 매달 얼마가 필요한지 보여 드려요.`} 남는 돈은 매달 여유분을 뺀 금액이고, 목돈(PI·PS)은 마통부터 갚는 걸로 쳐요.</p>`;
+   <p class="note">${S.need!=null?`${S.birth+S.rAge}년(${S.rAge}세) 은퇴까지 닿으려면 매년 PI·PS를 다 투자한다고 치고 매달 ${M(S.need)}씩 더 필요해요(PI·PS 없이 적립만이면 ${M(S.needPure)}).`:`적립 계산 탭에 출생연도를 넣으면 ${S.rAge}세 은퇴까지 매달 얼마가 필요한지 보여 드려요.`} 남는 돈은 매달 여유분을 뺀 금액이고, 목돈(PI·PS)은 마통부터 갚는 걸로 쳐요.</p>`;
 };
 
 window.renderHold=()=>{
