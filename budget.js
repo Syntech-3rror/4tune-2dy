@@ -69,11 +69,23 @@ function openRecat(x){if(typeof x==='number')x=spendRows()[x];if(!x)return;const
    <div class="rc-grid">${allCats().map(c=>`<button data-c="${esc(c)}" class="${c===x.cat?'on':''}">${esc(c)}</button>`).join('')}</div>
    <div class="rc-f">${x.recat?`<button class="btn ghost" id="rcreset">원래대로(${esc(x.cat0)})</button>`:''}<button class="btn ghost" id="rcclose">닫기</button></div></div>`;
   box.hidden=false;document.body.classList.add('rc-open');
-  const close=()=>{box.hidden=true;document.body.classList.remove('rc-open')};
+  // 뒤로 가기 = 창만 닫기: 열 때 기록을 하나 쌓고, 닫을 때 그 기록을 지움
+  if(!(history.state&&history.state.rc))history.pushState({rc:1},'');
+  const shut=()=>{box.hidden=true;document.body.classList.remove('rc-open')};
+  const close=()=>{shut();if(history.state&&history.state.rc)history.back()};
+  window.__rcShut=shut;
+  // 위쪽(손잡이·제목)을 잡고 아래로 끌면 닫힘
+  const pane=box.querySelector('.rc-in');let y0=null,dy=0;
+  box.querySelectorAll('.rc-grab,.rc-h').forEach(el=>{
+    el.addEventListener('touchstart',e=>{y0=e.touches[0].clientY;dy=0;pane.style.transition='none'},{passive:true});
+    el.addEventListener('touchmove',e=>{if(y0==null)return;dy=Math.max(0,e.touches[0].clientY-y0);pane.style.transform=`translateY(${dy}px)`;e.preventDefault()},{passive:false});
+    el.addEventListener('touchend',()=>{if(y0==null)return;y0=null;pane.style.transition='transform .18s ease-out';
+      if(dy>80){pane.style.transform='translateY(100%)';setTimeout(()=>{pane.style.transform='';close()},170)}else pane.style.transform=''})});
   box.onclick=e=>{if(e.target===box)close()};$('rcclose').onclick=close;
   box.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const all=$('rcall')?.checked;close();if(b.dataset.c!==x.cat||all)recat(x,b.dataset.c,all?'shop':'one')});
   if($('rcreset'))$('rcreset').onclick=()=>{close();recat(x,RESET,'one');if(rcNorm(x.memo))recat(x,RESET,'shop')}}
 window.openRecat=openRecat;
+window.addEventListener('popstate',()=>{const b=$('rcsheet');if(b&&!b.hidden&&window.__rcShut)window.__rcShut()});
 // ── 사용내역 목록 화면(#spend) ──
 const SL={q:'',cat:'',m:'',n:150};
 window.renderSpendList=()=>{const box=$('slist');if(!box||$('tab-spend').hidden)return;
