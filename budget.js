@@ -332,11 +332,18 @@ const PAL=['#257de0','#f47230','#00b894','#f2a600','#ee7fac','#008a17','#6a4ce2'
 const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
 const anNorm=t=>String(t||'').replace(/\(주\)|㈜|주식회사|\(.*?\)|\s|[^가-힣A-Za-z0-9]/g,'').toLowerCase();
 function anMonths(n,off=0){const o=[];for(let i=n-1;i>=0;i--)o.push(period(off-i));return o}
-function anRecurring(all,off=0){ // 기준 기간(off) 앞 6개 기간 중 4번 이상, 금액이 비슷하게 나간 가맹점 = 반복 결제
-  const M=anMonths(7,off).slice(0,6),g={};
-  for(const x of all){const k=anNorm(x.memo);if(!k)continue;const mi=M.findIndex(P=>x.date>=P.s&&x.date<=P.e);if(mi<0)continue;const o=(g[k]=g[k]||{name:String(x.memo),cat:x.cat,m:Array(6).fill(0),c:Array(6).fill(0)});o.m[mi]+=x.amt;if(x.amt>0)o.c[mi]++}
+// 반복 결제 찾기: 기준 기간(off) 앞 6개 기간 중 4번 이상, 금액이 비슷하게 나간 가맹점.
+// 같은 가게에 할부가 여러 건 겹치면 가게 합계로는 안 잡히므로, 같은 금액이 한 달 한 번씩 4달 이상 나간 것(할부 회차)을 '가게#금액'으로 따로 잡음
+const recKeyAmt=x=>anNorm(x.memo)+'#'+Math.round(x.amt);
+const recIn=(set,x)=>{const k=anNorm(x.memo);if(!k)return null;if(set.has(k))return k;const a=recKeyAmt(x);return set.has(a)?a:null};
+const recOf=(x,k)=>k.includes('#')?recKeyAmt(x)===k:anNorm(x.memo)===k;
+function anRecurring(all,off=0){
+  const M=anMonths(7,off).slice(0,6),g={},ga={};
+  for(const x of all){const k=anNorm(x.memo);if(!k)continue;const mi=M.findIndex(P=>x.date>=P.s&&x.date<=P.e);if(mi<0)continue;const o=(g[k]=g[k]||{name:String(x.memo),cat:x.cat,m:Array(6).fill(0),c:Array(6).fill(0)});o.m[mi]+=x.amt;if(x.amt>0)o.c[mi]++;
+    if(x.amt>=5000){const a=recKeyAmt(x),q=(ga[a]=ga[a]||{k,name:String(x.memo),cat:x.cat,m:Array(6).fill(0),c:Array(6).fill(0)});q.m[mi]+=x.amt;q.c[mi]++}}
   const out={};for(const k in g){if(Math.max(...g[k].c)>2)continue; // 한 달에 3번 넘게 결제한 곳은 자주 가는 가게지 반복 결제가 아님
     const v=g[k].m.filter(a=>a>0);if(v.length<4)continue;const sv=v.slice().sort((a,b)=>a-b),med=sv[sv.length>>1];if(sv[sv.length-1]/sv[0]>1.6||med<5000)continue;out[k]={...g[k],amt:med}}
+  for(const a in ga){const q=ga[a];if(out[q.k])continue;if(Math.max(...q.c)>1||q.c.filter(n=>n>0).length<4)continue;out[a]={name:q.name,cat:q.cat,m:q.m,amt:+a.split('#').pop(),inst:true}}
   return out}
 // 분석 기간도 설정의 '한 달 시작일'을 따름
 function calP(off){return period(off)}
@@ -385,20 +392,20 @@ function anFixed(D){
   if(pr)for(const x of pr)if(x.kind==='지출'&&!/생활비|대출/.test(x.name)&&!isNaN(x.amt)&&(!x.start||ym>=x.start)&&(!x.end||ym<=x.end))fx.push({name:x.name,amt:x.amt*1e4,sub:'적립 계산 탭'});
   // 고정비 목록은 지금도 이어지는 반복 결제만(끝난 할부 빠짐). 변동비에선 예전 반복 결제(끝난 할부 포함)도 빼서 이중으로 안 셈
   const rec=recActive(D.all,period(0),0),rk=new Set(Object.keys(rec)),rkAll=new Set(Object.keys(anRecurring(D.all)));
-  for(const k of rk)fx.push({name:rec[k].name,amt:rec[k].amt,sub:`${rec[k].cat} · 매달 반복 결제(지출 기록에서 찾음)`});
-  if(D.n>1||D.off<0)return anFixedAvg(D,fx.filter(f=>!/적립 계산|반복 결제/.test(f.sub)),pr);
+  for(const k of rk)fx.push({name:rec[k].name,amt:rec[k].amt,sub:`${rec[k].cat} · ${rec[k].inst?'매달 같은 금액(할부·구독)':'매달 반복 결제'}(지출 기록에서 찾음)`});
+  if(D.n>1||D.off<0)return anFixedAvg(D,fx.filter(f=>!/적립 계산|반복 결제|같은 금액|지출 기록/.test(f.sub)),pr);
   fx.sort((a,b)=>b.amt-a.amt);
-  const kw=fixedKw(),varSp=D.avgSp.filter(x=>!rk.has(anNorm(x.memo))&&!isFixedRow(x,kw)&&!(D.n>1&&rkAll.has(anNorm(x.memo)))),vby={};for(const x of varSp)vby[x.cat]=(vby[x.cat]||0)+x.amt/D.div;
+  const kw=fixedKw(),varSp=D.avgSp.filter(x=>!recIn(rk,x)&&!isFixedRow(x,kw)&&!(D.n>1&&recIn(rkAll,x))),vby={};for(const x of varSp)vby[x.cat]=(vby[x.cat]||0)+x.amt/D.div;
   return {fx,fixTot:fx.reduce((a,f)=>a+f.amt,0),vars:Object.entries(vby).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]),varTot:Object.values(vby).reduce((a,v)=>a+v,0)}}
 // 3·12개월: 그 기간에 실제로 나간 고정비 ÷ 개월 수(월평균). 끝난 할부도 그 기간에 나갔으면 포함, 항목마다 나간 횟수 표시
 function anFixedAvg(D,base,pr){const n=D.n,yms=D.M.map(P=>ymOf(P.e)),fx=[];
   for(const f of base)fx.push({...f,amt:f.amt,sub:`${f.sub} · 매달`});
   if(pr)for(const x of pr){if(x.kind!=='지출'||/생활비|대출/.test(x.name)||isNaN(x.amt))continue;const c=yms.filter(m=>(!x.start||m>=x.start)&&(!x.end||m<=x.end)).length;if(c)fx.push({name:x.name,amt:x.amt*1e4*c/n,sub:`적립 계산 탭 · ${n}달 중 ${c}달`})}
   const o0=D.off||0,rkAll=new Set([...Object.keys(anRecurring(D.all,o0)),...(o0<0?Object.keys(anRecurring(D.all,o0+1)):[]),...(n>6?[1,2,3,4,5,6].flatMap(k=>Object.keys(anRecurring(D.all,o0-k))):[])]),g={};
-  for(const x of D.avgSp){const k=anNorm(x.memo);if(!rkAll.has(k))continue;const o=g[k]=g[k]||{name:String(x.memo),cat:x.cat,tot:0,c:0};o.tot+=x.amt;if(x.amt>0)o.c++}
-  for(const k in g){const o=g[k];if(o.tot>0)fx.push({name:o.name,amt:o.tot/n,sub:`${o.cat} · 반복 결제 ${o.c}번(지출 기록)`})}
+  for(const x of D.avgSp){const k=recIn(rkAll,x);if(!k)continue;const o=g[k]=g[k]||{name:String(x.memo),cat:x.cat,tot:0,c:0};o.tot+=x.amt;if(x.amt>0)o.c++}
+  for(const k in g){const o=g[k];if(o.tot>0)fx.push({name:o.name,amt:o.tot/n,sub:`${o.cat} · ${k.includes('#')?'같은 금액':'반복 결제'} ${o.c}번(지출 기록)`})}
   fx.sort((a,b)=>b.amt-a.amt);
-  const kw=fixedKw(),vby={};for(const x of D.avgSp){if(rkAll.has(anNorm(x.memo))||isFixedRow(x,kw))continue;vby[x.cat]=(vby[x.cat]||0)+x.amt/n}
+  const kw=fixedKw(),vby={};for(const x of D.avgSp){if(recIn(rkAll,x)||isFixedRow(x,kw))continue;vby[x.cat]=(vby[x.cat]||0)+x.amt/n}
   return {fx,avg:n>1,past:true,fixTot:fx.reduce((a,f)=>a+f.amt,0),vars:Object.entries(vby).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]),varTot:Object.values(vby).filter(v=>v>0).reduce((a,v)=>a+v,0)}}
 function anRank(D){const g={};for(const x of D.sp){const k=anNorm(x.memo)||x.cat;const o=g[k]=g[k]||{names:{},cat:x.cat,tot:0,n:0,rows:[]};o.names[x.memo||x.cat]=(o.names[x.memo||x.cat]||0)+1;o.tot+=x.amt;if(x.amt>0)o.n++;o.rows.push(x)}
   const tot=D.sp.reduce((a,x)=>a+x.amt,0);
@@ -517,8 +524,8 @@ function renderAnalysis(){const box=$('ban');if(!box)return;const D=anData();
 // 가계부 첫 카드: 수입 − 고정비(대출 이자·원금·할부·관리비·보험·적금·청약) − 주식모으기 − 카드 할부·정기결제 = 자유롭게 쓸 수 있는 돈
 // 반복 결제 중 기간 P에도 이어지는 것만(끝난 할부·해지한 정기결제 빠짐). 가계부 첫 카드와 분석 고정비가 같이 씀
 function recActive(all,P,off=0){const rec0=anRecurring(all,off),now=new Date(),cur=period(0),rec={};
-  for(const k in rec0){const r=rec0[k];if(!(r.m[5]>0))continue;const L=period(off-1),lastRow=all.filter(x=>anNorm(x.memo)===k&&x.date>=L.s&&x.date<=L.e).sort((a,b)=>b.date-a.date)[0];
-    const paidNow=all.some(x=>anNorm(x.memo)===k&&x.date>=P.s&&x.date<=P.e);
+  for(const k in rec0){const r=rec0[k];if(!(r.m[5]>0))continue;const L=period(off-1),lastRow=all.filter(x=>recOf(x,k)&&x.date>=L.s&&x.date<=L.e).sort((a,b)=>b.date-a.date)[0];
+    const paidNow=all.some(x=>recOf(x,k)&&x.date>=P.s&&x.date<=P.e);
     if(!paidNow&&off<0)continue;
     if(!paidNow&&P.s.getTime()===cur.s.getTime()&&lastRow){const due=new Date(lastRow.date);due.setMonth(due.getMonth()+1);due.setDate(due.getDate()+3);if(now>due)continue}
     rec[k]={...r,amt:r.m[5]}}
@@ -531,7 +538,7 @@ function freeBudget(P,sp,all,off=0){const pr=planRows();if(!pr)return null;const
   const rec=recActive(all,P,off);
   const rk=new Set(Object.keys(rec)),recTot=Object.values(rec).reduce((a,r)=>a+r.amt,0);
   if(recTot)lines.push([`카드 할부·정기결제(${Object.values(rec).sort((a,b)=>b.amt-a.amt).slice(0,3).map(r=>String(r.name).replace(/\(주\)|주식회사|㈜/g,'').trim()).join(', ')}${Object.keys(rec).length>3?' 등':''})`,-recTot]);
-  const kw=fixedKw(),recRows=sp.filter(x=>rk.has(anNorm(x.memo))||isFixedRow(x,kw)),recSp=recRows.reduce((a,x)=>a+x.amt,0);
+  const kw=fixedKw(),recRows=sp.filter(x=>recIn(rk,x)||isFixedRow(x,kw)),recSp=recRows.reduce((a,x)=>a+x.amt,0);
   return {free:lines.reduce((a,l)=>a+l[1],0),lines,spent:sp.reduce((a,x)=>a+x.amt,0)-recSp,recSp,recN:recRows.length,rec}}
 
 // ── 숫자 자체 점검: 오래된 값, 서로 안 맞는 숫자를 찾아 경고(자산 탭 맨 위, 홈 배지) ──
