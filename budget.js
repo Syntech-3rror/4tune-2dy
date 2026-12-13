@@ -158,7 +158,8 @@ window.renderSpendList=()=>{const box=$('slist');if(!box||$('tab-spend').hidden)
   const q=SL.q.trim().toLowerCase();
   const L=all.filter(x=>(!SL.m||x.ds.startsWith(SL.m))&&(!SL.cat||x.cat===SL.cat)&&(!q||(String(x.memo)+' '+x.pay+' '+x.cat+' '+(x.note||'')).toLowerCase().includes(q)));
   const tot=L.reduce((a,x)=>a+x.amt,0),rc=all.filter(x=>x.recat).length,pend=rcLocal().length;
-  $('sl-sum').innerHTML=`<b>${L.length.toLocaleString('ko-KR')}건</b> · 합계 ${krw(tot)}${rc?` · 분류 바꾼 내역 ${rc}건`:''}${pend?`<small>바꾼 분류 ${pend}건은 아직 이 기기에만 있어요. Apps Script 새 버전이 배포되면 시트에도 저장돼요.</small>`:''}`;
+  const filt=SL.m||SL.cat||q,refund=L.filter(x=>x.amt<0).reduce((a,x)=>a+x.amt,0);
+  $('sl-sum').innerHTML=`${filt?'찾은 내역 ':''}<b>${L.length.toLocaleString('ko-KR')}건</b> · 합계 <b>${won(tot)}</b>${refund?` (환불 ${won(-refund)} 뺀 금액)`:''}${rc?` · 분류 바꾼 내역 ${rc}건`:''}${pend?`<small>바꾼 분류 ${pend}건은 아직 이 기기에만 있어요. Apps Script 새 버전이 배포되면 시트에도 저장돼요.</small>`:''}`;
   let h='',cur='',shown=L.slice(0,SL.n);const W='일월화수목금토';
   const dayTot={};for(const x of L)dayTot[x.ds]=(dayTot[x.ds]||0)+x.amt;
   for(const x of shown){if(x.ds!==cur){if(cur)h+='</ul>';cur=x.ds;h+=`<div class="sl-d"><b>${x.date.getMonth()+1}월 ${x.date.getDate()}일 (${W[x.date.getDay()]})</b><span>${krw(dayTot[cur])}</span></div><ul class="sl-ul">`}
@@ -657,7 +658,7 @@ function render(){
   try{renderFaq()}catch(e){console.error(e)}
   try{renderTax()}catch(e){console.error(e)}
   try{renderChecks()}catch(e){console.error(e)}
-  try{window.renderDca&&renderDca()}catch(e){console.error(e)}
+  try{window.renderDca&&renderDca();window.renderMySim&&renderMySim()}catch(e){console.error(e)}
   const P=period(offset);$('plabel').textContent=P.label;$('pnext').disabled=offset>=0;
   const all=spendRows(),sp=all.filter(x=>x.date>=P.s&&x.date<=P.e).sort((a,b)=>b.date-a.date||b.row-a.row),bs=budgets();
   const FB=freeBudget(P,sp,all,offset),spent=FB?FB.spent:sp.filter(x=>!sepCat(x.cat)).reduce((a,x)=>a+x.amt,0),budget=FB?FB.free:bs.filter(b=>!sepCat(b.cat)).reduce((a,x)=>a+x.amt,0);
@@ -762,5 +763,5 @@ $('pprev').onclick=()=>{offset--;render()};$('pnext').onclick=()=>{if(offset<0){
 window.openBudget=()=>{if(!loaded){loaded=true;load()}else render()};
 document.body.classList.toggle('nodata',!data);
 if(localStorage.getItem(LS.url)){loaded=true;load()}
-addEventListener('market',()=>{window.renderHold&&renderHold();window.renderHome&&renderHome()});
+addEventListener('market',()=>{window.renderHold&&renderHold();try{window.renderMySim&&renderMySim()}catch(e){console.error(e)};window.renderHome&&renderHome()});
 }

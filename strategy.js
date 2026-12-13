@@ -329,5 +329,37 @@ fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{D=j;window.MARK
 function renderDca(){const box=$('dca'),A=window.dcaAdvice&&window.dcaAdvice();if(!box||!A)return;
   const K=A.K;box.innerHTML=`<div class="ch"><b>주식모으기</b><span>${K?`하루 ${K.list.filter(x=>x.cycle==='매일').reduce((a,x)=>a+x.each,0).toLocaleString('ko-KR')}원 · 월 약 ${manTxt(K.month/1e4)}원`:''}</span></div>${K&&K.est?`<p class="note">보유 기록 ${K.est.d1} → ${K.est.d2}(거래일 ${K.est.days}일) 원금 변화로 추정했어요. 환율 변동 ${(K.est.drift*100).toFixed(2)}%는 뺐어요.</p>`:''}${K?`<ul class="list">${K.list.map(x=>`<li><span class="n"><b>${x.sym}</b><small>${x.broker?x.broker+' · ':''}${x.cycle} 자동 매수${x.broker?' (추정)':''}</small></span><span class="r"><b>${x.cycle==='매일'?'하루 ':''}${x.each.toLocaleString('ko-KR')}원</b><small>월 ${manTxt(x.month/1e4)}원</small></span></li>`).join('')}</ul>`:''}<ul class="nowl">${A.out.map(o=>`<li>${o.t}</li>`).join('')}</ul>`}
 window.renderDca=renderDca;
-window.drawStrategy=()=>{if(D){renderTable();renderBuy();try{renderDca()}catch(e){}showSel(false)}};
+// ── 내 적립으로 돌려보기: 시트 '주식모으기' 탭 중 전략 종목(QQQ·QLD·TQQQ)만, 같은 금액으로
+//   ① 지금 그대로(각 종목 그대로) ② 200·1000일선 전략(그 전날 종가 신호 종목, 신고가 날 QQQ로) ③ QQQ만
+const STRAT_SYM={QQQ:0,QLD:1,TQQQ:2};const escS=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+function simMine(items,startIdx){const rows=D.rows,n=rows.length;
+  const due=(it,i)=>{const d=rows[i][0],p=rows[i-1][0];if(it.cycle==='매월')return d.slice(0,7)!==p.slice(0,7);
+    if(it.cycle==='매주'){const w=x=>{const t=new Date(x+'T12:00:00Z');return Math.floor((t/864e5+3)/7)};return w(d)!==w(p)}return true};
+  let A=[0,0,0],S=[0,0,0],B=0,inv=0,ath=-1;for(let i=1;i<startIdx;i++)ath=Math.max(ath,rows[i][1]);
+  for(let i=Math.max(1,startIdx);i<n;i++){const r=rows[i],g=[r[4],r[5],r[6]];
+    for(let k=0;k<3;k++){A[k]*=1+g[k];S[k]*=1+g[k]}B*=1+r[4];
+    const p=rows[i-1],k=p[1]>=p[2]?0:(p[1]>=p[3]?1:2);
+    for(const it of items)if(due(it,i)){A[STRAT_SYM[it.sym]]+=it.each;S[k]+=it.each;B+=it.each;inv+=it.each}
+    if(r[1]>ath){if(ath>0&&(S[1]+S[2])>0){S[0]+=S[1]+S[2];S[1]=S[2]=0}ath=r[1]}}
+  const sum=x=>x[0]+x[1]+x[2];return {inv,now:sum(A),strat:sum(S),qqq:B}}
+function renderMySim(){const box=$('mysim');if(!box||!D)return;const K=window.stackPlan&&window.stackPlan();
+  if(!K||!K.list){box.innerHTML='<p class="note">가계부를 연결하고 시트 \'주식모으기\' 탭을 채우면 보여요.</p>';return}
+  const items=K.list.filter(x=>x.sym in STRAT_SYM&&x.each>0),skip=K.list.filter(x=>!(x.sym in STRAT_SYM)).map(x=>x.sym);
+  if(!items.length){box.innerHTML=`<p class="note">주식모으기 종목 중 전략 종목(QQQ·QLD·TQQQ)이 없어요.</p>`;return}
+  const rows=D.rows,last=rows[rows.length-1][0],idxOf=y=>{const t=new Date(last+'T12:00:00Z');t.setUTCFullYear(t.getUTCFullYear()-y);const ds=t.toISOString().slice(0,10);let i=rows.findIndex(r=>r[0]>ds);return i<1?1:i};
+  const P=[1,3,5,10].map(y=>({y,...simMine(items,idxOf(y))}));
+  const w=v=>{v=Math.round(v);return v>=1e8?(v/1e8).toFixed(2).replace(/\.?0+$/,'')+'억':v>=1e4?Math.round(v/1e4).toLocaleString('ko-KR')+'만':v.toLocaleString('ko-KR')+'원'};
+  const r=(v,inv)=>{const x=v/inv-1;return `<i class="${spcls(x)}">${pct(x)}</i>`};
+  const desc=escS(items.map(x=>`${x.sym} ${x.cycle} ${x.each.toLocaleString('ko-KR')}원`).join(', '));
+  const H=window.holdings&&window.holdings(),hs=H?H.items.filter(x=>String(x.name).trim().toUpperCase() in STRAT_SYM&&!isNaN(x.cost)&&x.cost):[];
+  const real=hs.length?`<p class="note">실제 보유(전략 종목): ${hs.map(x=>`${escS(x.name)} 산 돈 ${w(x.cost)} → ${w(x.v)} ${r(x.v,x.cost)}`).join(' · ')}</p>`:'';
+  box.innerHTML=`<p class="note">시트 '주식모으기' 탭 중 전략 종목만 넣어서, <b>${desc}</b>씩 그 기간 동안 그날 종가에 샀다고 가정했어요.${skip.length?` 전략 종목이 아닌 종목(${escS([...new Set(skip)].join('·'))})은 뺐어요.`:''} 세 가지 모두 같은 날 같은 금액을 넣어요.</p>
+   <ul class="note"><li><b>지금 그대로</b>: 지금 사는 종목을 계속 삼</li><li><b>전략</b>: 그 전날 QQQ 종가가 200일선 위면 QQQ, 아래면 QLD, 200일선·1000일선 둘 다 아래면 TQQQ를 사고, QQQ 종가 신고가 날 가진 QLD·TQQQ를 전부 QQQ로 옮김</li><li><b>QQQ만</b>: 전부 QQQ</li></ul>
+   <div class="scroll"><table class="yb ms"><thead><tr><th>최근</th><th>넣은 돈</th><th>지금 그대로</th><th>전략</th><th>QQQ만</th></tr></thead><tbody>
+   ${P.map(o=>`<tr><td>${o.y}년</td><td>${w(o.inv)}</td><td>${w(o.now)}<small>${r(o.now,o.inv)}</small></td><td>${w(o.strat)}<small>${r(o.strat,o.inv)}</small></td><td>${w(o.qqq)}<small>${r(o.qqq,o.inv)}</small></td></tr>`).join('')}
+   </tbody></table></div>
+   <p class="note">수익률은 넣은 돈 대비 지금 평가액이에요(${last} 종가 기준). 세금·수수료·환율은 넣지 않았어요. QLD·TQQQ가 없던 때는 QQQ 수익률로 만들어 계산해요.</p>${real}`}
+window.renderMySim=renderMySim;
+
+window.drawStrategy=()=>{if(D){renderTable();renderBuy();try{renderDca();renderMySim()}catch(e){}showSel(false)}};
 }
