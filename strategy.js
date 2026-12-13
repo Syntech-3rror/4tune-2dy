@@ -275,6 +275,7 @@ function renderBuy(){
   box.innerHTML=`<div class="ch"><b>이번 달 적립일 · 투자 ${manTxt(P.total)}원${P.repay?` + 마통 ${manTxt(P.repay)}원`:''}</b><span>다음 적립일 ${signalInfo().next}</span></div>
    <ul class="list">${P.R.map(x=>`<li><span class="n"><b>${x.sym}</b><small>${x.why}</small></span><span class="r"><b>${manTxt(x.man)}원</b></span></li>`).join('')}${P.items.map(x=>`<li><span class="n"><b>${x.sym}</b><small>$${x.price.toFixed(2)} · 환율 ${P.fx.toFixed(0)}원</small></span><span class="r"><b>${manTxt(x.man)}원</b><small>약 ${x.sh!=null?(x.sh<10?Math.floor(x.sh*10)/10:Math.floor(x.sh)):'-'}주</small></span></li>`).join('')}</ul>
    <p class="note">${P.R.concat(P.L).map(x=>`${x.why} ${manTxt(x.man)}`).join(' + ')}${P.rule?' '+P.rule:''}</p>
+   ${(()=>{const SP=window.savingPlan&&window.savingPlan();return SP&&SP.target!=null?`<p class="note">60세 15억 목표 월 적립 <b>${manTxt(SP.target)}원</b> · 지금 남는 돈으로 가능한 금액 ${manTxt(SP.auto)}원</p>`:''})()}
    <p class="note">${P.C?`월 적립액 ${manTxt(P.C)}원은 가계부 시트 '적립 계산' 탭에서 자동 계산돼요.`:'이번 달은 적립 가능액이 0원이에요(가계부 시트 \'적립 계산\' 탭). 남는 돈이 생기면 자동으로 늘어나요.'}</p>
    <details><summary class="note">나누는 규칙</summary><ul class="nowl">
     <li>마통을 쓰는 동안: 갚는 순서 1번부터. 그 마통 금리가 ${HURDLE}% 이상이거나 금리가 더 낮은 마통이 따로 있으면 적립액 전부를 갚고, 가장 낮은 금리 마통만 남으면 절반 갚고 절반 투자해요. 추가 매수는 마통을 다 갚을 때까지 쉬어요. 레버리지 ETF는 −50% 이상 빠질 수 있어서, 빚을 내 사는 셈이 되는 걸 줄이려는 거예요.</li><li>PS·PI·상금 같은 목돈은 마통부터 갚아요. 마통 숫자는 시트 '마통' 탭에서 읽어요.</li>

@@ -92,7 +92,8 @@ function savingPlan(){
     path.push([m,P,debt,s+l]);if(!eta&&!isNaN(goal)&&P>=goal){eta=m;if(m>='2027-12')break}}
   let need=null,needPure=null,retYM=null;
   if(!isNaN(birth)&&!isNaN(goal)){retYM=`${birth+rAge}-12`;const n=(birth+rAge-new Date().getFullYear())*12+(12-new Date().getMonth());const f=Math.pow(1+r,n);const lumpY=R.filter(x=>x.kind==='목돈'&&/매년/.test(x.rep)&&!x.end&&!isNaN(x.amt)).reduce((s,x)=>s+x.amt,0);needPure=n>0?Math.max(0,(goal-(P0||0)*f)*r/(f-1)):null;need=needPure==null?null:Math.max(0,needPure-lumpY/12)}
-  return {R,ym,now,auto,ret,birth,rAge,goal,P0,eta,free,path,need,needPure,retYM,next12:Array.from({length:12},(_,i)=>{const m=ymAdd(ym,i),A=planAt(R,m);return [m,A.surplus,A.lump]})};
+  const target=set('목표 월 적립');
+  return {R,ym,now,auto,target:isNaN(target)?null:target,ret,birth,rAge,goal,P0,eta,free,path,need,needPure,retYM,next12:Array.from({length:12},(_,i)=>{const m=ymAdd(ym,i),A=planAt(R,m);return [m,A.surplus,A.lump]})};
 }
 window.savingPlan=()=>data&&savingPlan();
 

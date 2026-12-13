@@ -151,3 +151,82 @@ h3.note{margin:14px 0 4px;font-size:13px;font-weight:700}
 
 .fc{font-size:12px}.fc td,.fc th{padding:5px 6px;text-align:right;white-space:nowrap}.fc td:first-child,.fc th:first-child{text-align:left}
 
+
+/* ── v3 디자인: Pretendard, 회색 배경 위 테두리 없는 흰 카드, 연한 알약 배지, 상승 빨강·하락 파랑 ── */
+:root{--bg:light-dark(#f2f4f6,#0f1115);--card:light-dark(#ffffff,#1a1d23);--ink:light-dark(#191f28,#f2f4f6);--mut:light-dark(#8b95a1,#8d96a3);--line:light-dark(#eef0f3,#262a31);
+ --q:light-dark(#3182f6,#4d94ff);--up:light-dark(#f04452,#ff6470);--dn:light-dark(#3182f6,#5aa0ff);--soft:light-dark(#e8f3ff,#1b2a40);--fill:light-dark(#f2f4f6,#262a31);
+ --l2:light-dark(#ff7a2f,#ff8a45);--l3:light-dark(#7c5cff,#9b85ff);--l2t:light-dark(#fff1e8,#2c2017);--slab:var(--soft);--slabInk:var(--ink)}
+body{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;letter-spacing:-.01em;font-size:15px}
+main{padding-top:8px}
+.top{border-bottom:0;background:color-mix(in srgb,var(--bg) 85%,transparent)}
+.top b{font-size:22px;font-weight:700;letter-spacing:-.03em}
+h2{font-size:20px;font-weight:700;letter-spacing:-.03em;margin:36px 4px 12px}
+h3{font-size:17px;font-weight:700;letter-spacing:-.02em;margin:0 0 10px}
+#tab-home>h3{margin:30px 4px 10px}
+.card,.list,.cat,.scroll,.figs,.now,.ck{border:0!important;box-shadow:none}
+.card,.list,.cat,.scroll,.figs,.now{border-radius:22px}
+.card{padding:20px}
+section.card+section.card,.card+.card{margin-top:12px}
+.cards{gap:12px}
+.card .lbl{font-size:14px;font-weight:500;color:var(--mut)}
+.card .num{font-size:clamp(24px,6.6vw,30px);font-weight:700;letter-spacing:-.03em;margin:6px 0 4px}
+.card small{font-size:13px}
+.list{padding:4px 0}
+.list li{border-top:0;padding:13px 20px}
+.list .n{font-weight:500}
+.list .n small,.list .r small{font-size:12.5px;margin-top:1px}
+.list b{font-weight:700}
+.card .list{background:var(--fill);border-radius:16px;margin:10px 0}
+.cat{padding:16px 20px;margin-bottom:10px}
+.ch{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
+.ch b{font-weight:700}.ch span{color:var(--mut);font-size:13px}
+.bar{height:6px;background:var(--fill)}
+.figs{gap:0;background:var(--card)}
+.fig{background:transparent;padding:16px 20px}
+.fig.key{background:transparent;color:inherit}.fig.key b{color:var(--q)}
+.fig span{font-size:13px;color:var(--mut);opacity:1}
+.fig b{font-weight:700;letter-spacing:-.03em}
+/* 꽉 찬 배지 → 연한 알약 배지(배경색은 그대로 두고 위에 흰 막을 얹음) */
+.tag,.pick b{position:relative;isolation:isolate;border-radius:999px!important;color:var(--ink)!important;font-weight:700}
+.tag::before,.pick b::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--card);opacity:.84;z-index:-1}
+.tag{padding:3px 11px;font-size:13px}
+.card .num .tag{font-size:19px;padding:5px 14px}
+.pick b{font-size:22px;padding:5px 16px}
+nav.bottom{border-top:0;box-shadow:0 -1px 0 var(--line)}
+nav.bottom a{font-weight:500}
+nav.bottom a[aria-current=page]{background:none;color:var(--ink);font-weight:700}
+nav.bottom svg.ic{width:24px;height:24px}
+.btn{border-radius:14px;font-weight:600}
+.btn.ghost{background:var(--fill);border-color:transparent}
+.btn.sm{min-height:34px;border-radius:10px}
+th{font-weight:500}tbody tr:last-child td{border-bottom:0}
+.scroll{padding:6px 10px}
+.stbl tbody tr.sel{background:var(--soft)}
+.stbl tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--q);font-weight:700}
+.chip{border:0;background:var(--card);font-weight:500}
+input,select{border:0;background:var(--fill);border-radius:12px}
+.ck{background:var(--fill)}.ck.on{background:var(--soft)}
+.tip{border:0;border-radius:12px;background:var(--card);box-shadow:0 6px 24px rgba(0,0,0,.14)}
+.today{background:var(--card)}
+.today .num{font-size:30px}
+/* 폰: 전략표를 카드형 목록으로 */
+@media (max-width:600px){
+ .stbl thead{display:none}
+ .scroll:has(.stbl){background:none;padding:0;overflow:visible}
+ .stbl,.stbl tbody{display:block}
+ .stbl tr{display:grid;grid-template-columns:1fr auto;gap:4px 10px;background:var(--card);border-radius:18px;padding:14px 16px;margin-bottom:8px}
+ .stbl td{display:block;border:0;padding:0;text-align:left!important;min-width:0!important}
+ .stbl td:first-child{font-weight:700;box-shadow:none!important}
+ .stbl td:nth-child(2){text-align:right!important}
+ .stbl td:nth-child(3),.stbl td:nth-child(4){grid-column:1/-1}
+ .stbl td:nth-child(3):has(small)::before{content:"이번 달 "}
+ .stbl tbody tr.sel{background:var(--soft);outline:2px solid var(--q);outline-offset:-2px}
+}
+@media (min-width:1000px){main{max-width:980px}}
+.list:empty{display:none}
+@media (max-width:600px){.stbl td:nth-child(3){display:flex;gap:6px;align-items:baseline;font-size:13px;color:var(--mut)}.stbl td:nth-child(3) b{color:var(--ink)}}
+@media (min-width:1000px){
+ .top{padding-left:max(20px,calc((100vw - 980px)/2 + 20px))}
+ nav.bottom{justify-content:center;gap:48px}
+ .cards{grid-template-columns:repeat(4,1fr)}
+}
