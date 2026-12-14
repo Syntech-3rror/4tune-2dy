@@ -381,19 +381,25 @@ function showSel(scroll){
 }
 function drawDip(t){
   const box=$('p-'+t);if(!box||!D.dips||!D.dips[t])return;const X=D.dips[t],c=dipChecks(t),n=c.filter(x=>x[3]).length;
-  box.innerHTML=`<h2 class="sph">${DIPN[t]}</h2><section class="card">
-   <div class="pick"><span>지금</span><b style="background:var(${n>=3?'--l3':n>=1?'--l2':'--mut'})">${n}/5 충족</b><small>${X.date} 종가 기준 · 공포탐욕은 CNN 값</small></div>
-   <div class="scroll"><table><thead><tr><th>지표</th><th>기준</th><th>지금</th><th></th></tr></thead><tbody>${c.map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td><td>${x[2]}</td><td>${x[3]?'✓':''}</td></tr>`).join('')}</tbody></table></div>
+  // 위: 요약(몇 개 충족 + 5지표 표, 배경 톤 있는 상자) / 아래: '지표별 근거 그래프' 소제목 뒤로 지표마다 구분선과 번호 제목
+  box.innerHTML=`<h2 class="sph">${DIPN[t]}</h2>
+   <section class="dsum">
+   <div class="dsh"><span>요약</span><small>${X.date} 종가 기준 · 공포탐욕은 CNN 값</small></div>
+   <div class="dcnt"><b style="color:var(${n>=3?'--l3':n>=1?'--l2':'--mut'})">5개 중 ${n}개 충족</b><span class="dots">${c.map(x=>`<i class="${x[3]?'on':''}"></i>`).join('')}</span><small>${n>=3?'강한 매수 신호예요':`3개 이상이면 강한 매수 신호 (${3-n}개 더)`}</small></div>
+   <table class="dtbl"><thead><tr><th>지표</th><th>기준</th><th>지금</th></tr></thead><tbody>${c.map(x=>`<tr class="${x[3]?'hit':''}"><td><i>${x[3]?'✓':''}</i>${x[0]}${x[3]?'<em>충족</em>':''}</td><td>${x[1]}</td><td>${x[2]}</td></tr>`).join('')}</tbody></table>
+   </section>
+   <h2 class="dsec">지표별 근거 그래프<small>공포탐욕·VIX는 오늘 값만 있어 위 표로만 봐요</small></h2>
+   <div class="dblk"><h3><b>1</b>${t} 가격과 200일선</h3>
    <div class="leg"><span><i class="ln" style="background:var(--ink)"></i>${t} 종가</span><span><i class="ln" style="background:var(--l2)"></i>200일선 아래(지표 충족)</span><span><i class="ln" style="background:var(--mut)"></i>200일선</span></div>
    <p class="zbadge" id="dzb-${t}"></p>
    <div class="chart" id="dc-${t}"><svg id="ds-${t}"></svg><div class="tip" id="dt-${t}"></div></div>
-   <p class="note">가격이 200일선 아래로 내려간 만큼 주황으로 칠해요(매수 신호 구간). 아래 두 그래프도 기준을 넘은 부분만 주황.</p>
-   <h3 class="note">RSI(14) · 30 아래가 과매도</h3>
+   <p class="note">가격이 200일선 아래로 내려간 만큼 주황으로 칠해요(매수 신호 구간).</p></div>
+   <div class="dblk"><h3><b>2</b>RSI(14) · 30 이하면 과매도</h3>
    <p class="zbadge" id="rzb-${t}"></p>
-   <div class="chart" id="rc-${t}"><svg id="rs-${t}"></svg><div class="tip" id="rt-${t}"></div></div>
-   <h3 class="note">고점 대비 하락률 · 점선이 기준 ${X.dd_th}%</h3>
+   <div class="chart" id="rc-${t}"><svg id="rs-${t}"></svg><div class="tip" id="rt-${t}"></div></div></div>
+   <div class="dblk"><h3><b>3</b>고점 대비 하락률 · ${X.dd_th}% 이하면 충족</h3>
    <p class="zbadge" id="xzb-${t}"></p>
-   <div class="chart" id="xc-${t}"><svg id="xs-${t}"></svg><div class="tip" id="xt-${t}"></div></div></section>`;
+   <div class="chart" id="xc-${t}"><svg id="xs-${t}"></svg><div class="tip" id="xt-${t}"></div></div></div>`;
   const S=X.series;
   // 가격+200일선
   // 구간 색칠형: 200일선 아래로 내려간 만큼 주황, 가격선도 그 구간은 주황, 끝 이름표

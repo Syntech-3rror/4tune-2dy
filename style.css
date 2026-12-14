@@ -518,3 +518,23 @@ details.ps-tbl{margin-top:6px}details.ps-tbl>summary{font-size:14px;font-weight:
 /* 그래프 위 '지금 OO 구간' 배지 */
 .zbadge{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:6px 0 0;font-size:12.5px;color:var(--mut)}.zbadge:empty{display:none}
 .zbadge b{font-size:13px;font-weight:800;padding:3px 10px;border-radius:99px}
+/* 하락장 5지표: 위 요약(톤 있는 상자) · 아래 지표별 근거 그래프(소제목 + 구분선) */
+.dsum{background:color-mix(in srgb,var(--q) 8%,var(--card));border-radius:22px;padding:16px 16px 10px;margin:0 0 8px}
+.dsh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 2px}.dsh span{font-size:13px;font-weight:800;color:var(--q)}.dsh small{font-size:12px;color:var(--mut)}
+.dtbl{width:100%;border-collapse:collapse;font-size:13px;margin:4px 0 0}
+.dtbl th{font-size:12px;color:var(--mut);font-weight:600;text-align:left;padding:4px 4px 6px}
+.dtbl td{padding:8px 4px;border-top:1px solid var(--line);vertical-align:top}
+.dtbl td:first-child{font-weight:700}
+.dtbl td i{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--mut) 50%,transparent);margin-right:6px;vertical-align:-3px;font-style:normal;font-size:11px;font-weight:900}
+.dtbl tr:not(.hit) td{color:var(--mut)}
+.dtbl tr.hit td{background:color-mix(in srgb,var(--l2) 14%,transparent);color:var(--ink)}
+.dtbl tr.hit td:first-child{box-shadow:inset 4px 0 0 var(--l2);border-radius:10px 0 0 10px}.dtbl tr.hit td:last-child{border-radius:0 10px 10px 0;color:var(--l2);font-weight:800}
+.dtbl tr.hit td i{background:var(--l2);border-color:var(--l2);color:#fff}
+.dtbl td em{font-style:normal;font-size:11px;font-weight:800;color:#fff;background:var(--l2);border-radius:99px;padding:1px 7px;margin-left:6px;vertical-align:1px}
+.dcnt{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:6px 0 8px}.dcnt b{font-size:24px;font-weight:800;letter-spacing:-.02em}
+.dcnt .dots{display:flex;gap:5px}.dcnt .dots i{width:12px;height:12px;border-radius:50%;background:transparent;border:1.5px solid color-mix(in srgb,var(--mut) 60%,transparent)}.dcnt .dots i.on{background:var(--l2);border-color:var(--l2)}
+.dcnt small{flex-basis:100%;font-size:12.5px;color:var(--mut)}
+.dsec{font-size:18px;margin:28px 0 0;padding-top:18px;border-top:6px solid var(--fill)}.dsec small{display:block;font-size:12.5px;font-weight:500;color:var(--mut);margin-top:4px}
+.dblk{padding:16px 0 8px;border-top:1px solid var(--line);margin-top:12px}.dblk:first-of-type{border-top:0}
+.dblk h3{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800;margin:0 0 4px;color:var(--ink)}
+.dblk h3 b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--fill);font-size:12px}
