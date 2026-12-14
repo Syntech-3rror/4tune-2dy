@@ -870,12 +870,27 @@ function render(){
       <ul>${used.map((x,i)=>li(x,i,'u')).join('')}</ul>
       ${outRows.length?`<p class="uf-h">빠진 것 ${krw(outTot)} · ${outKinds}</p><ul>${outRows.map((x,i)=>li(x,i,'o')).join('')}</ul>`:''}
       <p class="note">환불(−)도 그대로 더해요. 내역을 누르면 분류를 바꾸거나 메모를 남길 수 있어요.</p></details>`;
-  const udOld=$('usedd'),udOpen=udOld?.open,udY=window.scrollY;
+  // 남은 돈 계산 보기: 식 + 쓸 수 있는 돈 줄 + 분류별 예산·쓴 돈·남은 돈 표 + 예산 정한 방법(시트 예산 탭 메모 줄)
+  const bsL=bs.filter(b=>!sepCat(b.cat)),bsum=bsL.reduce((a,x)=>a+x.amt,0),ab={};for(const x of sp)if(!sepCat(x.cat))ab[x.cat]=(ab[x.cat]||0)+x.amt;
+  const lr=[...new Set(bsL.map(b=>b.cat)),...Object.keys(ab).filter(c=>!bsL.some(b=>b.cat===c))].map(c=>{const b=bsL.filter(x=>x.cat===c).reduce((a,x)=>a+x.amt,0),u=ab[c]||0;return {c,b,u,l:b-u}}),abT=lr.reduce((a,r)=>a+r.u,0);
+  const how=(()=>{const t=sheet('예산');if(!t)return '';const ci=col(t,/분류/),mi=col(t,/메모/);if(mi<0||ci<0)return '';const r=t.rows.find(r=>!String(r[ci]??'').trim()&&String(r[mi]??'').trim());return r?String(r[mi]).trim():''})();
+  const sg=v=>v<0?`−${krw(-v)}`:krw(v),left=budget-spent;
+  const tm=offset===0?'이번 달':'이 달',leftD=(FB||bsum)?`<details class="fb lt" id="leftd"><summary>${FB?'남은 돈':'남은 예산'} 계산 보기</summary>
+      <p class="lt-eq">${FB?'쓸 수 있는 돈':'예산 합계'} <b>${won(budget)}</b> − 사용한 금액 <b>${won(spent)}</b> = ${FB?'남은 돈':'남은 예산'} <b class="${left<0?'neg':''}">${won(left)}</b></p>
+      ${FB?`<p class="uf-h">쓸 수 있는 돈 ${sg(FB.free)} = 들어오는 돈 − 정해진 돈</p><ul>${FB.lines.map(l=>`<li><span>${esc(l[0])}</span><b class="${l[1]>0?'up':''}">${l[1]>0?'+':'−'}${krw(Math.abs(l[1]))}</b></li>`).join('')}</ul>
+      <p class="note">${FB.recN?`할부·정기결제·고정비는 여기서 이미 빼서 '사용한 금액'에서도 빼요(${FB.recN}건 ${krw(FB.recSp)}).`:''}${FB.sepSp>0?` 세금 ${krw(FB.sepSp)}도 생활비와 따로 봐서 빼요.`:''} 수입·고정비는 시트 '적립 계산'·'고정지출' 탭, 주식모으기는 '주식모으기' 탭 기준.</p>`:''}
+      ${lr.length?`<p class="uf-h">분류별 예산과 ${tm} 쓴 돈</p><table class="lt-t"><thead><tr><th>분류</th><th>예산</th><th>쓴 돈</th><th>남은 돈</th></tr></thead><tbody>
+      ${lr.map(r=>`<tr><td>${esc(r.c)}</td><td>${r.b?krw(r.b):'–'}</td><td>${krw(r.u)}</td><td class="${r.l<0?'neg':''}">${r.b?sg(r.l):'–'}</td></tr>`).join('')}
+      <tr class="sum"><td>합계</td><td>${krw(bsum)}</td><td>${krw(abT)}</td><td class="${bsum-abT<0?'neg':''}">${sg(bsum-abT)}</td></tr></tbody></table>
+      ${how?`<p class="note"><b>예산 정한 방법</b> · ${esc(how)}</p>`:''}
+      ${FB?`<p class="note">분류별 예산 합계 ${krw(bsum)}은 분류마다 얼마나 썼는지 보는 기준이에요. 위 '남은 돈'은 이 합계가 아니라 ${tm} 실제로 쓸 수 있는 돈 ${sg(FB.free)}에서 계산해요.${Math.abs(abT-spent)>=1?` 표의 쓴 돈에는 할부·정기결제·고정비도 들어 있어서 사용한 금액과 ${krw(Math.abs(abT-spent))} 달라요.`:''}</p>`:''}`:''}
+    </details>`:'';
+  const udOld=$('usedd'),udOpen=udOld?.open,udY=window.scrollY;const ldOpen=$('leftd')?.open;
   $('bsum').innerHTML=F.map(f=>`<div class="fig ${f[0]}"><span>${f[1]}</span><b>${f[2]}</b><small>${f[3]}</small></div>`).join('')+uList
-    +(FB?`<details class="fb"><summary>쓸 수 있는 돈 ${krw(FB.free)} 계산 보기</summary><ul>${FB.lines.map(l=>`<li><span>${esc(l[0])}</span><b class="${l[1]>0?'up':''}">${l[1]>0?'+':'−'}${krw(Math.abs(l[1]))}</b></li>`).join('')}</ul>
-      <p class="note">할부·정기결제는 '사용한 금액'에서도 빼요(${FB.recN}건 ${krw(FB.recSp)}).${FB.sepSp>0?` 세금 ${krw(FB.sepSp)}도 생활비와 따로 봐서 빼요.`:''} 수입·고정비는 시트 '적립 계산'·'고정지출' 탭 기준.</p></details>`:'');
+    +leftD;
   {const ud=$('usedd');if(ud){if(udOpen){ud.open=true;window.scrollTo(0,udY)}ud.querySelectorAll('li[data-u]').forEach(li=>li.onclick=()=>openRecat(used[+li.dataset.u]));ud.querySelectorAll('li[data-o]').forEach(li=>li.onclick=()=>openRecat(outRows[+li.dataset.o]));
-    const kf=$('bsum').querySelector('.fig.key');if(kf){kf.classList.add('tap');kf.onclick=()=>{ud.open=true;ud.scrollIntoView({behavior:'smooth',block:'start'})}}}}
+    const kf=$('bsum').querySelector('.fig.key');if(kf){kf.classList.add('tap');kf.onclick=()=>{ud.open=true;ud.scrollIntoView({behavior:'smooth',block:'start'})}}}
+    {const ld=$('leftd'),lf=$('bsum').querySelectorAll('.fig')[1];if(ld&&lf){if(ldOpen)ld.open=true;lf.classList.add('tap');lf.onclick=()=>{ld.open=true;ld.scrollIntoView({behavior:'smooth',block:'start'})}}}}
   const by={};for(const x of sp)by[x.cat]=(by[x.cat]||0)+x.amt;
   const cats=[...bs.map(b=>b.cat),...Object.keys(by).filter(c=>!bs.some(b=>b.cat===c))].sort((a,b)=>sepCat(a)-sepCat(b));
   const pace=offset===0?elapsed/daysAll:1;

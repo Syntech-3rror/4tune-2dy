@@ -540,3 +540,7 @@ details.ps-tbl{margin-top:6px}details.ps-tbl>summary{font-size:14px;font-weight:
 .dblk h3 b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--fill);font-size:12px}
 /* 계좌 평가액 그래프의 전략 선: 화이트에서 시그니처 초록(#0b7a47)이 검정 QQQ만 선과 붙어 보여 한 톤 밝게 */
 :root{--qline:light-dark(#19a463,#34c77e)}
+.lt-eq{margin:6px 0 4px;line-height:1.6;font-size:14px}.lt-eq b{white-space:nowrap}.lt .neg{color:var(--up,#f04452)}
+table.lt-t{font-size:13px;margin-top:4px}table.lt-t th,table.lt-t td{padding:6px 4px;text-align:right;white-space:nowrap}table.lt-t th:first-child,table.lt-t td:first-child{text-align:left;white-space:normal;word-break:keep-all}
+table.lt-t th{font-weight:600;opacity:.7;font-size:12px}table.lt-t td{border-top:1px solid var(--line,rgba(127,127,127,.15))}table.lt-t tr.sum td{font-weight:700}
+#leftd,#usedd{scroll-margin-top:130px}
