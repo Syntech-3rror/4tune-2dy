@@ -515,3 +515,6 @@ h3.ps-h{margin:22px 0 10px}
 .ps-steps .dot{position:absolute;left:0;top:4px;width:14px;height:14px;border-radius:50%;background:var(--up)}.ps-steps .dot.g{background:var(--q)}.ps-steps .dot.y{background:var(--warn)}
 .ps-steps .when{font-size:12.5px;color:var(--mut);font-weight:600}.ps-steps .what{font-size:15.5px;font-weight:700;margin:2px 0}.ps-steps .why{font-size:13px;color:var(--mut);line-height:1.45;word-break:keep-all}
 details.ps-tbl{margin-top:6px}details.ps-tbl>summary{font-size:14px;font-weight:600;color:var(--mut);cursor:pointer;padding:8px 0}
+/* 그래프 위 '지금 OO 구간' 배지 */
+.zbadge{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:6px 0 0;font-size:12.5px;color:var(--mut)}.zbadge:empty{display:none}
+.zbadge b{font-size:13px;font-weight:800;padding:3px 10px;border-radius:99px}
