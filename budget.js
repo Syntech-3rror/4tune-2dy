@@ -770,11 +770,13 @@ function renderAnalysis(){const box=$('ban');if(!box)return;const D=anData();
         ${AN.open===o.k?`<ul class="an-rows">${o.rows.sort((a,b)=>b.date-a.date).slice(0,6).map(x=>`<li><span>${x.date.getMonth()+1}/${x.date.getDate()}</span><span>${esc(x.pay||'')}</span><b>${won(x.amt)}</b></li>`).join('')}</ul>`:''}</li>`).join('')}</ol>
       <p class="note">줄을 누르면 최근 결제가 나와요.</p></section>`}
   box.innerHTML=seg+h;
-  // 고정된 탭·기간·칩을 스크롤 중에 누르면 새 내용의 처음으로 올림(위에 있을 땐 그대로)
+  // ①② 탭을 스크롤 중에 누르면 새 내용의 처음으로 올림(위에 있을 땐 그대로)
   const reTop=()=>{renderAnalysis();const st=parseFloat(getComputedStyle(box.firstElementChild).top)||0,y=box.getBoundingClientRect().top+scrollY-st;if(scrollY>y)scrollTo(0,y)};
+  // 월(‹ ›)·기간 칩은 보던 스크롤 위치 그대로(사용자 요청 12/14). 내용이 짧아지면 브라우저가 끝까지만 올림
+  const keep=()=>{const y=scrollY;renderAnalysis();scrollTo(0,y)};
   box.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{AN.view=+b.dataset.v;localStorage.setItem('an.view',AN.view);reTop()});
-  const mv=d=>{AN.off=Math.min(0,AN.off+d);AN.sel=null;AN.ssel=null;AN.open=null;reTop()};$('anprev').onclick=()=>mv(-1);$('annext').onclick=()=>mv(1);
-  box.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{AN.range=+b.dataset.r;AN.ssel=null;localStorage.setItem('an.range',AN.range);reTop()});
+  const mv=d=>{AN.off=Math.min(0,AN.off+d);AN.sel=null;AN.ssel=null;AN.open=null;keep()};$('anprev').onclick=()=>mv(-1);$('annext').onclick=()=>mv(1);
+  box.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{AN.range=+b.dataset.r;AN.ssel=null;localStorage.setItem('an.range',AN.range);keep()});
   box.querySelectorAll('.an-bar').forEach(g=>g.onclick=()=>{AN.sel=+g.dataset.i;renderAnalysis()});
   box.querySelectorAll('.an-sb').forEach(g=>g.onclick=()=>{AN.ssel=+g.dataset.i;renderAnalysis()});
   box.querySelectorAll('.an-rank>li').forEach(li=>li.onclick=()=>{AN.open=AN.open===li.dataset.k?null:li.dataset.k;renderAnalysis()});
