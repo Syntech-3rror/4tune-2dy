@@ -589,6 +589,7 @@ function renderCardTab(){const box=$('ctab');if(!box)return;
     let h=`<div data-cg="order"><h2>카드 쓰는 순서</h2><section class="card cd-pri">${head?`<p class="cd-lead">지금은 <b>${head}</b>부터</p>`:''}<ol>`+pr.map(({c,s})=>{
     let st='';if(c.mon){if(c.k>1){st=s.need?`${s.label} 실적 ${krw(s.need)} 남음 · ${mN(now,0)}/${mEnd(now,0).getDate()}까지`:(s.nneed?`${s.label}은 채웠어요(${mN(now,1)}월 혜택 확정). 그런데 ${mN(now,2)}월 혜택은 ${s.nlabel} 합산이라 ${krw(s.nneed)} 더 써야 해요 · 이번 달에 쓴 돈도 들어가요`:`${s.nlabel}까지 이미 채웠어요 · 이제 다른 카드 먼저`)}
       else st=s.need?`이번 달 ${krw(s.need)} 남음`:'이번 달 채웠어요 · 이제 다른 카드 먼저'}
+    if(!c.mon&&c.cap>0&&!c.none&&!c.closing)st=s.thisM<c.cap?`이번 달 ${krw(s.thisM)} / ${krw(c.cap)} · ${krw(c.cap-s.thisM)} 더 쓰면 적립 한도`:'이번 달 적립 한도까지 다 썼어요';
     if(c.none)st='';
     const mine=R.filter(x=>c.none?cardOf(x.rec)?.c===c:x.card?.c===c),gs=[...new Set(mine.map(x=>x.g))],av=mine.reduce((a,x)=>a+x.avg,0);
     const plc=gs.length?`<small class="cd-pl">${c.none?'만들면 쓸 곳':'쓸 곳'}: ${esc(gs.join(' · '))}${av>=5e3?` · 최근 3달 월 약 ${krw(av)}`:''}</small>`:'';
@@ -627,7 +628,8 @@ function renderCardTab(){const box=$('ctab');if(!box)return;
   const rem=({c,s})=>!c.mon||c.none?0:(c.k>1?(s.need||s.nneed):s.need);
   const SS=S.slice().sort((a,b)=>(rem(b)>0)-(rem(a)>0)||b.c.val-a.c.val||a.c.pri-b.c.pri);
   h+=`<div data-cg="left"><h2>카드별 잔여실적</h2><p class="note cd-top">${mN(now,0)}월 ${left}일 남음${last?` · ${last.slice(5).replace('-','/')}까지 기록`:''} · 채울 카드 먼저, 혜택 큰 순</p>`+SS.map(({c,s})=>{
-    const badge=c.closing?`<span class="cd-b mut">${c.closing}</span>`:c.none?'<span class="cd-b mut">아직 없음</span>':!c.mon?'<span class="cd-b mut">실적 조건 없음</span>':s.need?`<span class="cd-b">${krw(s.need)} 남음</span>`:(c.k>1&&s.nneed)?`<span class="cd-b">다음 기간 ${krw(s.nneed)} 남음</span>`:'<span class="cd-b ok">✓ 달성</span>';
+    const cap=!c.mon&&c.cap>0&&!c.none&&!c.closing,capL=cap?Math.max(0,c.cap-s.thisM):0;
+    const badge=c.closing?`<span class="cd-b mut">${c.closing}</span>`:c.none?'<span class="cd-b mut">아직 없음</span>':cap?(capL?`<span class="cd-b">한도까지 ${krw(capL)}</span>`:'<span class="cd-b ok">✓ 한도까지 씀</span>'):!c.mon?'<span class="cd-b mut">실적 조건 없음</span>':s.need?`<span class="cd-b">${krw(s.need)} 남음</span>`:(c.k>1&&s.nneed)?`<span class="cd-b">다음 기간 ${krw(s.nneed)} 남음</span>`:'<span class="cd-b ok">✓ 달성</span>';
     let body='';
     if(c.none)body=`<p class="cd-s">카드를 만들면 사용 금액이 자동으로 잡혀요. 매달 ${krw(c.mon)}을 채우는 게 목표예요.</p>`;
     else if(c.mon&&c.k>1)body=`<div class="cd-n"><b>${krw(s.cur)}</b><span> / ${krw(c.mon)} · ${s.label} 합산</span></div>${bar(s.cur,c.mon)}
@@ -636,6 +638,9 @@ function renderCardTab(){const box=$('ctab');if(!box)return;
     else if(c.mon)body=`<div class="cd-n"><b>${krw(s.cur)}</b><span> / ${krw(c.mon)}</span></div>${bar(s.cur,c.mon)}
       <p class="cd-s">${s.need?`남은 ${left}일 동안 하루 ${krw(s.need/left)}씩 쓰면 채워요`:`이번 달 목표를 채웠어요 (+${krw(s.cur-c.mon)})`}</p>
       <p class="cd-s">지난달 ${krw(s.prev)} → 이번 달 혜택 ${s.prev>=c.mon?'<b class="cd-ok">받아요</b>':'<b class="cd-no">못 받아요</b>'}</p>`;
+    // 월 한도 카드(예: 네이버페이 29만까지 적립): 한도를 목표처럼 게이지로
+    else if(cap)body=`<div class="cd-n"><b>${krw(s.thisM)}</b><span> / ${krw(c.cap)} · 이번 달 적립 한도까지</span></div>${bar(s.thisM,c.cap)}
+      <p class="cd-s">${capL?`남은 ${left}일 동안 ${krw(capL)} 더 쓰면 한도까지 적립돼요`:'이번 달 한도까지 다 썼어요'}${c.over?` · 넘는 몫은 ${esc(cardShort(c.over))}로`:''}</p>`;
     else body=`<div class="cd-n"><b>${krw(s.thisM)}</b><span> 이번 달 사용</span></div>`;
     return `<section class="card cd"><div class="cd-h"><b>${esc(c.none||c.closing?cardShort(c.name):c.name)}</b>${badge}</div>${body}${cardLoanHTML(c)}
       ${c.yr?`<div class="cd-y"><span>올해 ${krw(s.yr)} / ${krw(c.yr)}</span><span>${s.yr>=c.yr?'✓ 달성':krw(c.yr-s.yr)+' 남음'}</span></div>${bar(s.yr,c.yr)}`:''}
