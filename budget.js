@@ -631,9 +631,9 @@ function renderCardTab(){const box=$('ctab');if(!box)return;
 window.renderCardTab=renderCardTab;
 window.openCardTab=()=>{if(!loaded){loaded=true;load()}renderCardTab()};
 function renderAnalysis(){const box=$('ban');if(!box)return;const D=anData();
-  const seg=`<div class="an-seg" role="tablist">${['비중 · 추이','고정·변동 · 순위'].map((t,i)=>`<button role="tab" aria-selected="${AN.view===i}" data-v="${i}">${['①','②'][i]} ${t}</button>`).join('')}</div>
+  const seg=`<div class="an-top"><div class="an-seg" role="tablist">${['비중 · 추이','고정·변동 · 순위'].map((t,i)=>`<button role="tab" aria-selected="${AN.view===i}" data-v="${i}">${['①','②'][i]} ${t}</button>`).join('')}</div>
    <div class="period an-per"><button class="icon" id="anprev" aria-label="이전 달" ${(()=>{const f=D.all.reduce((m,x)=>!m||x.date<m?x.date:m,null);return !f||calP(AN.off-1).e<f?'disabled':''})()}>‹</button><b>${calP(AN.off).label}</b><button class="icon" id="annext" aria-label="다음 달" ${AN.off>=0?'disabled':''}>›</button></div>
-   <div class="an-rng">${(AN.off===0?['이번 달','지난 3개월','지난 12개월']:['이 달','3개월','12개월']).map((t,i)=>`<button class="${AN.range===i?'on':''}" data-r="${i}">${t}</button>`).join('')}</div>`;
+   <div class="an-rng">${(AN.off===0?['이번 달','지난 3개월','지난 12개월']:['이 달','3개월','12개월']).map((t,i)=>`<button class="${AN.range===i?'on':''}" data-r="${i}">${t}</button>`).join('')}</div></div>`;
   let h='';
   if(AN.view===0){const C=anCats(D),T=anTrend();if(AN.sel==null||AN.sel>=T.length)AN.sel=T.length-1;const t=T[AN.sel];
     h=`<section class="card"><h3>분류별 비중 <small>${D.label} ${krw(C.tot)}</small></h3>
@@ -661,9 +661,11 @@ function renderAnalysis(){const box=$('ban');if(!box)return;const D=anData();
         ${AN.open===o.k?`<ul class="an-rows">${o.rows.sort((a,b)=>b.date-a.date).slice(0,6).map(x=>`<li><span>${x.date.getMonth()+1}/${x.date.getDate()}</span><span>${esc(x.pay||'')}</span><b>${won(x.amt)}</b></li>`).join('')}</ul>`:''}</li>`).join('')}</ol>
       <p class="note">줄을 누르면 최근 결제가 나와요.</p></section>`}
   box.innerHTML=seg+h;
-  box.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{AN.view=+b.dataset.v;localStorage.setItem('an.view',AN.view);renderAnalysis()});
-  const mv=d=>{AN.off=Math.min(0,AN.off+d);AN.sel=null;AN.ssel=null;AN.open=null;renderAnalysis()};$('anprev').onclick=()=>mv(-1);$('annext').onclick=()=>mv(1);
-  box.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{AN.range=+b.dataset.r;AN.ssel=null;localStorage.setItem('an.range',AN.range);renderAnalysis()});
+  // 고정된 탭·기간·칩을 스크롤 중에 누르면 새 내용의 처음으로 올림(위에 있을 땐 그대로)
+  const reTop=()=>{renderAnalysis();const st=parseFloat(getComputedStyle(box.firstElementChild).top)||0,y=box.getBoundingClientRect().top+scrollY-st;if(scrollY>y)scrollTo(0,y)};
+  box.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{AN.view=+b.dataset.v;localStorage.setItem('an.view',AN.view);reTop()});
+  const mv=d=>{AN.off=Math.min(0,AN.off+d);AN.sel=null;AN.ssel=null;AN.open=null;reTop()};$('anprev').onclick=()=>mv(-1);$('annext').onclick=()=>mv(1);
+  box.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{AN.range=+b.dataset.r;AN.ssel=null;localStorage.setItem('an.range',AN.range);reTop()});
   box.querySelectorAll('.an-bar').forEach(g=>g.onclick=()=>{AN.sel=+g.dataset.i;renderAnalysis()});
   box.querySelectorAll('.an-sb').forEach(g=>g.onclick=()=>{AN.ssel=+g.dataset.i;renderAnalysis()});
   box.querySelectorAll('.an-rank>li').forEach(li=>li.onclick=()=>{AN.open=AN.open===li.dataset.k?null:li.dataset.k;renderAnalysis()});

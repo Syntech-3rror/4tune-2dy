@@ -449,3 +449,7 @@ nav.bottom a[aria-current=page]{color:var(--ink);background:color-mix(in srgb,va
 .subnav a[aria-current=page],#theme button[aria-checked=true]{color:var(--q)}
 .top .gear{color:var(--q)}
 #ttl::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--q);margin-right:8px;vertical-align:4px}
+
+/* 분석 탭: 탭 줄·기간·범위 칩까지 상단 고정 (내역 탭 .sl-bar와 같은 방식) */
+#ban .an-top{position:sticky;top:calc(var(--hdr,60px) + var(--subh,52px) + 6px);z-index:4;background:var(--bg);padding:6px 0 2px;margin:0 0 8px}
+#ban .an-top .an-seg{margin-bottom:6px}#ban .an-top .period{margin:0 0 4px}#ban .an-top .an-rng{margin:0 0 8px}
