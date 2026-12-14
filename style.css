@@ -538,3 +538,5 @@ details.ps-tbl{margin-top:6px}details.ps-tbl>summary{font-size:14px;font-weight:
 .dblk{padding:16px 0 8px;border-top:1px solid var(--line);margin-top:12px}.dblk:first-of-type{border-top:0}
 .dblk h3{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800;margin:0 0 4px;color:var(--ink)}
 .dblk h3 b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--fill);font-size:12px}
+/* 계좌 평가액 그래프의 전략 선: 화이트에서 시그니처 초록(#0b7a47)이 검정 QQQ만 선과 붙어 보여 한 톤 밝게 */
+:root{--qline:light-dark(#19a463,#34c77e)}

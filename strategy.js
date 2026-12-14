@@ -68,28 +68,41 @@ function draw(){
   ['c1','c2','c3'].forEach(id=>{const b=$(id);if(b&&b._hide)b._hide()});  // 다시 그리면 열려 있던 툴팁도 닫음
   const out=res.out;const step=Math.max(1,Math.floor(out.length/900));
   const pts=out.filter((r,i)=>i%step===0||i===out.length-1);
-  // chart 2: 전략(시그니처 초록, 굵게) · QQQ만(회색 실선, 가늘게) · 원금(회색 점선). 두 선 사이 전략이 앞선 만큼을 옅게 칠하고, 오른쪽 끝에 이름표
-  if($('s2').clientWidth){const svg=$('s2'),W=svg.clientWidth,H=Math.max(260,Math.min(420,W*.5)),m={l:62,r:50,t:12,b:26};svg.innerHTML='';svg.setAttribute('height',H);
-   const st2=Math.max(1,Math.floor(out.length/((W-m.l-m.r)*1.5)));const p2=out.filter((r,i)=>i%st2===0||i===out.length-1);  // 화면 1px에 1.5점 정도만: 굵은 선이 날짜마다 떨려 뭉개지지 않게
-   const mx=Math.max(...p2.map(r=>Math.max(r[1]+r[2]+r[3],r[4],r[5])));const ys=niceTicks(0,mx,5);const top=ys[ys.length-1]>=mx?ys[ys.length-1]:mx;
-   const fy=v=>H-m.b-v/top*(H-m.t-m.b);const fx=axes(svg,W,H,m,p2[0][0],p2[p2.length-1][0],ys,fy,won);
-   const xs=p2.map(r=>fx(r[0])),S=p2.map(r=>r[1]+r[2]+r[3]),B=p2.map(r=>r[4]),I=p2.map(r=>r[5]);
-   const cQ=css('--q'),cM=css('--mut');
-   el(svg,'path',{d:pathOf(xs.map((x,i)=>[x,fy(Math.max(S[i],B[i]))]))+pathOf(xs.map((x,i)=>[x,fy(B[i])]).reverse()).replace(/^M/,'L')+'Z',fill:cQ,'fill-opacity':.26,stroke:'none'});
-   el(svg,'path',{d:pathOf(xs.map((x,i)=>[x,fy(I[i])])),fill:'none',stroke:cM,'stroke-width':1.3,'stroke-dasharray':'5 4',opacity:.8});
-   el(svg,'path',{d:pathOf(xs.map((x,i)=>[x,fy(B[i])])),fill:'none',stroke:cM,'stroke-width':1.6,'stroke-linejoin':'round'});
-   el(svg,'path',{d:pathOf(xs.map((x,i)=>[x,fy(S[i])])),fill:'none',stroke:cQ,'stroke-width':2.4,'stroke-linejoin':'round'});
-   // 끝 이름표: 겹치면 위아래로 벌림
-   const n=xs.length-1,xe=xs[n],lb=[['전략',fy(S[n]),cQ],['QQQ만',fy(B[n]),cM],['원금',fy(I[n]),cM]].sort((a,b)=>a[1]-b[1]);
-   for(let i=1;i<lb.length;i++)lb[i][1]=Math.max(lb[i][1],lb[i-1][1]+15);
-   const over=lb[lb.length-1][1]-(H-m.b);if(over>0)lb.forEach(l=>l[1]-=over);
-   for(let i=lb.length-2;i>=0;i--)lb[i][1]=Math.min(lb[i][1],lb[i+1][1]-15);
-   const up=m.t+4-lb[0][1];if(up>0){lb[0][1]+=up;for(let i=1;i<lb.length;i++)lb[i][1]=Math.max(lb[i][1],lb[i-1][1]+15)}
-   lb.forEach(([t,y,c])=>{el(svg,'circle',{cx:xe,cy:t==='전략'?fy(S[n]):t==='QQQ만'?fy(B[n]):fy(I[n]),r:3,fill:c});const tx=el(svg,'text',{x:xe+6,y:y+4,style:`fill:${c};font-size:11.5px;font-weight:${t==='원금'?600:700}${t==='원금'?';opacity:.8':''}`});tx.textContent=t});
-   // 누른 날: 세 선 위에 점
-   const dots=[[S,cQ],[B,cM],[I,cM]].map(([a,c])=>[a,el(svg,'circle',{r:3.5,fill:c,stroke:css('--card'),'stroke-width':1.5,visibility:'hidden'})]);
-   hover($('c2'),svg,$('t2'),W,m,xs,i=>{dots.forEach(([a,d])=>{d.setAttribute('cx',xs[i]);d.setAttribute('cy',fy(a[i]));d.setAttribute('visibility','visible')});const r=p2[i];return `${r[0]}<br><span style="color:${cQ}">●</span> 전략 <b>${won(S[i])}</b><br><span style="color:${cM}">●</span> QQQ만 <b>${won(B[i])}</b><br>원금 <b>${won(I[i])}</b><br>차이 <b>${S[i]>=B[i]?'+':'−'}${won(Math.abs(S[i]-B[i]))}</b>`});
-   dots.forEach(([,d])=>svg.appendChild(d));const h0=$('c2')._hide;$('c2')._hide=()=>{h0();dots.forEach(([,d])=>d.setAttribute('visibility','hidden'))};}
+  // chart 2: 위 = 평가액 세 선(전략 초록 굵게 · QQQ만 진한 글자색 · 원금 회색 점선, 끝 이름표에 금액), 아래 = '전략 − QQQ만' 차이 띠.
+  // 두 선은 값이 늘 붙어 다녀서 색만으로는 갈라 보기 어려움 → 차이를 따로 크게 보여 줌
+  if($('s2').clientWidth){const svg=$('s2'),W=svg.clientWidth,HT=Math.max(460,Math.min(580,W*1.2)),DH=92,m={l:50,r:80,t:12,b:26};svg.innerHTML='';svg.setAttribute('height',HT);
+   const yb=HT-m.b-DH-40,d0=yb+40,d1=HT-m.b;  // 위 그래프 바닥, 차이 띠 위·아래
+   const st2=Math.max(1,Math.floor(out.length/((W-m.l-m.r)*1.5)));const p2=out.filter((r,i)=>i%st2===0||i===out.length-1);  // 화면 1px에 1.5점 정도만
+   const S=p2.map(r=>r[1]+r[2]+r[3]),B=p2.map(r=>r[4]),I=p2.map(r=>r[5]),Df=S.map((v,i)=>v-B[i]);
+   const mx=Math.max(...S,...B,...I);const ys=niceTicks(0,mx,5);const top=ys[ys.length-1]>=mx?ys[ys.length-1]:mx;
+   const fy=v=>yb-v/top*(yb-m.t);const ax=v=>v>=10000?(v/10000).toFixed(v%10000?1:0)+'억':v?won(v):'0';
+   const fx=axes(svg,W,HT,m,p2[0][0],p2[p2.length-1][0],ys,fy,ax);const xs=p2.map(r=>fx(r[0]));
+   const cQ=css('--q'),cS=css('--qline'),cB=css('--ink'),cM=css('--mut');
+   el(svg,'path',{d:pathOf(xs.map((x,i)=>[x,fy(I[i])])),fill:'none',stroke:cM,'stroke-width':1.4,'stroke-dasharray':'5 4'});
+   el(svg,'path',{d:pathOf(xs.map((x,i)=>[x,fy(S[i])])),fill:'none',stroke:cS,'stroke-width':3,'stroke-linejoin':'round'});
+   el(svg,'path',{d:pathOf(xs.map((x,i)=>[x,fy(B[i])])),fill:'none',stroke:cB,'stroke-width':1.6,'stroke-linejoin':'round'});  // 가는 QQQ만 선을 위에: 값이 붙은 구간에서도 초록 위로 보임
+   // 차이 띠: 0 위는 초록(전략이 앞섬), 0 아래는 회색(QQQ만이 앞섬)
+   const dlo=Math.min(0,...Df),dhi=Math.max(0,...Df),dr=(dhi-dlo)||1,fd=v=>d1-(v-dlo)/dr*(d1-d0),z=fd(0);
+   el(svg,'line',{x1:m.l,x2:W-m.r,y1:d0-26,y2:d0-26,stroke:css('--line')});
+   const tl=el(svg,'text',{x:m.l,y:d0-6,style:`fill:${cB};font-size:12px;font-weight:700`});tl.textContent='전략이 앞선 금액 (전략 − QQQ만)';
+   const ar=(f)=>pathOf(xs.map((x,i)=>[x,fd(f(Df[i]))]))+`L${xs[xs.length-1].toFixed(1)} ${z.toFixed(1)}L${xs[0].toFixed(1)} ${z.toFixed(1)}Z`;
+   el(svg,'path',{d:ar(v=>Math.max(0,v)),fill:cS,'fill-opacity':.45,stroke:'none'});
+   if(dlo<0)el(svg,'path',{d:ar(v=>Math.min(0,v)),fill:cM,'fill-opacity':.45,stroke:'none'});
+   el(svg,'line',{x1:m.l,x2:W-m.r,y1:z,y2:z,stroke:cM,'stroke-width':1});
+   [[dhi,fd(dhi)],[dlo,fd(dlo)]].forEach(([v,y])=>{if(Math.abs(y-z)<12||Math.round(Math.abs(v))<1)return;const t=el(svg,'text',{x:m.l-6,y:y+4,'text-anchor':'end'});t.textContent=(v>0?'+':'−')+ax(Math.abs(v))});
+   {const t=el(svg,'text',{x:m.l-6,y:z+4,'text-anchor':'end'});t.textContent='0'}
+   // 끝 이름표(이름 + 금액): 겹치면 위아래로 벌림
+   const n=xs.length-1,xe=xs[n],sh=v=>v>=1e6?Math.round(v/1e4).toLocaleString('ko-KR')+'억':v>=1e4?(v/1e4).toFixed(1)+'억':Math.round(v).toLocaleString('ko-KR')+'만';
+   const lb=[['전략',S[n],cQ,800],['QQQ',B[n],cB,700],['원금',I[n],cM,600]].map(l=>[...l,fy(l[1])]).sort((a,b)=>a[4]-b[4]);lb.forEach(l=>l[5]=l[4]);
+   for(let i=1;i<lb.length;i++)lb[i][5]=Math.max(lb[i][5],lb[i-1][5]+16);
+   const over=lb[2][5]-yb;if(over>0)lb.forEach(l=>l[5]-=over);
+   const up=m.t+6-lb[0][5];if(up>0)lb.forEach(l=>l[5]+=up);
+   lb.forEach(([t,v,c,w,y0,y])=>{el(svg,'circle',{cx:xe,cy:y0,r:3.5,fill:t==='전략'?cS:c});const tx=el(svg,'text',{x:xe+7,y:y+4,style:`fill:${c};font-size:12px;font-weight:${w}`});tx.textContent=`${t} ${sh(v)}`});
+   {const v=Df[n],t=el(svg,'text',{x:xe+7,y:fd(v)+4,style:`fill:${v>=0?cQ:cM};font-size:12px;font-weight:800`});t.textContent=Math.round(Math.abs(v))<1?'0':(v>=0?'+':'−')+sh(Math.abs(v))}
+   // 누른 날: 선 위 점
+   const dots=[[S,cS,fy],[B,cB,fy],[I,cM,fy],[Df,v=>css(v>=0?'--q':'--mut'),fd]].map(([a,c,f])=>[a,f,el(svg,'circle',{r:4,fill:typeof c==='string'?c:cQ,stroke:css('--card'),'stroke-width':1.5,visibility:'hidden'})]);
+   hover($('c2'),svg,$('t2'),W,m,xs,i=>{dots.forEach(([a,f,d])=>{d.setAttribute('cx',xs[i]);d.setAttribute('cy',f(a[i]));d.setAttribute('visibility','visible')});dots[3][2].setAttribute('fill',Df[i]>=0?cS:cM);const r=p2[i];return `${r[0]}<br><span style="color:${cS}">●</span> 전략 <b>${won(S[i])}</b><br><span style="color:${cB}">●</span> QQQ만 <b>${won(B[i])}</b><br>원금 <b>${won(I[i])}</b><br>전략이 <b>${won(Math.abs(Df[i]))} ${Df[i]>=0?'앞섬':'뒤짐'}</b>`});
+   dots.forEach(([,,d])=>svg.appendChild(d));const h0=$('c2')._hide;$('c2')._hide=()=>{h0();dots.forEach(([,,d])=>d.setAttribute('visibility','hidden'))};}
   // chart 1: 구간 색칠형. 200일선~1000일선 사이 주황 띠(QLD 구간), 1000일선 아래 보라(TQQQ 구간), 가격선 색 = 그날 기준 새로 살 종목, ○ = QQQ로 옮긴 신고가 날
   if($('s1').clientWidth)drawMA();
   // chart 3 stacked share
