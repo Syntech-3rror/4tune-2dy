@@ -899,8 +899,15 @@ function render(){
   const G=goals();
   $('bgoal').innerHTML=G.length?G.map(g=>`<div class="cat"><div class="ch"><b>${esc(g.name)}</b><span>${man(g.cu)} → ${man(g.go)}${g.due?` · ${esc(String(g.due).slice(0,10))}`:''}</span></div>${bar(g.p)}<small class="note">${Math.round(g.p*100)}% 왔어요</small></div>`).join(''):'<p class="note">시트 \'목표\' 탭을 채우면 보여요.</p>';
   const M=sheet('월별 생활비');
-  if(M){const ys=M.head.slice(1),cs=['--mut','--l2','--q'];$('bmonthly').innerHTML=`<div class="leg">${ys.map((y,k)=>`<span><i style="background:var(${cs[k%3]})"></i>${esc(y)}</span>`).join('')}</div><div class="chart" id="mc"></div>`;
-    bars($('mc'),M.rows.map(r=>String(r[0])),ys.map((y,k)=>({c:cs[k%3],v:M.rows.map(r=>num(r[k+1]))})))}
+  if(M){const ys=M.head.slice(1),cs=['--mut','--l2','--q'];
+    // 시트에 숫자가 없는 지난달은 지출 탭으로 앱이 채움(흐린 막대, 카드값 보정 전). 열 이름의 연도 + 행의 'N월'로 달을 찾고, '제외' 열은 육아·출산 분류를 뺌. 지출 탭 첫 달(중간부터일 수 있음)과 이번 달은 안 채움
+    const T0=new Date(),curYM=`${T0.getFullYear()}-${String(T0.getMonth()+1).padStart(2,'0')}`,SRW=spendRows(),firstYM=SRW.reduce((a,x)=>!a||x.ds<a?x.ds:a,'').slice(0,7);
+    const autoV=(h,lab)=>{const y=String(h).match(/(20\d\d)/),mo=String(lab).match(/(\d{1,2})\s*월/);if(!y||!mo||!firstYM)return NaN;const ym=`${y[1]}-${mo[1].padStart(2,'0')}`;if(ym>=curYM||ym<=firstYM)return NaN;
+      const noKid=/제외/.test(String(h));let s=0,n=0;for(const x of SRW)if(x.ds.slice(0,7)===ym&&!sepCat(x.cat)&&!(noKid&&/육아|출산/.test(x.cat))){s+=x.amt;n++}return n?Math.round(s/1e4):NaN};
+    const ser=ys.map((y,k)=>{const a=[],v=M.rows.map((r,i)=>{const s=num(r[k+1]);if(!isNaN(s))return s;const e=autoV(y,r[0]);if(!isNaN(e))a[i]=true;return e});return {c:cs[k%3],v,a}});
+    const auto=ser.some(s=>s.a.some(Boolean));
+    $('bmonthly').innerHTML=`<div class="leg">${ys.map((y,k)=>`<span><i style="background:var(${cs[k%3]})"></i>${esc(y)}</span>`).join('')}</div><div class="chart" id="mc"></div>${auto?`<p class="note">흐린 막대는 시트에 숫자가 없어 앱이 지출 탭으로 계산한 달이에요(카드값 보정 전): ${M.rows.map((r,i)=>ser.some(s=>s.a[i])?esc(String(r[0])):'').filter(Boolean).join(', ')}. 시트에 숫자를 넣으면 그 숫자로 바뀌어요.</p>`:''}`;
+    bars($('mc'),M.rows.map(r=>String(r[0])),ser)}
   else $('bmonthly').innerHTML='';
   const known=['내역 메모','자동 분류','빼는 결제','사용처 추천','_메모','대출 우대조건','분류 변경','카드 실적','알림 지출','보유 기록','주식모으기','_월별 계획','예산','지출','고정지출','목표','순자산','월별 생활비','보유','마통','금리특약','계좌','적립 계산','연말정산'];
   $('bextra').innerHTML=(data.sheets||[]).filter(s=>!known.includes(s.name)).map(s=>{const v=(s.values||[]).filter(r=>r.some(c=>c!==''));if(!v.length)return '';
@@ -924,7 +931,7 @@ function bars(box,labels,series){
   const mx=Math.max(...series.flatMap(s=>s.v.filter(v=>!isNaN(v))),1),n=labels.length,gw=(W-m.l-m.r)/n,bw=Math.min(14,gw/(series.length+1));
   const fy=v=>H-m.b-v/mx*(H-m.t-m.b);let g='';
   for(let k=0;k<=3;k++){const v=mx*k/3,y=fy(v);g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="${css('--line')}"/><text x="${m.l-6}" y="${y+4}" text-anchor="end">${Math.round(v).toLocaleString('ko-KR')}</text>`}
-  labels.forEach((l,i)=>{const x0=m.l+gw*i+gw/2-bw*series.length/2;series.forEach((s,k)=>{const v=s.v[i];if(isNaN(v))return;g+=`<rect x="${x0+k*bw}" y="${fy(v)}" width="${bw-1}" height="${H-m.b-fy(v)}" rx="2" fill="${css(s.c)}"><title>${esc(l)} ${v.toLocaleString('ko-KR')}만</title></rect>`});
+  labels.forEach((l,i)=>{const x0=m.l+gw*i+gw/2-bw*series.length/2;series.forEach((s,k)=>{const v=s.v[i];if(isNaN(v))return;g+=`<rect x="${x0+k*bw}" y="${fy(v)}" width="${bw-1}" height="${H-m.b-fy(v)}" rx="2" fill="${css(s.c)}"${s.a&&s.a[i]?' fill-opacity=".4"':''}><title>${esc(l)} ${v.toLocaleString('ko-KR')}만${s.a&&s.a[i]?' (앱 계산)':''}</title></rect>`});
     g+=`<text x="${m.l+gw*i+gw/2}" y="${H-6}" text-anchor="middle">${esc(l.replace('월',''))}</text>`});
   box.innerHTML=`<svg height="${H}">${g}</svg><p class="note">단위 만원</p>`;
 }
