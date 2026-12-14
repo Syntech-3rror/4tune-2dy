@@ -975,7 +975,7 @@ function render(){
   const N=netWorth();
   if(N){const parts=N.head.map((h,i)=>({h,i,v:num(N.last[i])})).filter(o=>o.i>0&&o.i!==N.ni&&!isNaN(o.v));
     const pos=parts.filter(o=>o.v>0),neg=parts.filter(o=>o.v<0),tot=pos.reduce((a,o)=>a+o.v,0),pal=['--q','--l2','--l3','--g1','--g2','--g3'];
-    $('bnw').innerHTML=`<div class="figs"><div class="fig key"><span>순자산 · ${esc(String(N.last[0]).slice(0,10))}</span><b>${man(N.val)}</b>${N.diff!=null?`<small>직전 기록 대비 ${N.diff>=0?'+':''}${man(N.diff)}</small>`:''}</div></div>
+    $('bnw').innerHTML=`<div class="figs"><div class="fig key"><span>순자산 · ${esc(String(N.last[0]).slice(0,10))}</span><b>${man(N.val).replace(/(\d)(억|만|원)/g,'$1<em class="u">$2</em>')}</b>${N.diff!=null?`<small>직전 기록 대비 ${N.diff>=0?'+':''}${man(N.diff)}</small>`:''}</div></div>
       <div class="stack">${pos.map((o,k)=>`<i style="flex:${o.v};background:var(${pal[k%pal.length]})"></i>`).join('')}</div>
       <div class="leg">${pos.map((o,k)=>`<span><i style="background:var(${pal[k%pal.length]})"></i>${esc(o.h)} ${man(o.v)} (${Math.round(o.v/tot*100)}%)</span>`).join('')}${neg.map(o=>`<span><i style="background:var(--dn)"></i>${esc(o.h)} ${man(o.v)}</span>`).join('')}</div>
       <div class="chart" id="nwc"></div>`;

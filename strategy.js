@@ -100,7 +100,7 @@ function draw(){
    lb.forEach(([t,v,c,w,y0,y])=>{el(svg,'circle',{cx:xe,cy:y0,r:3.5,fill:t==='전략'?cS:c});const tx=el(svg,'text',{x:xe+7,y:y+4,style:`fill:${c};font-size:12px;font-weight:${w}`});tx.textContent=`${t} ${sh(v)}`});
    {const v=Df[n],t=el(svg,'text',{x:xe+7,y:fd(v)+4,style:`fill:${v>=0?cQ:cM};font-size:12px;font-weight:800`});t.textContent=Math.round(Math.abs(v))<1?'0':(v>=0?'+':'−')+sh(Math.abs(v))}
    // 누른 날: 선 위 점
-   const dots=[[S,cS,fy],[B,cB,fy],[I,cM,fy],[Df,v=>css(v>=0?'--q':'--mut'),fd]].map(([a,c,f])=>[a,f,el(svg,'circle',{r:4,fill:typeof c==='string'?c:cQ,stroke:css('--card'),'stroke-width':1.5,visibility:'hidden'})]);
+   const dots=[[S,cS,fy],[B,cB,fy],[I,cM,fy],[Df,v=>css(v>=0?'--q':'--mut'),fd]].map(([a,c,f])=>[a,f,el(svg,'circle',{r:4,fill:typeof c==='string'?c:cQ,stroke:css('--bg'),'stroke-width':1.5,visibility:'hidden'})]);
    hover($('c2'),svg,$('t2'),W,m,xs,i=>{dots.forEach(([a,f,d])=>{d.setAttribute('cx',xs[i]);d.setAttribute('cy',f(a[i]));d.setAttribute('visibility','visible')});dots[3][2].setAttribute('fill',Df[i]>=0?cS:cM);const r=p2[i];return `${r[0]}<br><span style="color:${cS}">●</span> 전략 <b>${won(S[i])}</b><br><span style="color:${cB}">●</span> QQQ만 <b>${won(B[i])}</b><br>원금 <b>${won(I[i])}</b><br>전략이 <b>${won(Math.abs(Df[i]))} ${Df[i]>=0?'앞섬':'뒤짐'}</b>`});
    dots.forEach(([,,d])=>svg.appendChild(d));const h0=$('c2')._hide;$('c2')._hide=()=>{h0();dots.forEach(([,,d])=>d.setAttribute('visibility','hidden'))};}
   // chart 1: 구간 색칠형. 200일선~1000일선 사이 주황 띠(QLD 구간), 1000일선 아래 보라(TQQQ 구간), 가격선 색 = 그날 기준 새로 살 종목, ○ = QQQ로 옮긴 신고가 날
@@ -136,7 +136,7 @@ function drawMA(){
   const vals=rp.flatMap(r=>[r[1],r[2],r[3]]),lo=Math.min(...vals)*.97,hi=Math.max(...vals)*1.03,L=Math.log;
   const fy=v=>m.t+(1-(L(v)-L(lo))/(L(hi)-L(lo)))*(H-m.t-m.b);
   const a=Date.parse(rp[0][0]),b=Date.parse(rp[rp.length-1][0]),fx=d=>m.l+(Date.parse(d)-a)/(b-a)*(W-m.l-m.r);
-  const cL=css('--line'),cM=css('--mut'),cQ=css('--q'),c2=css('--l2'),c3=css('--l3'),cC=css('--card');
+  const cL=css('--line'),cM=css('--mut'),cQ=css('--q'),c2=css('--l2'),c3=css('--l3'),cC=css('--bg');
   // 세로 눈금(로그 축이지만 값은 깔끔한 간격): 5개 이하
   let ys=[];for(const s of[1,2,5,10,20,25,50,100,200,250,500,1000]){ys=[];for(let v=Math.ceil(lo/s)*s;v<=hi;v+=s)ys.push(v);if(ys.length<=5)break}
   let g='';ys.forEach(v=>{const y=fy(v);g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="${cL}"/><text x="${m.l-6}" y="${y+4}" text-anchor="end">$${v}</text>`});
@@ -297,7 +297,7 @@ function drawQW(){
    zBadge($('qwzb'),{A:'--mut',B:'--l2',C:'--l3'}[zl],`지금 ${{A:'대기',B:'매수 구간',C:'강한 매수 구간'}[zl]}`,zl==='A'?`120주선 위 ${pc(lr[1],lr[2])}`:zl==='B'?`120주선 아래 ${pc(lr[1],lr[2])} · 200주선 위 ${pc(lr[1],lr[3])}`:`200주선 아래 ${pc(lr[1],lr[3])}`)}
   gs+=`<circle cx="${xe}" cy="${fy(lr[1])}" r="3.5" fill="${zc[zone(lr)]}"/>`+endLbl([[`$${Math.round(lr[1])}`,fy(lr[1]),zc[zone(lr)],800],['120주',fy(lr[2]),cM],['200주',fy(lr[3]),cM]],xe,bot);
   svg.insertAdjacentHTML('beforeend',gs);
-  const dot=el(svg,'circle',{r:4,stroke:css('--card'),'stroke-width':1.5,visibility:'hidden'});
+  const dot=el(svg,'circle',{r:4,stroke:css('--bg'),'stroke-width':1.5,visibility:'hidden'});
   hover($('qwc'),svg,$('qwt'),W,m,xs,i=>{const r=S[i];dot.setAttribute('cx',xs[i]);dot.setAttribute('cy',fy(r[1]));dot.setAttribute('fill',zc[zone(r)]);dot.setAttribute('visibility','visible');
     return `${r[0]} 주<br>QLD <b>$${r[1].toFixed(2)}</b><br>120주선 <b>$${r[2].toFixed(2)}</b><br>200주선 <b>$${r[3].toFixed(2)}</b><br><b style="color:${zc[zone(r)]}">${{A:'대기',B:'매수 구간',C:'강한 매수 구간'}[zone(r)]}</b>`});
   const h0=$('qwc')._hide;$('qwc')._hide=()=>{h0();dot.setAttribute('visibility','hidden')};
@@ -317,7 +317,7 @@ function areaBetween(xs,a,b,fill,op){const P=(ys)=>xs.map((x,i)=>x.toFixed(1)+' 
 function zoneTag(xs,top,bot,txt,col,minH=18){const n=xs.length,x0=xs[0]+52,x1=xs[n-1]-52;let bi=-1,bh=0;
   for(let i=0;i<n;i++){if(xs[i]<x0||xs[i]>x1)continue;const h=bot[i]-top[i];if(h>bh){bh=h;bi=i}}
   if(bi<0||bh<minH)return '';
-  return `<text x="${xs[bi].toFixed(1)}" y="${((top[bi]+bot[bi])/2+4).toFixed(1)}" text-anchor="middle" style="fill:${col};font-size:11.5px;font-weight:800;paint-order:stroke;stroke:${css('--card')};stroke-width:3px;stroke-linejoin:round">${txt}</text>`}
+  return `<text x="${xs[bi].toFixed(1)}" y="${((top[bi]+bot[bi])/2+4).toFixed(1)}" text-anchor="middle" style="fill:${col};font-size:11.5px;font-weight:800;paint-order:stroke;stroke:${css('--bg')};stroke-width:3px;stroke-linejoin:round">${txt}</text>`}
 // 그래프 위 '지금 OO 구간' 배지
 function zBadge(el,cv,t,sub){if(!el)return;el.innerHTML=`<b style="background:color-mix(in srgb,var(${cv}) 16%,transparent);color:var(${cv})">${t}</b><span>${sub}</span>`}
 // 끝 이름표: 겹치면 위아래로 벌림
@@ -335,7 +335,7 @@ function run(){
    ['','연환산 수익률(IRR)',`${(r.irrS*100).toFixed(1)}%`,`QQQ만 ${(r.irrB*100).toFixed(1)}%`],
    ['','계좌 최대 하락',pct0(r.mddS),`QQQ만 ${pct0(r.mddB)} · ${r.mddSd.slice(0,7)}`]];
   if(tx)F.push(['','낸 양도세(추정)',won(r.taxPaid),'스위칭 때 22%, 연 250만 공제']);
-  $('figs').innerHTML=F.map(f=>`<div class="fig ${f[0]}"><span>${f[1]}</span><b>${f[2]}</b><small>${f[3]}</small></div>`).join('');
+  $('figs').innerHTML=F.map(f=>`<div class="fig ${f[0]}"><span>${f[1]}</span><b>${String(f[2]).replace(/(\d)(억|만|원)/g,'$1<em class="u">$2</em>')}</b><small>${f[3]}</small></div>`).join('');
   $('tb').tBodies[0].innerHTML=r.sw.length?r.sw.slice().reverse().map(s=>`<tr><td>${s[0]}</td><td>${won(s[1])}</td><td>${s[2]<.01?(s[2]*100).toFixed(1)+'%':pct0(s[2])}</td>${tx?`<td>${won(s[3])}</td>`:''}</tr>`).join(''):'<tr><td colspan="3">이 기간엔 스위칭이 없었어요</td></tr>';
   $('tbtax').hidden=!tx;
   $('ybn').innerHTML=`<b>${y}년 ${+st.slice(5)}월부터 ${dayTxt(r)}</b> 산다고 가정했어요(위 '적립 시작'·'적립 주기'·'월 적립액'으로 바꿀 수 있어요). 살 종목은 그 전날 QQQ 종가로 정해요: 200일선 위면 QQQ, 200일선 아래면 QLD, 200일선과 1000일선 둘 다 아래면 TQQQ. 이미 산 건 그대로 두고, QQQ 종가가 신고가인 날 가진 QLD·TQQQ를 전부 QQQ로 옮겨요. 'QQQ만'은 같은 날 같은 금액으로 QQQ만 샀을 때예요. 수익률은 그해 새로 넣은 돈을 빼고 계산했고, ${r.years.length?r.years[r.years.length-1].y+'년은 지금까지예요.':''}${tx?' 양도세(신고가 날 옮길 때 22%)는 반영했고, 수수료·환율은 넣지 않았어요.':' 세금·수수료·환율은 계산에 넣지 않았어요.'}`;
@@ -421,7 +421,7 @@ function drawDip(t){
   const S=X.series;
   // 가격+200일선
   // 구간 색칠형: 200일선 아래로 내려간 만큼 주황, 가격선도 그 구간은 주황, 끝 이름표
-  const cI=css('--ink'),c2=css('--l2'),cM=css('--mut'),cC=css('--card'),zc={A:cI,B:c2};
+  const cI=css('--ink'),c2=css('--l2'),cM=css('--mut'),cC=css('--bg'),zc={A:cI,B:c2};
   {const svg=$('ds-'+t),W=svg.clientWidth||340,H=Math.max(220,Math.min(300,W*.5)),m={l:48,r:46,t:10,b:24};svg.setAttribute('height',H);
    const vals=S.flatMap(r=>[r[1],r[2]]).filter(v=>v),lo=Math.min(...vals)*.97,hi=Math.max(...vals)*1.02;
    const fy=v=>H-m.b-(v-lo)/(hi-lo)*(H-m.t-m.b);const fx=axes(svg,W,H,m,S[0][0],S[S.length-1][0],niceTicks(lo,hi,5),fy,v=>'$'+v);const xs=S.map(r=>fx(r[0]));
@@ -481,7 +481,7 @@ function drawBTC(){
    <details><summary class="note">구간이 바뀐 기록</summary><table><tbody>${M.changes.slice().reverse().map(c=>`<tr><td>${c[0]}</td><td>${(BZ[c[1]]||BZ.mid)[0]}</td><td>Z ${(+c[2]).toFixed(2)}</td></tr>`).join('')}</tbody></table></details></section>`;
   perChips($('btcper'),BTC_PER,'btc.per','전체',drawBTC);
   const cut=perCut(M.series[M.series.length-1][0],BTC_PER[perGet('btc.per',BTC_PER,'전체')]),S=M.series.filter(r=>r[0]>=cut);
-  const cI=css('--ink'),c2=css('--l2'),cU=css('--up'),cM=css('--mut'),cC=css('--card'),zn=r=>r[3]>=T2?'H2':r[3]>=T1?'H1':r[1]<=r[2]?'L':'M',zc={H2:cU,H1:cU,M:cI,L:c2},zs=S.map(zn),nm={H2:'2차 매도 구간',H1:'1차 매도 구간',M:'보통',L:'저평가 구간'};
+  const cI=css('--ink'),c2=css('--l2'),cU=css('--up'),cM=css('--mut'),cC=css('--bg'),zn=r=>r[3]>=T2?'H2':r[3]>=T1?'H1':r[1]<=r[2]?'L':'M',zc={H2:cU,H1:cU,M:cI,L:c2},zs=S.map(zn),nm={H2:'2차 매도 구간',H1:'1차 매도 구간',M:'보통',L:'저평가 구간'};
   const lr=S[S.length-1],zl=zs[zs.length-1];
   // Z 그래프: T1~T2 옅은 빨강(1차), T2 위 진한 빨강(2차), 0 아래 주황, 선 색 = 그날 구간
   {const svg=$('bzs'),W=svg.clientWidth||340,H=Math.max(220,Math.min(300,W*.55)),m={l:36,r:46,t:10,b:24};svg.setAttribute('height',H);

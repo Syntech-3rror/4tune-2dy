@@ -603,3 +603,39 @@ table.lt-t th{font-weight:600;opacity:.7;font-size:12px}table.lt-t td{border-top
 #tab-budget .subnav{box-shadow:0 0 0 6px var(--bg),calc(-1*var(--gx)) 0 0 6px var(--bg),var(--gx) 0 0 6px var(--bg)}
 #tab-budget .subnav::before{left:calc(-1*var(--gx));right:calc(-1*var(--gx))}
 #h-today{margin-bottom:0}
+/* ── 카드 없는 디자인을 나머지 탭(내역·분석·투자·카드·자산)에도. 설정 탭은 입력 폼이라 그대로 ── */
+:root{--pop:light-dark(#ffffff,#1a1d23)}
+:root:has(main>.tab:not(#tab-settings):not([hidden])){--bg:light-dark(#ffffff,#0f1115)}
+main>.tab:not(#tab-settings){--card:var(--bg);--line:light-dark(#e3e6ea,#262b31);--gx:max(16px,env(safe-area-inset-left));font-family:Manrope,"Pretendard Variable",Pretendard,"Noto Sans KR",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+:is(#tab-spend,#tab-analysis,#tab-invest,#tab-card,#tab-assets) :is(.card,.list,.cat,.figs,.scroll,.now,.sl-ul){border-radius:0!important;background:transparent}
+:is(#tab-spend,#tab-analysis,#tab-invest,#tab-card,#tab-assets) :is(.dsum,.sx-g.near){border-radius:0!important}
+:is(#tab-spend,#tab-analysis,#tab-invest,#tab-card,#tab-assets) :is(.bar,.bar i,.cd-bar,.cd-bar i,.sx-bar,.sx-bar i,.stack,.an-stack,.an-bar2,.an-bar2 i){border-radius:0}
+:is(#tab-spend,#tab-analysis,#tab-invest,#tab-card,#tab-assets) .u{font-style:normal;font-size:.56em;font-weight:700;margin-left:1px}
+:is(#tab-spend,#tab-analysis,#tab-invest,#tab-card,#tab-assets) h2{margin:30px calc(-1*var(--gx)) 0;padding:0 var(--gx) 9px;border-bottom:2px solid var(--ink);font-size:15px;font-weight:800}
+:is(#tab-spend,#tab-analysis,#tab-invest,#tab-card,#tab-assets) :is(.card,.cat){margin:0 calc(-1*var(--gx))!important;padding:14px var(--gx);box-shadow:inset 0 -1px 0 var(--line)}
+:is(#tab-spend,#tab-analysis,#tab-invest,#tab-card,#tab-assets) .list{margin:0 calc(-1*var(--gx));padding:0}
+:is(#tab-spend,#tab-analysis,#tab-invest,#tab-card,#tab-assets) .list li{padding:12px var(--gx);border-bottom:1px solid var(--line)}
+:is(#tab-spend,#tab-analysis,#tab-invest,#tab-card,#tab-assets) .card .list{background:transparent;margin:10px calc(-1*var(--gx)) 0}
+:is(#tab-spend,#tab-analysis,#tab-invest,#tab-card,#tab-assets) .figs{margin:0 calc(-1*var(--gx));border-top:0}
+:is(#tab-spend,#tab-analysis,#tab-invest,#tab-card,#tab-assets) .fig{padding:14px var(--gx);box-shadow:inset 0 -1px 0 var(--line),inset -1px 0 0 var(--line)}
+:is(#tab-spend,#tab-analysis,#tab-invest,#tab-card,#tab-assets) .fig b{font-size:clamp(22px,6.4vw,28px);font-weight:800;letter-spacing:-.03em}
+:is(#tab-spend,#tab-analysis,#tab-invest,#tab-card,#tab-assets) .scroll{padding:0;margin:0 calc(-1*var(--gx));padding-inline:var(--gx)}
+:is(#tab-spend,#tab-analysis,#tab-invest,#tab-card,#tab-assets) :is(.ln-sum>div,.ps-mini div,.sx-it,.an-rows,.an-cap,.cd-ln,.sx-tax,.warnbox,.ck){border-radius:0}
+.sl-ul{margin:0 calc(-1*var(--gx));padding:0}.sl-ul>li{padding-inline:var(--gx)!important}
+.sl-d{margin:0 calc(-1*var(--gx));padding:16px var(--gx) 6px;border-bottom:2px solid var(--ink)}
+main>.tab .subnav{box-shadow:0 0 0 6px var(--bg),calc(-1*var(--gx)) 0 0 6px var(--bg),var(--gx) 0 0 6px var(--bg)}
+main>.tab .subnav::before{left:calc(-1*var(--gx));right:calc(-1*var(--gx))}
+.sl-bar,#ban .an-top{margin-inline:calc(-1*var(--gx));padding-inline:var(--gx)}
+.tip{background:var(--pop);box-shadow:0 6px 24px rgba(0,0,0,.14),0 0 0 1px var(--line)}
+@media (max-width:600px){#tab-invest .stbl tr{border-radius:0;margin:0 calc(-1*var(--gx));padding:14px var(--gx);background:transparent;border-bottom:1px solid var(--line)}
+ #tab-invest .stbl tbody tr.sel{background:var(--soft);outline:0;box-shadow:inset 3px 0 0 var(--q)}}
+#tab-invest .dsum{margin:0 calc(-1*var(--gx)) 8px;padding:16px var(--gx) 10px;background:color-mix(in srgb,var(--q) 8%,var(--bg))}
+:is(#tab-spend,#tab-analysis,#tab-invest,#tab-card,#tab-assets) :is(.chip:not([aria-selected=true]),.sl-f select,#sl-q){background:var(--fill)}
+#figs.figs{grid-template-columns:1fr 1fr!important;gap:0}
+#figs .fig:nth-child(odd){padding-left:var(--gx);padding-right:16px}
+#figs .fig:nth-child(even){padding-left:16px;padding-right:var(--gx);box-shadow:inset 0 -1px 0 var(--line)}
+:is(#tab-spend,#tab-analysis,#tab-invest,#tab-card,#tab-assets) .fig:only-child{box-shadow:inset 0 -1px 0 var(--line)}
+#figs .fig:last-child:nth-child(odd){grid-column:1/-1}
+#tab-invest .dtbl td em{white-space:nowrap}
+#tab-invest .dsec{border-top:0}
+#tab-card #ctab h2+.note{margin-top:12px}

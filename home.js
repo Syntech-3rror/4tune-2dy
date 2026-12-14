@@ -84,7 +84,7 @@ window.renderRetire=()=>{
 window.renderHold=()=>{
   const H=window.holdings&&holdings(),K=window.fmtKRW;if(!H||!H.items.length)return;
   const q=window.MARKET?.quotes||{};
-  $('hold').innerHTML=`<div class="figs"><div class="fig key"><span>평가액 합계</span><b>${K(H.total)}</b><small>${H.cost?`산 돈 ${K(H.cost)} 대비 <i class="${pcls(H.costV/H.cost-1)}">${pc(H.costV/H.cost-1)}</i>`:''}${H.fx?` · 환율 ${H.fx.toFixed(0)}원`:''}</small></div></div>
+  $('hold').innerHTML=`<div class="figs"><div class="fig key"><span>평가액 합계</span><b>${uh(K(H.total))}</b><small>${H.cost?`산 돈 ${K(H.cost)} 대비 <i class="${pcls(H.costV/H.cost-1)}">${pc(H.costV/H.cost-1)}</i>`:''}${H.fx?` · 환율 ${H.fx.toFixed(0)}원`:''}</small></div></div>
   <ul class="list">${H.items.map(x=>{const md=s=>esc(String(s||'').slice(5).replace('-','/'));
     const src=x.sym==='CASH'?(x.src==='뱅샐'?` · 뱅샐 ${md(x.base)}`:''):x.live?(x.src==='시트'?` · 시트 수량 × 시세`:` · ${x.src} ${md(x.base)} 기준 수량 × 시세`):' · 시트 평가액';
     const det=x.live?`${+x.qty.toFixed(COINRE.test(x.sym)?6:4)}${COINRE.test(x.sym)?'':'주'}${x.avg>0?` · 평단 ${K(x.avg)}`:''} · 지금 ${K(x.px)}`:'';
