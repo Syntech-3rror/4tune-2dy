@@ -133,6 +133,62 @@ def fear_greed():
     return {"score": round(j["score"], 1), "rating": j.get("rating"), "time": j.get("timestamp")}
 
 
+def btc_mvrv():
+    """비트코인 MVRV Z-Score: (시가총액 − 실현 시가총액) ÷ 그날까지 시가총액 표준편차.
+    Coin Metrics 무료 Community API(키 없음)의 시가총액·MVRV·가격으로 계산. 실현 시가총액 = 시가총액 ÷ MVRV.
+    2011년부터 담되, 최근 400일은 매일, 그 전은 주마다(그 주 마지막 날) 한 점. 열: [날짜, 가격, 실현가격, Z]"""
+    import datetime as _dt
+    url = ("https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc"
+           "&metrics=CapMrktCurUSD,CapMVRVCur,PriceUSD&page_size=10000&start_time=2010-01-01")
+    rows = []
+    while url:
+        for i in range(4):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+                    j = json.load(r)
+                break
+            except Exception as e:  # noqa: BLE001
+                if i == 3:
+                    raise
+                print(f"MVRV 재시도: {e}", file=sys.stderr)
+                time.sleep(5 * (i + 1))
+        rows += j.get("data", [])
+        url = j.get("next_page_url")
+    n, mean, m2, out = 0, 0.0, 0.0, []
+    for x in rows:
+        try:
+            mc, mv, p = float(x["CapMrktCurUSD"]), float(x["CapMVRVCur"]), float(x["PriceUSD"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not (mc > 0 and mv > 0 and p > 0):
+            continue
+        n += 1
+        d = mc - mean
+        mean += d / n
+        m2 += d * (mc - mean)
+        sd = (m2 / n) ** 0.5
+        out.append((x["time"][:10], p, p / mv, (mc - mc / mv) / sd if sd else 0.0))
+        p7 = p * (mc / mv + 7 * sd) / mc  # 오늘 표준편차로 Z가 7이 되는 가격(대략)
+    s = [a for a in out if a[0] >= "2011-01-01"]
+    cut = s[-400][0]
+    wk = lambda d: _dt.date.fromisoformat(d).isocalendar()[:2]
+    rd = lambda v: round(v) if v >= 100 else round(v, 2)
+    # 구간은 반올림 전 값으로: Z ≥ 7 과열, 가격 ≤ 실현가격(Z ≤ 0) 저평가
+    zn = lambda a: "hot" if a[3] >= 7 else ("low" if a[1] <= a[2] else "mid")
+    pts = [a for i, a in enumerate(s)
+           if a[0] >= cut or i + 1 == len(s) or wk(s[i + 1][0]) != wk(a[0]) or s[i + 1][0] >= cut]
+    ser = [[a[0], rd(a[1]), rd(a[2]), round(a[3], 2)] for a in pts]
+    hist, cur = [], None
+    for a in pts:
+        z = zn(a)
+        if z != cur:
+            hist.append([a[0], z, round(a[3], 2)])
+            cur = z
+    last = ser[-1]
+    return {"date": last[0], "price": last[1], "real": last[2], "z": last[3], "zone": cur, "p7": round(p7),
+            "max": max(a[3] for a in ser), "series": ser, "changes": hist[-20:]}
+
+
 def zone(r):
     return "Q" if r[1] >= r[2] else ("L2" if r[1] >= r[3] else "L3")
 
@@ -214,6 +270,14 @@ def main(path):
         print(f"공포탐욕 실패: {e}", file=sys.stderr)
         dips["FG"] = None
     try:
+        mvrv = btc_mvrv()
+    except Exception as e:  # noqa: BLE001  실패하면 지난 값 그대로 둠
+        print(f"MVRV 실패: {e}", file=sys.stderr)
+        try:
+            mvrv = json.load(open(path)).get("mvrv")
+        except Exception:  # noqa: BLE001
+            mvrv = None
+    try:
         prev = json.load(open(path))["meta"]
     except Exception:  # noqa: BLE001
         prev = {}
@@ -242,6 +306,7 @@ def main(path):
                  "signal": signal, "ath": ath, "ath_date": ath_d, "near_ath": near_ath, "qldw_zone": qw["zone"] if qw else prev.get("qldw_zone")},
         "qldw": qw,
         "dips": dips,
+        "mvrv": mvrv,
         "quotes": quotes,
         "hist": hist,
         "changes": changes[-40:],

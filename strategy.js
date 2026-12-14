@@ -354,6 +354,7 @@ function strategies(){
   const Q=D.qldw;if(Q){const z=QZ[Q.zone];L.push({id:'qw',name:'QLD 주봉 120·200주선',pos:z[0],cls:z[2],why:`QLD $${Q.close.toFixed(2)}, 120주선 대비 ${g(Q.close,Q.ma120)}, 200주선 대비 ${g(Q.close,Q.ma200)}`})}
   if(D.dips)['SPY','QQQ'].forEach(t=>{if(!D.dips[t])return;const c=dipChecks(t),n=c.filter(x=>x[3]).length;
     L.push({id:t,name:DIPN[t],pos:n>=3?`강한 매수 신호 (${n}/5)`:n>=1?`일부 충족 (${n}/5)`:'신호 없음 (0/5)',cls:n>=3?'--l3':n>=1?'--l2':'--mut',why:c.filter(x=>x[3]).map(x=>x[0]).join(', ')||'충족한 지표 없음'})});
+  const M=D.mvrv;if(M){const z=BZ[M.zone];L.push({id:'btc',name:'비트코인 MVRV Z-Score',pos:`${z[0]} (Z ${M.z.toFixed(2)})`,cls:z[1],why:`BTC $${Math.round(M.price).toLocaleString('en-US')}, 실현가격 $${Math.round(M.real).toLocaleString('en-US')} 대비 ${((M.price/M.real-1)*100).toFixed(1)}%`})}
   return L;
 }
 let SEL=localStorage.getItem('strat.sel')||'ma';
@@ -376,8 +377,8 @@ window.invGo=(sub,sel)=>{if(sel){SEL=sel;localStorage.setItem('strat.sel',sel)}S
 document.querySelectorAll('#isub a').forEach(a=>a.onclick=e=>{e.preventDefault();setSub(a.dataset.it,true)});
 setSub(SUB);
 function showSel(scroll){
-  ['ma','qw','SPY','QQQ'].forEach(id=>{const p=$('p-'+id);if(p)p.hidden=id!==SEL});
-  if(SEL==='ma')draw();else if(SEL==='qw')drawQW();else drawDip(SEL);
+  ['ma','qw','SPY','QQQ','btc'].forEach(id=>{const p=$('p-'+id);if(p)p.hidden=id!==SEL});
+  if(SEL==='ma')draw();else if(SEL==='qw')drawQW();else if(SEL==='btc')drawBTC();else drawDip(SEL);
 }
 function drawDip(t){
   const box=$('p-'+t);if(!box||!D.dips||!D.dips[t])return;const X=D.dips[t],c=dipChecks(t),n=c.filter(x=>x[3]).length;
@@ -431,6 +432,69 @@ function drawDip(t){
    hover($(id+'c-'+t),svg,$(id+'t-'+t),W,m,xs,i=>`${S[i][0]}<br><b>${fmt(V[i])}</b>${zs[i]==='B'?' · 기준 충족':''}`)};
   sub('r',3,0,100,30,v=>(+v).toFixed(0));
   const mn=Math.min(X.dd_th*1.3,...S.map(r=>r[4]));sub('x',4,Math.floor(mn/5)*5,0,X.dd_th,v=>(+v).toFixed(0)+'%');
+}
+
+// ── 비트코인 MVRV Z-Score (구간 색칠형) ──
+// Z = (시가총액 − 실현 시가총액) ÷ 그날까지 시가총액 표준편차. Z ≤ 0(가격 ≤ 실현가격) 저평가, Z ≥ 7 과열
+const BZ={low:['저평가 구간','--l2'],mid:['보통','--mut'],hot:['과열 구간','--up']};
+const BTC_PER={'1년':1,'3년':3,'전체':99};
+window.btcMvrv=()=>D&&D.mvrv;
+function drawBTC(){
+  const M=D&&D.mvrv,box=$('p-btc');if(!M||!box)return;
+  const z=BZ[M.zone],usd=v=>'$'+Math.round(v).toLocaleString('en-US'),pc=(a,b)=>{const v=(a/b-1)*100;return (v>0?'+':'')+v.toFixed(1)+'%'};
+  const lines=M.zone==='low'?[`가격 ${usd(M.price)}이 실현가격 ${usd(M.real)}보다 ${Math.abs((M.price/M.real-1)*100).toFixed(1)}% 아래예요. 시장 전체가 평균적으로 손실인 구간이라, 지난 사이클에선 바닥 근처였어요.`,`실현가격 위로 올라가면 Z가 0을 넘어 '보통'으로 바뀌어요.`]
+   :M.zone==='hot'?[`Z ${M.z.toFixed(2)}로 7 이상이에요. 지난 사이클에선 고점 근처였어요. 새로 사기보다 조심할 구간이에요.`]
+   :[`가격이 실현가격 <b>${usd(M.real)}</b>(${pc(M.real,M.price)}) 아래로 내려가면 Z가 0 아래, 저평가 구간이에요.`,`Z가 7이 되는 가격은 지금 기준 약 <b>${usd(M.p7)}</b>(${pc(M.p7,M.price)})예요. 그 위는 과열 구간.`];
+  box.innerHTML=`<h2 class="sph">비트코인 MVRV Z-Score</h2><section class="card">
+   <div class="pick"><span>지금</span><b style="background:var(${z[1]})">${z[0]}</b><small>${M.date} 기준 · Z ${M.z.toFixed(2)} · BTC ${usd(M.price)} · 실현가격 ${usd(M.real)}</small></div>
+   <ul class="nowl">${lines.map(t=>`<li>${t}</li>`).join('')}</ul>
+   <div class="chips per" id="btcper" role="tablist" aria-label="기간"></div>
+   <h3 class="note">MVRV Z-Score · 7 위 과열, 0 아래 저평가</h3>
+   <div class="leg"><span><i class="ln" style="background:var(--up)"></i>과열 구간</span><span><i class="ln" style="background:var(--ink)"></i>보통</span><span><i class="ln" style="background:var(--l2)"></i>저평가 구간</span></div>
+   <p class="zbadge" id="bzb"></p>
+   <div class="chart" id="bzc"><svg id="bzs"></svg><div class="tip" id="bzt"></div></div>
+   <h3 class="note">BTC 가격과 실현가격 · 세로축 로그 눈금</h3>
+   <div class="chart" id="bpc"><svg id="bps"></svg><div class="tip" id="bpt"></div></div>
+   <p class="note">실현가격은 모든 비트코인을 마지막으로 옮겨진 날 가격으로 매긴 평균 매입가예요. 가격이 실현가격 아래로 내려간 만큼 주황으로 칠해요(Z가 0 아래인 것과 같아요). 가격선 색이 그날 구간.</p>
+   <p class="note">Z = (시가총액 − 실현 시가총액) ÷ 그날까지 시가총액의 표준편차. Coin Metrics 무료 공개 API(시가총액·MVRV)로 매일 아침 7시에 직접 계산해요. 실현 시가총액 계산 방식이 조금 달라서 다른 사이트 값과 조금 다를 수 있어요. 지난 고점은 2013년 약 10.7, 2017년 약 10.1, 2021년 약 7.2였어요.</p>
+   <details><summary class="note">구간이 바뀐 기록</summary><table><tbody>${M.changes.slice().reverse().map(c=>`<tr><td>${c[0]}</td><td>${BZ[c[1]][0]}</td><td>Z ${(+c[2]).toFixed(2)}</td></tr>`).join('')}</tbody></table></details></section>`;
+  perChips($('btcper'),BTC_PER,'btc.per','전체',drawBTC);
+  const cut=perCut(M.series[M.series.length-1][0],BTC_PER[perGet('btc.per',BTC_PER,'전체')]),S=M.series.filter(r=>r[0]>=cut);
+  const cI=css('--ink'),c2=css('--l2'),cU=css('--up'),cM=css('--mut'),cC=css('--card'),zn=r=>r[3]>=7?'H':r[1]<=r[2]?'L':'M',zc={H:cU,M:cI,L:c2},zs=S.map(zn),nm={H:'과열 구간',M:'보통',L:'저평가 구간'};
+  const lr=S[S.length-1],zl=zs[zs.length-1];
+  // Z 그래프: 7 위 빨강 띠, 0 아래 주황 띠, 선 색 = 그날 구간
+  {const svg=$('bzs'),W=svg.clientWidth||340,H=Math.max(220,Math.min(300,W*.55)),m={l:36,r:46,t:10,b:24};svg.setAttribute('height',H);
+   const V=S.map(r=>r[3]),lo=Math.min(-1,Math.floor(Math.min(...V))),hi=Math.max(8,Math.ceil(Math.max(...V))+.5);
+   const fy=v=>H-m.b-(v-lo)/(hi-lo)*(H-m.t-m.b);const ys=[0,7].concat(niceTicks(lo,hi,4).filter(v=>Number.isInteger(v)&&v&&Math.abs(v-7)>1.5));
+   const fx=axes(svg,W,H,m,S[0][0],lr[0],ys,fy,v=>(+v).toFixed(0));const xs=S.map(r=>fx(r[0])),YV=V.map(fy),xe=xs[xs.length-1];
+   let g=`<rect x="${m.l}" y="${m.t}" width="${W-m.l-m.r}" height="${fy(7)-m.t}" fill="${cU}" fill-opacity=".10"/><rect x="${m.l}" y="${fy(0)}" width="${W-m.l-m.r}" height="${H-m.b-fy(0)}" fill="${c2}" fill-opacity=".12"/>`;
+   g+=areaBetween(xs,V.map(v=>fy(Math.max(v,7))),xs.map(()=>fy(7)),cU,.28)+areaBetween(xs,xs.map(()=>fy(0)),V.map(v=>fy(Math.min(v,0))),c2,.3);
+   g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${fy(7)}" y2="${fy(7)}" stroke="${cU}" stroke-dasharray="4 3" stroke-opacity=".8"/><line x1="${m.l}" x2="${W-m.r}" y1="${fy(0)}" y2="${fy(0)}" stroke="${c2}" stroke-dasharray="4 3" stroke-opacity=".8"/>`;
+   g+=segLine(xs,YV,zs,zc,1.9);
+   const tag=(y,t,c)=>`<text x="${m.l+6}" y="${y}" style="fill:${c};font-size:11.5px;font-weight:800;paint-order:stroke;stroke:${cC};stroke-width:3px;stroke-linejoin:round">${t}</text>`;
+   g+=tag(m.t+15,'과열 구간 (7 이상)',cU)+tag(H-m.b-6,'저평가 구간 (0 이하)',c2);
+   zBadge($('bzb'),{H:'--up',M:'--mut',L:'--l2'}[zl],`지금 ${nm[zl]}`,`Z ${lr[3].toFixed(2)} · ${zl==='L'?'0 아래':zl==='H'?'7 위':'0과 7 사이'}`);
+   g+=`<circle cx="${xe}" cy="${fy(lr[3])}" r="3.5" fill="${zc[zl]}"/>`+endLbl([[lr[3].toFixed(2),fy(lr[3]),zc[zl],800]],xe,H-m.b);
+   svg.insertAdjacentHTML('beforeend',g);
+   const dot=el(svg,'circle',{r:4,stroke:cC,'stroke-width':1.5,visibility:'hidden'});
+   hover($('bzc'),svg,$('bzt'),W,m,xs,i=>{const r=S[i];dot.setAttribute('cx',xs[i]);dot.setAttribute('cy',YV[i]);dot.setAttribute('fill',zc[zs[i]]);dot.setAttribute('visibility','visible');
+     return `${r[0]}<br>Z <b>${r[3].toFixed(2)}</b> · <b style="color:${zc[zs[i]]}">${nm[zs[i]]}</b><br>BTC <b>${usd(r[1])}</b><br>실현가격 <b>${usd(r[2])}</b>`});
+   const h0=$('bzc')._hide;$('bzc')._hide=()=>{h0();dot.setAttribute('visibility','hidden')}}
+  // 가격 그래프(로그): 실현가격 회색, 가격이 그 아래면 사이를 주황으로
+  {const svg=$('bps'),W=svg.clientWidth||340,H=Math.max(200,Math.min(280,W*.5)),m={l:52,r:46,t:10,b:24};svg.setAttribute('height',H);
+   const vals=S.flatMap(r=>[r[1],r[2]]),lo=Math.min(...vals)*.9,hi=Math.max(...vals)*1.1,L=Math.log;
+   const fy=v=>H-m.b-(L(v)-L(lo))/(L(hi)-L(lo))*(H-m.t-m.b);
+   const cand=[];for(let e=-1;e<=6;e++)[1,2,5].forEach(k=>cand.push(k*Math.pow(10,e)));let ys=cand.filter(v=>v>=lo&&v<=hi);if(ys.length<2){ys=[];for(let e=-1;e<=6;e++)[1,1.5,2,3,5,7].forEach(k=>{const v=k*Math.pow(10,e);if(v>=lo&&v<=hi)ys.push(v)})}while(ys.length>5)ys=ys.filter((v,i)=>i%2===0);
+   const kf=v=>v>=1e3?'$'+(+(v/1e3).toFixed(v>=1e4?0:1))+'k':'$'+v;
+   const fx=axes(svg,W,H,m,S[0][0],lr[0],ys,fy,kf);const xs=S.map(r=>fx(r[0])),Y1=S.map(r=>fy(r[1])),Y2=S.map(r=>fy(r[2])),xe=xs[xs.length-1];
+   let g=areaBetween(xs,Y2,Y1.map((y,i)=>Math.max(y,Y2[i])),c2,.25);
+   g+=`<path d="${pathOf(xs.map((x,i)=>[x,Y2[i]]))}" fill="none" stroke="${cM}" stroke-width="1.4"/>`+segLine(xs,Y1,zs,zc,2.2);
+   g+=`<circle cx="${xe}" cy="${Y1[Y1.length-1]}" r="3.5" fill="${zc[zl]}"/>`+endLbl([[kf(lr[1]),Y1[Y1.length-1],zc[zl],800],['실현',Y2[Y2.length-1],cM]],xe,H-m.b);
+   svg.insertAdjacentHTML('beforeend',g);
+   const dot=el(svg,'circle',{r:4,stroke:cC,'stroke-width':1.5,visibility:'hidden'});
+   hover($('bpc'),svg,$('bpt'),W,m,xs,i=>{const r=S[i];dot.setAttribute('cx',xs[i]);dot.setAttribute('cy',Y1[i]);dot.setAttribute('fill',zc[zs[i]]);dot.setAttribute('visibility','visible');
+     return `${r[0]}<br>BTC <b>${usd(r[1])}</b><br>실현가격 <b>${usd(r[2])}</b> (${pc(r[1],r[2])})<br>Z ${r[3].toFixed(2)} · <b style="color:${zc[zs[i]]}">${nm[zs[i]]}</b>`});
+   const h0=$('bpc')._hide;$('bpc')._hide=()=>{h0();dot.setAttribute('visibility','hidden')}}
 }
 
 // ── 이번 달 살 것: 월 적립액을 전략 신호대로 나눔 ──
