@@ -24,7 +24,10 @@ window.renderHome=()=>{
       <small>${T.isDay?'오늘 밤 미국장에서 사요(한국 시간 23:30 개장).':'추가 매수 신호예요. 여유 자금이 있을 때만.'} 주 수는 전날 종가·환율 기준 대략값.</small>`}
     else{const nx=T.P.R.map(x=>`${x.sym} ${K2(x.man)}`).concat(T.P.items.map(x=>`${x.sym} ${K2(x.man)}(${shs(x)})`)).join(' + ');
       h+=!nx?`<b class="num">살 것 없음</b><small>이번 달은 적립 가능액이 0원이에요. 수입·지출은 자산 탭 '돈 흐름 · 적립 계획'에서 볼 수 있어요.</small>`:T.isDay?`<b class="num">오늘 적립 끝</b><small>다음 적립일은 내일 아침 데이터가 갱신되면 보여요.</small>`:`<b class="num">살 것 없음</b><small>다음 적립일 ${T.next} (${T.dleft}일 뒤)에 ${nx}</small>`}
-    if(T.ath)h+=`<p class="warn">오늘 QQQ 종가 신고가예요. 갖고 있는 QLD·TQQQ를 전부 QQQ로 바꾸는 날이에요.</p>`;
+    // 신고가 날: 맨 위를 '오늘 할 일'(가진 QLD·TQQQ → QQQ)로 바꾸고, 살 것은 그 아래
+    let SP=null;try{SP=T.ath&&window.sellPlan&&sellPlan()}catch(e){}$('h-today').classList.toggle('sell',!!(SP&&SP.show));
+    if(SP&&SP.show)h=`<span class="lbl">오늘 할 일 · ${T.today}</span><span class="sx-bdg">매도 신호</span>${sellBody(SP,true)}<hr class="sx-sep">`+h;
+    else if(SP&&SP.lev&&SP.done)h+=`<p class="note" style="margin-top:10px">${SP.d} 신고가 날 QLD·TQQQ를 QQQ로 옮겼어요.</p>`;
     const DA=window.dcaAdvice&&dcaAdvice();if(DA&&DA.out.length)h+=`<p class="note" style="margin-top:10px">주식모으기: ${DA.out[0].t}</p>`;
     $('h-today').innerHTML=h}
   const KD=window.stackPlan&&stackPlan(),DA2=window.dcaAdvice&&dcaAdvice(),q=window.MARKET?.quotes||{};

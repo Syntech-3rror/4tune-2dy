@@ -86,26 +86,8 @@ function draw(){
    const dots=[[S,cQ],[B,cM],[I,cM]].map(([a,c])=>[a,el(svg,'circle',{r:3.5,fill:c,stroke:css('--card'),'stroke-width':1.5,visibility:'hidden'})]);
    hover($('c2'),svg,$('t2'),W,m,xs,i=>{dots.forEach(([a,d])=>{d.setAttribute('cx',xs[i]);d.setAttribute('cy',fy(a[i]));d.setAttribute('visibility','visible')});const r=p2[i];return `${r[0]}<br><span style="color:${cQ}">●</span> 전략 <b>${won(S[i])}</b><br><span style="color:${cM}">●</span> QQQ만 <b>${won(B[i])}</b><br>원금 <b>${won(I[i])}</b><br>차이 <b>${S[i]>=B[i]?'+':'−'}${won(Math.abs(S[i]-B[i]))}</b>`});
    dots.forEach(([,d])=>svg.appendChild(d));const h0=$('c2')._hide;$('c2')._hide=()=>{h0();dots.forEach(([,d])=>d.setAttribute('visibility','hidden'))};}
-  // chart 1
-  if($('s1').clientWidth){const svg=$('s1'),W=svg.clientWidth,H=Math.max(260,Math.min(420,W*.5)),m={l:52,r:12,t:10,b:26};svg.innerHTML='';svg.setAttribute('height',H);
-   const i0=out[0][6];const rows=D.rows.slice(i0);const st=Math.max(1,Math.floor(rows.length/1200));const rp=rows.filter((r,i)=>i%st===0||i===rows.length-1);
-   const vals=rp.flatMap(r=>[r[1],r[2],r[3]]);const lo=Math.min(...vals)*.92,hi=Math.max(...vals)*1.05;
-   const L=Math.log;const fy=v=>H-m.b-(L(v)-L(lo))/(L(hi)-L(lo))*(H-m.t-m.b);
-   const cand=[1,2,5,10,20,50,100,200,500,1000,2000];const ys=cand.filter(v=>v>=lo&&v<=hi);
-   const g0=el(svg,'g',{});
-   const fx=axes(svg,W,H,m,rp[0][0],rp[rp.length-1][0],ys,fy,v=>'$'+v);
-   // zones from daily rows
-   let z='',cur=null,s0=null;const zc={L2:css('--l2t'),L3:css('--l3t')};
-   const zone=r=>r[1]>=r[2]?'Q':(r[1]>=r[3]?'L2':'L3');
-   for(let i=0;i<=rows.length;i++){const k=i<rows.length?zone(rows[i]):null;if(k!==cur){if(cur&&cur!=='Q'){const x0=fx(rows[s0][0]),x1=fx(rows[i-1][0]);z+=`<rect x="${x0}" width="${Math.max(1,x1-x0)}" y="${m.t}" height="${H-m.t-m.b}" fill="${zc[cur]}"/>`}cur=k;s0=i}}
-   g0.innerHTML=z;
-   res.sw.forEach(s=>{const x=fx(s[0]);el(svg,'line',{x1:x,x2:x,y1:m.t,y2:H-m.b,stroke:css('--ink'),'stroke-width':1,'stroke-dasharray':'2 3',opacity:.55})});
-   const xs=rp.map(r=>fx(r[0]));
-   el(svg,'path',{d:pathOf(rp.map((r,i)=>[xs[i],fy(r[3])])),fill:'none',stroke:css('--l3'),'stroke-width':2});
-   el(svg,'path',{d:pathOf(rp.map((r,i)=>[xs[i],fy(r[2])])),fill:'none',stroke:css('--l2'),'stroke-width':2});
-   el(svg,'path',{d:pathOf(rp.map((r,i)=>[xs[i],fy(r[1])])),fill:'none',stroke:css('--ink'),'stroke-width':1.4});
-   const nm={Q:'QQQ',L2:'QLD',L3:'TQQQ'};
-   hover($('c1'),svg,$('t1'),W,m,xs,i=>{const r=rp[i];return `${r[0]}<br>QQQ <b>$${r[1].toFixed(2)}</b><br>200일선 <b>$${r[2].toFixed(2)}</b><br>1000일선 <b>$${r[3].toFixed(2)}</b><br>이날 살 종목 <b>${nm[zone(r)]}</b>`});}
+  // chart 1: 구간 색칠형. 200일선~1000일선 사이 주황 띠(QLD 구간), 1000일선 아래 보라(TQQQ 구간), 가격선 색 = 그날 기준 새로 살 종목, ○ = QQQ로 옮긴 신고가 날
+  if($('s1').clientWidth)drawMA();
   // chart 3 stacked share
   if($('s3').clientWidth){const svg=$('s3'),W=svg.clientWidth,H=Math.max(200,Math.min(300,W*.32)),m={l:52,r:50,t:10,b:26};svg.innerHTML='';svg.setAttribute('height',H);
    const fy=v=>H-m.b-v*(H-m.t-m.b);const fx=axes(svg,W,H,m,pts[0][0],pts[pts.length-1][0],[0,.5,1],fy,pct0);const xs=pts.map(r=>fx(r[0]));
@@ -114,6 +96,105 @@ function draw(){
    band(s=>0,s=>s[2],css('--l3'));band(s=>s[2],s=>s[2]+s[1],css('--l2'));band(s=>s[2]+s[1],s=>1,css('--q'));
    hover($('c3'),svg,$('t3'),W,m,xs,i=>{const s=sh[i];return `${pts[i][0]}<br>QQQ <b>${pct0(s[0])}</b><br>QLD <b>${pct0(s[1])}</b><br>TQQQ <b>${pct0(s[2])}</b>`});}
 }
+
+// ── QQQ 가격과 200·1000일선 (구간 색칠형) ──
+const MA_PER={'6개월':.5,'1년':1,'3년':3,'5년':5,'전체':99};
+let maPer=localStorage.getItem('ma.per');if(!(maPer in MA_PER))maPer='3년';
+// 신고가 날 매도: 지난 신고가 뒤 적립일(매달 첫 거래일, 전날 종가 기준)에 QLD·TQQQ를 산 적이 있으면 그 신고가 날 QQQ로 옮김
+let SELLS=null,LEVBUY='',LEVNOW=false;
+function athSells(){if(SELLS)return SELLS;const R=D.rows,zone=r=>r[1]>=r[2]?'Q':(r[1]>=r[3]?'L2':'L3');let ath=0,lev=false,lm='';SELLS=[];
+  R.forEach((r,i)=>{const ym=r[0].slice(0,7);if(i>0&&ym!==lm){lm=ym;if(zone(R[i-1])!=='Q'){lev=true;LEVBUY=r[0]}}
+    if(r[1]>ath){if(lev&&ath>0)SELLS.push([r[0],r[1]]);lev=false;ath=r[1]}});
+  LEVNOW=lev;  // 마지막 신고가 뒤에 QLD·TQQQ를 산 적이 있음(전략대로라면 지금 가진 상태)
+  return SELLS}
+function drawMA(){
+  const box=$('maper');if(box&&!box.childElementCount){box.innerHTML=Object.keys(MA_PER).map(k=>`<button class="chip" role="tab" data-k="${k}" aria-selected="${k===maPer}">${k}</button>`).join('');
+    box.querySelectorAll('button').forEach(b=>b.onclick=()=>{maPer=b.dataset.k;localStorage.setItem('ma.per',maPer);box.querySelectorAll('button').forEach(x=>x.setAttribute('aria-selected',x===b));if($('c1')._hide)$('c1')._hide();drawMA()})}
+  const svg=$('s1'),W=svg.clientWidth,H=Math.max(260,Math.min(400,W*.6)),m={l:44,r:46,t:10,b:26};svg.innerHTML='';svg.setAttribute('height',H);
+  const R=D.rows,last=R[R.length-1][0],t0=new Date(Date.parse(last)-MA_PER[maPer]*365.25*864e5).toISOString().slice(0,10);
+  const rows=R.filter(r=>r[0]>=t0&&r[3]>0);const stp=Math.max(1,Math.floor(rows.length/((W-m.l-m.r)*1.5)));
+  // 줄여 그리되, 옮긴 날과 살 종목이 바뀐 날은 꼭 남김(○·색 바뀌는 곳·툴팁이 맞게)
+  const zn=r=>r[1]>=r[2]?'Q':(r[1]>=r[3]?'L2':'L3'),keep=new Set(athSells().map(s=>s[0]));
+  const rp=rows.filter((r,i)=>i%stp===0||i===rows.length-1||keep.has(r[0])||(i>0&&zn(r)!==zn(rows[i-1]))||(i+1<rows.length&&zn(r)!==zn(rows[i+1])));
+  const vals=rp.flatMap(r=>[r[1],r[2],r[3]]),lo=Math.min(...vals)*.97,hi=Math.max(...vals)*1.03,L=Math.log;
+  const fy=v=>m.t+(1-(L(v)-L(lo))/(L(hi)-L(lo)))*(H-m.t-m.b);
+  const a=Date.parse(rp[0][0]),b=Date.parse(rp[rp.length-1][0]),fx=d=>m.l+(Date.parse(d)-a)/(b-a)*(W-m.l-m.r);
+  const cL=css('--line'),cM=css('--mut'),cQ=css('--q'),c2=css('--l2'),c3=css('--l3'),cC=css('--card');
+  // 세로 눈금(로그 축이지만 값은 깔끔한 간격): 5개 이하
+  let ys=[];for(const s of[1,2,5,10,20,25,50,100,200,250,500,1000]){ys=[];for(let v=Math.ceil(lo/s)*s;v<=hi;v+=s)ys.push(v);if(ys.length<=5)break}
+  let g='';ys.forEach(v=>{const y=fy(v);g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="${cL}"/><text x="${m.l-6}" y="${y+4}" text-anchor="end">$${v}</text>`});
+  // 가로 눈금: 1년 넘으면 연도, 아니면 월
+  const yrs=(b-a)/(365.25*864e5);
+  if(yrs<=1.2){const d=new Date(a);d.setUTCDate(1);const sm=yrs<=.6?1:3;for(let k=0;k<20;k++){d.setUTCMonth(d.getUTCMonth()+(k?sm:1));const s=d.toISOString().slice(0,10);if(Date.parse(s)>b)break;const mo=d.getUTCMonth()+1;g+=`<text x="${fx(s)}" y="${H-6}" text-anchor="middle">${mo===1?"'"+String(d.getUTCFullYear()).slice(2)+'년':mo+'월'}</text>`}}
+  else{const y0=new Date(a).getUTCFullYear()+1,y1=new Date(b).getUTCFullYear(),s=yrs>16?4:yrs>8?2:1;for(let y=Math.ceil(y0/s)*s;y<=y1;y+=s)g+=`<text x="${fx(y+'-01-01')}" y="${H-6}" text-anchor="middle">${yrs>8?y:"'"+String(y).slice(2)}</text>`}
+  const X=rp.map(r=>fx(r[0]));
+  // 주황 띠 = 1000일선~200일선(200일선이 위일 때만), 보라 = 두 선 중 낮은 것 아래(200일선이 1000일선 아래면 그 위는 QQQ 구간)
+  const P=f=>rp.map((r,i)=>X[i].toFixed(1)+' '+fy(f(r)).toFixed(1));
+  const up=P(r=>Math.max(r[2],r[3])),lo3=P(r=>r[3]),pu=P(r=>Math.min(r[2],r[3]));
+  g+=`<path d="M${pu.join('L')}L${X[X.length-1]} ${H-m.b}L${X[0]} ${H-m.b}Z" fill="${c3}" fill-opacity=".13"/>`;
+  g+=`<path d="M${up.join('L')}L${lo3.slice().reverse().join('L')}Z" fill="${c2}" fill-opacity=".16"/>`;
+  g+=`<path d="${pathOf(rp.map((r,i)=>[X[i],fy(r[2])]))}" fill="none" stroke="${c2}" stroke-width="1.2" stroke-opacity=".8"/>`;
+  g+=`<path d="${pathOf(rp.map((r,i)=>[X[i],fy(r[3])]))}" fill="none" stroke="${c3}" stroke-width="1.2" stroke-opacity=".8"/>`;
+  // 가격선: 구간이 바뀌는 곳에서 색을 바꿈(앞 구간 끝점과 이어지게 한 점 겹침)
+  const zone=r=>r[1]>=r[2]?'Q':(r[1]>=r[3]?'L2':'L3'),zc={Q:cQ,L2:c2,L3:c3};let s0=0;
+  for(let i=1;i<=rp.length;i++){if(i===rp.length||zone(rp[i])!==zone(rp[s0])){const j=Math.max(0,s0-1);g+=`<path d="${pathOf(rp.slice(j,i).map((r,k)=>[X[j+k],fy(r[1])]))}" fill="none" stroke="${zc[zone(rp[s0])]}" stroke-width="2.4" stroke-linejoin="round"/>`;s0=i}}
+  athSells().filter(s=>s[0]>=rp[0][0]).forEach(s=>{g+=`<circle cx="${fx(s[0])}" cy="${fy(s[1])}" r="5" fill="${cC}" stroke="${cQ}" stroke-width="2.2"/>`});
+  // 끝 이름표: 겹치면 위아래로 벌림
+  const lr=rp[rp.length-1],xe=X[X.length-1],lb=[[`$${Math.round(lr[1])}`,fy(lr[1]),zc[zone(lr)],800],['200일',fy(lr[2]),cM,700],['1000일',fy(lr[3]),cM,700]].sort((p,q)=>p[1]-q[1]);
+  for(let i=1;i<lb.length;i++)lb[i][1]=Math.max(lb[i][1],lb[i-1][1]+14);
+  const over=lb[lb.length-1][1]-(H-m.b);if(over>0){lb[lb.length-1][1]-=over;for(let i=lb.length-2;i>=0;i--)lb[i][1]=Math.min(lb[i][1],lb[i+1][1]-14)}
+  g+=`<circle cx="${xe}" cy="${fy(lr[1])}" r="3.5" fill="${zc[zone(lr)]}"/>`;
+  lb.forEach(([t,y,c,w])=>{g+=`<text x="${xe+6}" y="${y+4}" style="fill:${c};font-size:11.5px;font-weight:${w}">${t}</text>`});
+  svg.innerHTML=g;
+  const dot=el(svg,'circle',{r:4,fill:cQ,stroke:cC,'stroke-width':1.5,visibility:'hidden'});
+  const nm={Q:'QQQ',L2:'QLD',L3:'TQQQ'},sold=new Set(athSells().map(s=>s[0]));
+  hover($('c1'),svg,$('t1'),W,m,X,i=>{const r=rp[i];dot.setAttribute('cx',X[i]);dot.setAttribute('cy',fy(r[1]));dot.setAttribute('fill',zc[zone(r)]);dot.setAttribute('visibility','visible');
+    return `${r[0]}<br>QQQ <b>$${r[1].toFixed(2)}</b><br>200일선 <b>$${r[2].toFixed(2)}</b><br>1000일선 <b>$${r[3].toFixed(2)}</b><br>이날 살 종목 <b style="color:${zc[zone(r)]}">${nm[zone(r)]}</b>${sold.has(r[0])?'<br><b>신고가 · QLD·TQQQ → QQQ</b>':''}`});
+  svg.appendChild(dot);const h0=$('c1')._hide;$('c1')._hide=()=>{h0();dot.setAttribute('visibility','hidden')};
+}
+
+// ── 매도: QQQ 종가 신고가 날 가진 QLD·TQQQ 전부 → QQQ ──
+function soldGet(){try{return JSON.parse(localStorage.getItem('sold')||'{}')}catch(e){return {}}}
+window.markSold=d=>{const s=soldGet();s[d]=1;localStorage.setItem('sold',JSON.stringify(s));renderSell();window.renderHome&&renderHome()};
+function sellPlan(){
+  const R=D.rows,S=signalInfo(),prev=Math.max(...R.slice(0,-1).map(r=>r[1])),q=D.quotes||{},fx=q['KRW=X']?q['KRW=X'].price:0;
+  const H=window.holdings&&window.holdings(),it={};
+  if(H)H.items.filter(x=>x.sym==='QLD'||x.sym==='TQQQ').forEach(x=>{const o=it[x.sym]||(it[x.sym]={sym:x.sym,qty:0,v:0,cost:0,costOk:true});o.qty+=x.qty||0;o.v+=x.v;if(isNaN(x.cost)||!x.cost)o.costOk=false;else o.cost+=x.cost});
+  const items=Object.values(it),total=items.reduce((a,x)=>a+x.v,0),qp=q.QQQ?q.QQQ.price:S.px;
+  const gainOk=items.length&&items.every(x=>x.costOk),gain=items.reduce((a,x)=>a+x.v-x.cost,0);
+  // 가진 QLD·TQQQ가 있나: 보유 기록이 있으면 그걸로, 없으면 전략대로 샀다고 보고 판단(마지막 신고가 뒤에 QLD·TQQQ를 산 적 있음)
+  const sl=athSells(),day=S.d===S.athd,lev=H?items.length>0:(day?!!sl.length&&sl[sl.length-1][0]===S.d:LEVNOW);
+  // '옮겼어요'는 마지막으로 QLD·TQQQ를 산 날 이후에 눌렀으면 유지(옮긴 뒤 시트 보유가 늦게 바뀌어도 다시 안 뜸)
+  const done=Object.keys(soldGet()).some(k=>k>=LEVBUY);
+  return {day,lev,show:day&&lev&&!done,d:S.d,px:S.px,prev,ath:S.ath,athd:S.athd,gap:S.ath/S.px-1,near:S.px>=S.ath*.97,known:!!H,items,total,qqqSh:qp&&fx?total/(qp*fx):null,gain:gainOk?gain:null,done};
+}
+// 신고가가 금요일 종가면 한국 토·일엔 월요일 밤에 팖
+const sellWhen=()=>{const w=new Date().getDay();return w===0||w===6?'월요일 밤':'오늘 밤'};
+window.sellPlan=()=>D&&sellPlan();
+const kr=x=>Math.round(x/1e4).toLocaleString('ko-KR')+'만원';
+const shTxt=x=>x<10?(Math.floor(x*10)/10).toString():Math.floor(x).toString();
+// 홈·전략 탭이 같이 쓰는 매도 카드 안쪽
+window.sellBody=(P,home)=>{
+  const flow=P.items.length?`<div class="sx-flow"><div class="sx-col">${P.items.map(x=>`<div class="sx-it s"><b><span class="tag t-${x.sym}">${x.sym}</span>${x.qty?shTxt(x.qty)+'주 ':''}팔기</b><small>약 ${kr(x.v)}</small></div>`).join('')}</div><div class="sx-ar">→</div><div class="sx-col"><div class="sx-it q"><b><span class="tag t-QQQ">QQQ</span>${P.qqqSh!=null?'약 '+shTxt(P.qqqSh)+'주 ':''}사기</b><small>약 ${kr(P.total)} 전부</small></div></div></div>`
+    :`<p class="sx-why" style="margin-top:10px">${P.known?'보유 기록에 QLD·TQQQ가 없어요. 가진 게 없으면 할 일 없어요.':'가계부를 연결하면 가진 QLD·TQQQ 수량과 금액이 여기 나와요.'}</p>`;
+  const tax=P.items.length?`<div class="sx-tax">${P.gain!=null?`이번에 팔면 수익 약 ${P.gain<0?'−':''}${kr(Math.abs(P.gain))}(매입가 기준). `:''}올해 해외주식 수익 합계가 250만원을 넘으면 넘는 부분에 22% 세금(내년 5월 신고).</div>`:'';
+  return `<span class="sx-big">${home?'QLD·TQQQ 팔고 QQQ로 옮기기':'가진 QLD·TQQQ 전부 → QQQ'}</span>
+   <div class="sx-why">${P.d} QQQ 종가 <b>$${P.px.toFixed(2)}</b>가 신고가 $${P.prev.toFixed(2)}를 넘었어요.${home?' 200·1000일선 전략에서 파는 날은 이날뿐이에요.':''}</div>${flow}
+   ${home?`<ol class="sx-ol"><li>${sellWhen()} 미국장(한국 시간 23:30 개장)에 QLD·TQQQ 전부 팔기</li><li>판 돈 그대로 QQQ 사기 (적립일 아니어도)</li></ol>`:''}${tax}
+   <div class="sx-bt"><button class="btn" onclick="markSold('${P.d}')">옮겼어요</button>${home?`<a class="btn ghost" href="#invest" onclick="invGo('strat','ma')">전략 보기</a>`:''}</div>`};
+function renderSell(){
+  if(!D)return;const P=sellPlan(),c=$('sellc'),g=$('sellg');
+  if(c){c.hidden=!P.show;c.innerHTML=c.hidden?'':`<span class="lbl">오늘 할 일</span><span class="sx-bdg">매도 신호 · 신고가</span>${sellBody(P,false)}`}
+  if(!g)return;
+  if(P.day){g.className='sx-g';g.innerHTML=P.show?'':`<p class="sx-why">${P.d} QQQ 종가 신고가예요. ${P.lev?'가진 QLD·TQQQ를 QQQ로 옮겼어요.':'가진 QLD·TQQQ가 없어서 팔 것 없어요.'}</p>`;return}
+  const near=P.lev&&P.near,hv=P.items.length?`가진 QLD·TQQQ(지금 약 ${kr(P.total)})를`:'가진 QLD·TQQQ를';
+  if(!P.lev){g.className='sx-g';g.innerHTML=`<div class="sx-row"><span>팔 때(신고가)까지</span><b class="up">+${(P.gap*100).toFixed(1)}%</b></div><div class="sx-why">${P.known?'보유 기록에 QLD·TQQQ가 없어서':'신고가 뒤로 QLD·TQQQ를 산 적이 없어서'} 지금은 팔 것 없어요. QLD·TQQQ를 산 뒤 QQQ 종가가 신고가 $${P.ath.toFixed(2)}를 넘는 날 옮겨요.</div>`;return}
+  g.className='sx-g'+(near?' near':'');
+  g.innerHTML=`<div class="sx-row"><span>팔 때(신고가)까지${near?'<span class="sx-bdg">곧 매도</span>':''}</span><b class="up">+${(P.gap*100).toFixed(1)}%</b></div>
+   <div class="sx-bar"><i style="width:${Math.min(100,P.px/P.ath*100).toFixed(1)}%"></i></div><div class="sx-lb"><span>지금 $${P.px.toFixed(2)}</span><span>신고가 $${P.ath.toFixed(2)} (${+P.athd.slice(5,7)}/${+P.athd.slice(8)})</span></div>
+   <div class="sx-why">QQQ 종가가 $${P.ath.toFixed(2)}를 넘는 날, ${hv} 전부 QQQ로 옮겨요.${near?' 신고가 3% 안이라 곧 매도 신호가 뜰 수 있어요.':' 3% 안으로 오면 \'곧 매도\'로 바뀌고 알림이 가요.'}</div>`;
+}
+window.renderSell=()=>D&&renderSell();
 
 function nextBuyDay(last){const d=new Date(last+'T12:00:00Z');let y=d.getUTCFullYear(),m=d.getUTCMonth()+1;if(m>11){m=0;y++}
   const t=new Date(Date.UTC(y,m,1));while([0,6].includes(t.getUTCDay())||t.getUTCMonth()===0&&t.getUTCDate()===1)t.setUTCDate(t.getUTCDate()+1);return t.toISOString().slice(0,10)}
@@ -144,8 +225,7 @@ function status(){
   else{lines.push(pq('200일선',m2,'위면 그 달에는 <b>QQQ</b>를 사요.'));
     if(k==='L2')lines.push(pq('1000일선',m1,'아래면 그 달에는 <b>TQQQ</b>를 사요.'));
     if(k==='L3'&&m1<m2)lines.push(pq('1000일선',m1,'위면 그 달에는 <b>QLD</b>를 사요.'))}
-  lines.push('살 종목이 바뀌어도 이미 가진 종목은 팔지 않고 그대로 둬요.');
-  lines.push(d===athd?`${d} QQQ 종가가 신고가예요. 전략대로면 가진 QLD·TQQQ를 전부 팔아서 QQQ로 옮길 때예요.`:`가진 QLD·TQQQ를 파는 때는 QQQ 종가가 신고가(${athd}, $${ath.toFixed(2)})를 넘는 날 하나뿐이에요. 그날 전부 팔아서 QQQ로 옮겨요. 지금 신고가까지 ${g(ath,px)} 남았어요.`);
+  lines.push('살 종목이 바뀌어도 이미 가진 종목은 팔지 않고 그대로 둬요. 파는 날은 위 \'팔 때(신고가)까지\'에서 봐요.');
   lines.push('200일선·1000일선은 매일 조금씩 움직여서 위 가격도 적립일까지 조금 바뀌어요.');
   $('nowl').innerHTML=lines.map(t=>`<li>${t}</li>`).join('');
   const C=[[px>=m2,'QQQ ≥ 200일선',`QQQ $${px.toFixed(2)} · 200일선 $${m2.toFixed(2)} · ${g(px,m2)}`],
@@ -153,7 +233,10 @@ function status(){
    [px<m1,'QQQ &lt; 1000일선',`QQQ $${px.toFixed(2)} · 1000일선 $${m1.toFixed(2)} · ${g(px,m1)}`]];
   const nm=['QQQ','QLD','TQQQ'];
   $('chk').innerHTML=C.map((c,i)=>`<div class="ck${c[0]?' on':''}"><div class="st ${c[0]?'y':'n'}">${c[0]?'✓ ':''}${nm[i]}</div><div>${c[1]}</div><small>${c[2]}</small></div>`).join('');
-  if(D.changes)$('hist').innerHTML=D.changes.slice(-8).reverse().map(c=>`<tr><td>${c[0]}</td><td><span class="tag t-${c[1]}">${c[1]}</span></td><td>$${(+c[2]).toFixed(2)}</td></tr>`).join('');
+  // 신호 기록: 살 종목이 바뀐 날 + 가진 QLD·TQQQ를 QQQ로 옮긴 신고가 날
+  if(D.changes){const ev=D.changes.map(c=>[c[0],c[1],+c[2]]).concat(athSells().map(x=>[x[0],'SELL',x[1]])).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:(a[1]==='SELL'?1:-1));
+    $('hist').innerHTML=ev.slice(-8).reverse().map(c=>`<tr><td>${c[0]}</td><td><span class="tag ${c[1]==='SELL'?'t-SELL':'t-'+c[1]}">${c[1]==='SELL'?'팔기→QQQ':c[1]}</span></td><td>$${c[2].toFixed(2)}</td></tr>`).join('')}
+  try{renderSell()}catch(e){console.warn('매도 표시 실패',e)}
 }
 
 const QZ={above:['대기','120주선 위','--mut'],between:['매수 구간','120주선 아래','--l2'],below:['강한 매수 구간','200주선 아래','--l3']};
@@ -387,5 +470,5 @@ function renderMySim(){const box=$('mysim');if(!box||!D)return;const K=window.st
    <p class="note">수익률은 넣은 돈 대비 지금 평가액이에요(${last} 종가 기준). 세금·수수료·환율은 넣지 않았어요. QLD·TQQQ가 없던 때는 QQQ 수익률로 만들어 계산해요.</p>${real}`}
 window.renderMySim=renderMySim;
 
-window.drawStrategy=()=>{if(D){renderTable();renderBuy();try{renderDca();renderMySim()}catch(e){}setSub(SUB)}};
+window.drawStrategy=()=>{if(D){renderTable();renderBuy();try{renderSell()}catch(e){}try{renderDca();renderMySim()}catch(e){}setSub(SUB)}};
 }

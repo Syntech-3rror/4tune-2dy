@@ -77,16 +77,19 @@
  <div class="chips" id="ssel" role="tablist" aria-label="전략 고르기"></div>
  <div id="p-ma" class="sp">
   <h2 class="sph">QQQ 200·1000일선 적립</h2>
+ <section class="card sx" id="sellc" hidden></section>
  <section class="card now" id="now">
   <p class="note" id="nowd"></p>
   <div class="pick" id="pick"></div>
+  <div id="sellg"></div>
   <ul class="nowl" id="nowl"></ul>
   <div class="chk" id="chk"></div>
  </section>
 <h2>QQQ 가격과 200일선·1000일선</h2>
-<p class="note">배경색이 그날 기준으로 새로 살 종목이에요(이미 산 건 그대로). 색 없는 구간은 QQQ, 주황은 QLD(2배), 보라는 TQQQ(3배). 세로축은 로그 눈금, 점선은 가진 QLD·TQQQ를 팔아 QQQ로 옮긴 신고가 날짜.</p>
-<div class="leg"><span><i class="ln" style="background:var(--ink)"></i>QQQ 종가</span><span><i class="ln" style="background:var(--l2)"></i>200일선</span><span><i class="ln" style="background:var(--l3)"></i>1000일선</span><span><i style="background:var(--l2t)"></i>QLD 매수 구간</span><span><i style="background:var(--l3t)"></i>TQQQ 매수 구간</span></div>
+<div class="chips" id="maper" role="tablist" aria-label="기간"></div>
+<div class="leg"><span><i class="ln" style="background:var(--q)"></i>QQQ 살 때</span><span><i class="ln" style="background:var(--l2)"></i>QLD 살 때</span><span><i class="ln" style="background:var(--l3)"></i>TQQQ 살 때</span><span><i class="ring"></i>QQQ로 옮긴 날</span></div>
 <div class="chart" id="c1"><svg id="s1"></svg><div class="tip" id="t1"></div></div>
+<p class="note">200일선과 1000일선 사이 주황 띠는 QLD 구간, 1000일선 아래 보라는 TQQQ 구간이에요. 가격선 색이 그날 기준 새로 살 종목(이미 산 건 그대로). ○는 가진 QLD·TQQQ를 QQQ로 옮긴 신고가 날. 세로축은 로그 눈금.</p>
  <h2>신호 기록</h2>
  <div class="scroll"><table class="sig"><thead><tr><th>날짜</th><th>살 종목</th><th>QQQ 종가</th></tr></thead><tbody id="hist"></tbody></table></div>
  </div>

@@ -456,3 +456,34 @@ body.noconn #csub{display:none}
 .ln-sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 12px}.ln-sum>div{background:var(--fill);border-radius:12px;padding:10px 12px}.ln-sum span{display:block;font-size:12.5px;color:var(--mut)}.ln-sum b{display:block;font-size:19px;color:var(--q);margin:2px 0}.ln-sum .no b{color:var(--ink)}.ln-sum small{font-size:12px;color:var(--mut)}.ln-sum p{grid-column:1/-1;margin:0;font-size:12px;color:var(--mut)}
 .ln-ul .ln-sv{color:var(--ink);font-size:14px}.ln-ul .ln-sv b{font-size:15px}.ln-ul .ln-sv.ok b{color:var(--q)}
 .ln-sum.one{grid-template-columns:1fr}
+/* 전략 그래프 기간 칩 · 옮긴 날 표시 */
+#maper{padding:4px 0 4px}#maper .chip{border:0;background:var(--fill);color:var(--mut);font-weight:600}
+#maper .chip[aria-selected=true]{background:color-mix(in srgb,var(--q) 16%,transparent);color:var(--ink);font-weight:800}
+.leg i.ring{width:10px;height:10px;border-radius:50%;border:2px solid var(--q);background:var(--card)}
+/* 매도(신고가 날 QLD·TQQQ → QQQ): 매도는 파랑, 옮겨 갈 QQQ는 차곡 그린 */
+.tag.t-SELL{background:var(--dn)}
+.sx{box-shadow:inset 0 0 0 2px var(--dn)!important;margin:0 0 10px}
+.sx-bdg{display:inline-block;font-size:12px;font-weight:800;padding:2px 9px;border-radius:99px;background:color-mix(in srgb,var(--dn) 16%,transparent);color:var(--dn);margin-left:6px;vertical-align:1px}
+.sx-big{display:block;font-size:21px;font-weight:800;letter-spacing:-.02em;margin:8px 0 2px}
+.sx-why{font-size:13px;color:var(--mut);line-height:1.5;margin:0}
+.sx-flow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;margin:14px 0 10px}
+.sx-col{display:flex;flex-direction:column;gap:6px}
+.sx-it{border-radius:14px;padding:9px 11px;background:var(--fill)}
+.sx-it b{display:block;font-size:14px;white-space:nowrap}.sx-it small{font-size:12px;color:var(--mut)}
+.sx-it .tag{font-size:11px;padding:1px 6px;margin-right:4px}
+.sx-it.s{box-shadow:inset 3px 0 0 var(--dn)}
+.sx-it.q{background:color-mix(in srgb,var(--q) 14%,transparent);box-shadow:inset 3px 0 0 var(--q)}
+.sx-ar{font-size:20px;color:var(--mut);font-weight:800}
+.sx-ol{margin:8px 0 0;padding-left:18px;font-size:13.5px;line-height:1.6}
+.sx-tax{font-size:12.5px;color:var(--mut);background:var(--fill);border-radius:12px;padding:8px 10px;margin:10px 0 0;line-height:1.5}
+.sx-bt{display:flex;gap:8px;margin-top:12px}.sx-bt .btn{flex:1;min-height:42px;margin:0;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center}
+.sx-bt .btn:not(.ghost){color:var(--onq)}
+.sx-g{margin:4px 0 10px}.sx-g:empty{display:none}
+.sx-g.near{border-radius:16px;padding:12px;box-shadow:inset 0 0 0 1px var(--dn)}
+.sx-row{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:700}
+.sx-row b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.sx-bar{height:10px;border-radius:99px;background:var(--fill);overflow:hidden;margin:10px 0 0}
+.sx-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--mut),var(--q))}
+.sx-lb{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin:5px 0 6px}
+.today.sell{box-shadow:inset 0 0 0 2px var(--dn)!important}
+.today .sx-sep{border:0;border-top:1px solid var(--line);margin:14px 0 10px}

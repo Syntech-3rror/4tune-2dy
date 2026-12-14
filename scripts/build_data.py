@@ -224,7 +224,12 @@ def main(path):
         alert.append(f"살 종목이 {prev['signal']} → {signal}로 바뀌었어요 ({last[0]} 종가 ${last[1]:.2f}, 200일선 ${last[2]:.2f}, 1000일선 ${last[3]:.2f}).")
     if ath_d == last[0] and prev.get("ath_date") != last[0]:
         alert.append(f"QQQ 종가 신고가예요 ({last[0]} ${last[1]:.2f}). 전략대로면 가진 QLD·TQQQ를 전부 팔아서 QQQ로 옮길 날이에요.")
-    zn = {"above": "120주선 위(대기)", "between": "120주선 아래(매수 구간)", "below": "200주선 아래(강한 매수 구간)"}
+    # 곧 매도: 신고가 3% 안으로 새로 들어오면 한 번 알림(신고가 날 자체는 위 알림)
+    # 신고가 당일도 '3% 안'으로 저장해서, 신고가 다음 날 조금 내린 걸 '새로 들어옴'으로 보지 않음
+    near_ath = last[1] >= ath * 0.97
+    if near_ath and ath_d != last[0] and not prev.get("near_ath"):
+        alert.append(f"곧 매도 신호예요: QQQ 종가 ${last[1]:.2f}가 신고가 ${ath:.2f}까지 {(ath / last[1] - 1) * 100:.1f}% 남았어요. 종가가 넘는 날 가진 QLD·TQQQ를 전부 QQQ로 옮겨요.")
+    zn ={"above": "120주선 위(대기)", "between": "120주선 아래(매수 구간)", "below": "200주선 아래(강한 매수 구간)"}
     if qw and prev.get("qldw_zone") and prev["qldw_zone"] != qw["zone"]:
         alert.append(f"QLD 주봉이 {zn[prev['qldw_zone']]} → {zn[qw['zone']]}로 바뀌었어요 (QLD ${qw['close']:.2f}, 120주선 ${qw['ma120']:.2f}, 200주선 ${qw['ma200']:.2f}).")
     if alert:
@@ -234,7 +239,7 @@ def main(path):
         "meta": {"qld_real_from": qld_from, "tqqq_real_from": tqqq_from, "qqq_real_from": qqq_from,
                  "drag2": DRAG2, "drag3": DRAG3, "last": rows[-1][0],
                  "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                 "signal": signal, "ath": ath, "ath_date": ath_d, "qldw_zone": qw["zone"] if qw else prev.get("qldw_zone")},
+                 "signal": signal, "ath": ath, "ath_date": ath_d, "near_ath": near_ath, "qldw_zone": qw["zone"] if qw else prev.get("qldw_zone")},
         "qldw": qw,
         "dips": dips,
         "quotes": quotes,
