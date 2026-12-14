@@ -800,6 +800,9 @@ function freeBudget(P,sp,all,off=0){const pr=planRows();if(!pr)return null;const
   const rk=new Set(Object.keys(rec)),recTot=Object.values(rec).reduce((a,r)=>a+r.amt,0);
   if(recTot)lines.push([`카드 할부·정기결제(${Object.values(rec).sort((a,b)=>b.amt-a.amt).slice(0,3).map(r=>String(r.name).replace(/\(주\)|주식회사|㈜/g,'').trim()).join(', ')}${Object.keys(rec).length>3?' 등':''})`,-recTot]);
   const kw=fixedKw(),recRows=sp.filter(x=>recIn(rk,x)||isFixedRow(x,kw)),recSp=recRows.reduce((a,x)=>a+x.amt,0);
+  // 지난달 넘친 돈: 이번 달 카드값 = 지난달 쓴 돈. 이번 달 (수입 − 고정비 − 투자 − 여유)보다 지난달 쓴 돈(할부 포함, 고정비·세금 제외)이 많으면 그만큼 이번 달 통장이 모자라니 예산에서 뺌(남은 건 더하지 않음 → 마통 갚는 데)
+  {const PP=period(off-1),pv=all.filter(x=>x.date>=PP.s&&x.date<=PP.e&&!sepCat(x.cat)&&!isFixedRow(x,kw)).reduce((a,x)=>a+x.amt,0),base=lines.reduce((a,l)=>a+l[1],0)+recTot,over=pv-base;
+    if(pv>0&&over>=1e4)lines.push([`지난달 예산보다 더 쓴 돈(${PP.s.getMonth()+1}월 ${krw(pv)} 써서 이번 달 카드값으로 나감)`,-over])}
   const recSet=new Set(recRows),sepSp=sp.filter(x=>sepCat(x.cat)&&!recSet.has(x)).reduce((a,x)=>a+x.amt,0);
   return {free:lines.reduce((a,l)=>a+l[1],0),lines,spent:sp.reduce((a,x)=>a+x.amt,0)-recSp-sepSp,recSp,recN:recRows.length,rec,sepSp,used:sp.filter(x=>!recSet.has(x)&&!sepCat(x.cat))}}
 
