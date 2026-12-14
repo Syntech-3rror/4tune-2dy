@@ -4,7 +4,9 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // 한국 주식 앱 기준: 0 이상 빨강(up), 0 미만 파랑(dn). 표시 반올림 뒤 부호로 판단
 const r1=x=>Math.round(x*1000)/10||0,pc=x=>{const v=r1(x);return (v>0?'+':'')+v.toFixed(1)+'%'},pcls=x=>r1(x)>=0?'up':'dn';
-const set=(id,num,small)=>{const c=$(id);c.querySelector('.num').textContent=num;c.querySelector('small').innerHTML=small||''};
+// 큰 숫자의 단위(억·만·원)는 작게
+const uh=s=>esc(s).replace(/(\d)(억|만원|만|원)/g,'$1<em class="u">$2</em>');
+const set=(id,num,small)=>{const c=$(id);c.querySelector('.num').innerHTML=uh(num);c.querySelector('small').innerHTML=small||''};
 
 window.renderHome=()=>{
   const K=window.fmtKRW,M=window.fmtMan;
@@ -20,7 +22,7 @@ window.renderHome=()=>{
   if(T){const K2=x=>x<100?(Math.round(x*100)*100).toLocaleString('ko-KR')+'원':Math.round(x).toLocaleString('ko-KR')+'만원',shs=x=>x.sh!=null?`약 ${x.sh<10?Math.floor(x.sh*10)/10:Math.floor(x.sh)}주`:'';
     let h=`<span class="lbl">오늘 살 것 · ${T.today}</span>`;
     if(T.acts.length){const tot=T.acts.reduce((a,x)=>a+x.man,0);
-      h+=`<b class="num">${K2(tot)}</b><ul class="list">${T.acts.map(a=>`<li><span class="n"><b>${a.sym}</b><small>${esc(a.why)}</small></span><span class="r"><b>${K2(a.man)}</b><small>${a.loan?'계좌로 넣기':shs(a)+' · $'+a.price.toFixed(2)}</small></span><button class="btn ghost sm" onclick="markBought('${a.key}')">샀어요</button></li>`).join('')}</ul>
+      h+=`<b class="num">${uh(K2(tot))}</b><ul class="list">${T.acts.map(a=>`<li><span class="n"><b>${a.sym}</b><small>${esc(a.why)}</small></span><span class="r"><b>${K2(a.man)}</b><small>${a.loan?'계좌로 넣기':shs(a)+' · $'+a.price.toFixed(2)}</small></span><button class="btn ghost sm" onclick="markBought('${a.key}')">샀어요</button></li>`).join('')}</ul>
       <small>${T.isDay?'오늘 밤 미국장에서 사요(한국 시간 23:30 개장).'+(T.acts.some(a=>a.daily)?' 주식모으기로 자동으로 사고 있으면 그대로 두면 돼요.':''):'오늘은 미국장이 쉬어요. 추가 매수 신호는 여유 자금이 있을 때만.'} 주 수는 전날 종가·환율 기준 대략값.</small>`}
     else{const dd=T.daily?`${T.daily.sym} 하루 ${K2(T.daily.man*12/252)}`:'';
       h+=!T.daily&&!T.P.R.length?`<b class="num">살 것 없음</b><small>이번 달은 적립 가능액이 0원이에요. 수입·지출은 자산 탭 '돈 흐름 · 적립 계획'에서 볼 수 있어요.</small>`:T.isDay?(dd?`<b class="num">오늘 적립 끝</b><small>다음 거래일(${T.nextDay})에도 ${dd}씩 사요.</small>`:`<b class="num">오늘 할 일 끝</b><small>이번 달은 적립액을 마통 갚기에 써서 매일 살 건 없어요.</small>`):`<b class="num">오늘은 쉬어요</b><small>미국장이 쉬는 날이에요. 다음 거래일 ${T.next}(${T.dleft}일 뒤)에 ${dd?dd+'씩 사요.':'다시 확인해요.'}</small>`}
@@ -32,7 +34,7 @@ window.renderHome=()=>{
     $('h-today').innerHTML=h}
   const KD=window.stackPlan&&stackPlan(),DA2=window.dcaAdvice&&dcaAdvice(),q=window.MARKET?.quotes||{};
   if(KD){const day=KD.list.filter(x=>x.cycle==='매일').reduce((s,x)=>s+x.each,0);$('h-dca').hidden=false;
-    $('h-dca').innerHTML=`<span class="lbl">주식모으기${KD.est?' (추정)':''}</span><b class="num">하루 ${day.toLocaleString('ko-KR')}원</b><small>월 약 ${Math.round(KD.month/1e4)}만 · ${KD.list.length}종목</small>
+    $('h-dca').innerHTML=`<span class="lbl">주식모으기${KD.est?' (추정)':''}</span><b class="num">${uh('하루 '+day.toLocaleString('ko-KR')+'원')}</b><small>월 약 ${Math.round(KD.month/1e4)}만 · ${KD.list.length}종목</small>
      <div class="dchips">${KD.list.map(x=>{return `<span class="dchip"><b>${esc(x.sym)}</b> ${x.cycle==='매일'?'':x.cycle+' '}${(x.each/1e4).toFixed(x.each%10000?1:0)}만</span>`}).join('')}</div>
      ${DA2&&DA2.out.length?`<small class="dadv">${esc(DA2.out[DA2.out.length>1&&DA2.out[0].k==='swap'?0:0].t)}</small>`:''}`}
   const B=window.budgetSummary&&budgetSummary();
