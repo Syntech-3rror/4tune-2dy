@@ -440,3 +440,12 @@ body.noconn #h-spend .bar{display:none}
 nav.bottom a{position:relative}
 nav.bottom a[aria-current=page]{background:color-mix(in srgb,var(--q) 18%,transparent);color:light-dark(#1b64da,#8ab8ff);font-weight:700;border-radius:14px}
 #ssel .chip{flex:none}
+
+/* ── 시그니처 컬러 '차곡 그린': 앱 아이콘 초록(#016636)과 같은 계열. 강조·선택·버튼·막대가 한 색을 씀. 상승 빨강·하락 파랑·QLD 주황·TQQQ 보라는 그대로 ── */
+:root{--q:light-dark(#0b7a47,#34c77e);--soft:light-dark(#e2f4e9,#14301f);--onq:light-dark(#ffffff,#06210f);--accent:var(--q);--g1:light-dark(#2f80ed,#5a9cff)}
+.btn:not(.ghost){background:var(--q);border-color:var(--q);color:var(--onq)}
+.rc-grid button.on,#presets .chip.on,#ssel .chip[aria-selected=true]{color:var(--onq)}
+nav.bottom a[aria-current=page]{color:var(--ink);background:color-mix(in srgb,var(--q) 16%,transparent)}nav.bottom a[aria-current=page] svg.ic{color:var(--q)}
+.subnav a[aria-current=page],#theme button[aria-checked=true]{color:var(--q)}
+.top .gear{color:var(--q)}
+#ttl::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--q);margin-right:8px;vertical-align:4px}
