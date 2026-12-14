@@ -82,12 +82,87 @@ const COINRE=/^(BTC|ETH|XRP|SOL)$/;
 addEventListener('load',()=>{window.renderHome();window.renderHold()});
 }
 
-// 화면 테마: 시스템 / 화이트 / 블랙 (localStorage 'theme')
-{const root=document.documentElement,meta=[...document.querySelectorAll('meta[name=theme-color]')];
- const apply=t=>{if(t==='light'||t==='dark')root.dataset.theme=t;else delete root.dataset.theme;
-   const c=t==='light'?'#f2f4f6':t==='dark'?'#0f1115':null;meta.forEach(m=>{if(c){m.setAttribute('content',c)}else m.setAttribute('content',m.media.includes('dark')?'#0f1115':'#f2f4f6')});
-   document.querySelectorAll('#theme [data-t]').forEach(b=>b.setAttribute('aria-checked',b.dataset.t===(t||'system')));
-   window.dispatchEvent(new Event('themechange'))};
- document.querySelectorAll('#theme [data-t]').forEach(b=>{b.setAttribute('role','radio');b.onclick=()=>{const t=b.dataset.t;if(t==='system')localStorage.removeItem('theme');else localStorage.setItem('theme',t);apply(t)}});
- apply(localStorage.getItem('theme')||'system');
- addEventListener('themechange',()=>{try{window.renderHome&&renderHome()}catch(e){}});}
+// 화면 테마: 시스템 / 화이트 / 블랙 / 시간 (localStorage 'theme', 시간 모드는 'theme.from'·'theme.to'에 자정 기준 분)
+{const root=document.documentElement,meta=[...document.querySelectorAll('meta[name=theme-color]')],L=localStorage,DEF={from:1140,to:420};
+ const raw=k=>{const v=parseInt(L.getItem('theme.'+k),10);return v>=0&&v<1440&&v%10===0?v:DEF[k]};
+ const mins=k=>raw('from')===raw('to')?DEF[k]:raw(k); // 시작=끝로 저장돼 있으면 기본값(오후 7시~오전 7시)
+ const fmt=m=>{const h=Math.floor(m/60),mm=m%60;return`${h<12?'오전':'오후'} ${h%12||12}:${String(mm).padStart(2,'0')}`};
+ const nowMin=()=>{const d=new Date;return d.getHours()*60+d.getMinutes()};
+ const inDark=(n,a,b)=>a<b?n>=a&&n<b:n>=a||n<b; // 시작>끝이면 자정을 넘기는 구간
+ const mode=()=>{const t=L.getItem('theme');return t==='light'||t==='dark'||t==='time'?t:'system'};
+ const resolve=m=>m==='time'?(inDark(nowMin(),mins('from'),mins('to'))?'dark':'light'):m==='system'?null:m;
+ let timer=0;
+ // 시간 모드 행(시작·끝)과 안내
+ const seg=document.getElementById('theme'),box=document.createElement('div');box.id='thtime';box.hidden=true;
+ box.innerHTML=`<button type="button" class="tp-row" data-k="from"><span>시작</span><b></b></button><button type="button" class="tp-row" data-k="to"><span>끝</span><b></b></button><p class="note tp-now"></p>`;
+ seg.after(box);
+ const paint=()=>{const a=mins('from'),b=mins('to');box.querySelector('[data-k=from] b').textContent=fmt(a);box.querySelector('[data-k=to] b').textContent=fmt(b);
+   const on=inDark(nowMin(),a,b);box.querySelector('.tp-now').textContent=on?`지금은 블랙이에요. ${fmt(b)}에 화이트로 바뀌어요.`:`지금은 화이트예요. ${fmt(a)}에 블랙으로 바뀌어요.`};
+ const apply=()=>{const m=mode(),r=resolve(m),cur=root.dataset.theme||null;
+   if(r!==cur){if(r)root.dataset.theme=r;else delete root.dataset.theme}
+   const c=r==='light'?'#f2f4f6':r==='dark'?'#0f1115':null;meta.forEach(x=>x.setAttribute('content',c||(x.media.includes('dark')?'#0f1115':'#f2f4f6')));
+   seg.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-checked',b.dataset.t===m));
+   box.hidden=m!=='time';if(m==='time')paint();
+   clearTimeout(timer);if(m==='time'){const n=nowMin(),d=new Date,s=d.getSeconds()*1000+d.getMilliseconds();let w=Infinity;
+     for(const e of[mins('from'),mins('to')]){const g=(e-n+1440)%1440||1440;w=Math.min(w,g)}timer=setTimeout(apply,w*60000-s+1000)}
+   if(r!==cur)window.dispatchEvent(new Event('themechange'))};
+ seg.querySelectorAll('[data-t]').forEach(b=>{b.setAttribute('role','radio');b.onclick=()=>{const t=b.dataset.t;if(t==='system')L.removeItem('theme');else L.setItem('theme',t);apply()}});
+ addEventListener('visibilitychange',()=>{if(!document.hidden)apply()});addEventListener('pageshow',apply);
+ addEventListener('storage',e=>{if(!e.key||e.key.startsWith('theme'))apply()});
+ apply();
+ addEventListener('themechange',()=>{try{window.renderHome&&renderHome()}catch(e){}});
+
+ // ── 시간 고르기 시트: 오전/오후 · 시(1~12, 계속 넘기면 오전↔오후가 바뀜) · 분(10분 단위) ──
+ const H=44,HREP=21,MREP=41,sh=document.createElement('div');sh.id='tpsheet';sh.className='rc';sh.hidden=true;document.body.append(sh);
+ const col=(cls,items,label,max)=>`<div class="tp-col ${cls}" role="spinbutton" tabindex="0" aria-label="${label}" aria-valuemin="0" aria-valuemax="${max}">${items.map((t,i)=>`<div class="tp-it" data-i="${i}" aria-hidden="true">${t}</div>`).join('')}</div>`;
+ const HOURS=[...Array(24*HREP)].map((_,i)=>(i%24)%12||12),MINS=[...Array(6*MREP)].map((_,i)=>String((i%6)*10).padStart(2,'0'));
+ let key='from',shutT=null,back=null;
+ const openSheet=k=>{key=k;back=document.activeElement;const v=mins(k),h24=Math.floor(v/60),mi=(v%60)/10;
+   sh.innerHTML=`<div class="rc-in tp-in" role="dialog" aria-modal="true" aria-label="블랙 ${k==='from'?'시작':'끝'} 시간"><div class="rc-grab"></div>
+    <div class="rc-h"><b>블랙 ${k==='from'?'시작':'끝'} 시간</b><span class="tp-val"></span><span class="tp-live" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></span></div>
+    <div class="tp-wheel"><div class="tp-band" aria-hidden="true"></div>${col('ap',['오전','오후'],'오전 오후',1)}${col('hr',HOURS,'시',23)}<div class="tp-colon" aria-hidden="true">:</div>${col('mn',MINS,'분',50)}</div>
+    <p class="note tp-err" hidden>시작과 끝이 같아요. 다른 시간을 골라 주세요.</p>
+    <div class="rc-f"><button class="btn ghost" type="button" data-x="no">취소</button><button class="btn" type="button" data-x="ok">확인</button></div></div>`;
+   sh.hidden=false;document.body.classList.add('rc-open');
+   if(!(history.state&&history.state.tp))history.pushState({tp:1},'');
+   const ap=sh.querySelector('.ap'),hr=sh.querySelector('.hr'),mn=sh.querySelector('.mn'),out=sh.querySelector('.tp-val'),err=sh.querySelector('.tp-err');
+   const idx=c=>Math.round(c.scrollTop/H),to=(c,i,sm)=>c.scrollTo({top:i*H,behavior:sm?'smooth':'instant'});
+   let apDirty=false,apWant=-1;const down=new Set;
+   const hrRaw=()=>((idx(hr)%24)+24)%24,h24n=()=>apDirty?hrRaw()%12+(idx(ap)?12:0):hrRaw(),mnn=()=>(((idx(mn)%6)+6)%6)*10,val=()=>h24n()*60+mnn();
+   const show=()=>{const v=val(),h=Math.floor(v/60);out.textContent=fmt(v)+(v===720?' (정오)':v===0?' (자정)':'');err.hidden=true;
+     ap.setAttribute('aria-valuetext',h<12?'오전':'오후');hr.setAttribute('aria-valuetext',(h%12||12)+'시');mn.setAttribute('aria-valuetext',mnn()+'분');ap.setAttribute('aria-valuenow',h<12?0:1);hr.setAttribute('aria-valuenow',h);mn.setAttribute('aria-valuenow',mnn());
+     sh.querySelectorAll('.tp-it.on').forEach(x=>x.classList.remove('on'));[[ap,idx(ap)],[hr,idx(hr)],[mn,idx(mn)]].forEach(([c,i])=>c.children[i]&&c.children[i].classList.add('on'))};
+   // 시 열이 움직이면 오전/오후 열이 따라감
+   const syncAp=()=>{if(apDirty||down.has(ap))return;const want=hrRaw()<12?0:1;if(want!==apWant){apWant=want;if(idx(ap)!==want)to(ap,want,true)}};
+   // 멈춘 뒤에만 가운데 묶음으로 되돌림(관성 스크롤이 끊기지 않게). 같은 글자라 눈에 안 보임
+   const recenter=(c,n,rep)=>{const i=idx(c),j=Math.floor(rep/2)*n+((i%n)+n)%n;if(i!==j)to(c,j,false)};
+   const live=()=>{sh.querySelector('.tp-live').textContent=out.textContent};
+   // 손가락을 대고 있는 동안은 멈춘 걸로 보지 않음
+   const settle=(c,fn)=>{let t=0;const go=()=>{clearTimeout(t);if(down.has(c))return;fn()},later=()=>{clearTimeout(t);t=setTimeout(go,140)};c.addEventListener('scroll',later,{passive:true});if('onscrollend'in window)c.addEventListener('scrollend',go);
+     c.addEventListener('touchstart',()=>down.add(c),{passive:true});['touchend','touchcancel'].forEach(e=>c.addEventListener(e,()=>{down.delete(c);later()},{passive:true}))};
+   let raf=0;const onScroll=()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;show()})};
+   [ap,hr,mn].forEach(c=>c.addEventListener('scroll',onScroll,{passive:true}));
+   hr.addEventListener('scroll',()=>requestAnimationFrame(syncAp),{passive:true});
+   settle(hr,()=>{recenter(hr,24,HREP);syncAp();show();live()});settle(mn,()=>{recenter(mn,6,MREP);show();live()});
+   // 오전/오후를 직접 바꾸면 시 열을 12칸 옮김(같은 숫자라 그대로 보임)
+   const userAp=()=>{apDirty=true};ap.addEventListener('touchstart',userAp,{passive:true});ap.addEventListener('pointerdown',userAp);ap.addEventListener('wheel',userAp,{passive:true});ap.addEventListener('keydown',userAp);
+   settle(ap,()=>{if(apDirty&&!down.has(hr)){const got=idx(ap),cur=hrRaw();if((cur<12?0:1)!==got)to(hr,idx(hr)+(got?12:-12),false);apDirty=false;apWant=got}show();live()});
+   // 항목 누르기, 키보드 위아래
+   [ap,hr,mn].forEach(c=>{c.addEventListener('click',e=>{const it=e.target.closest('.tp-it');if(it)to(c,+it.dataset.i,true)});
+     c.addEventListener('keydown',e=>{const d=e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0;if(!d)return;e.preventDefault();const n=c===ap?2:c.children.length;to(c,Math.min(n-1,Math.max(0,idx(c)+d)),true)})});
+   requestAnimationFrame(()=>{apWant=h24<12?0:1;to(ap,apWant);to(hr,Math.floor(HREP/2)*24+h24);to(mn,Math.floor(MREP/2)*6+mi);show();hr.focus({preventScroll:true})});
+   const close=()=>{shut();if(history.state&&history.state.tp)history.back()};
+   shutT=()=>{sh.hidden=true;sh.innerHTML='';document.body.classList.remove('rc-open');shutT=null;if(back&&back.focus)back.focus({preventScroll:true})};
+   sh.onkeydown=e=>{if(e.key==='Escape')close()};
+   const shut=()=>shutT&&shutT();
+   sh.onclick=e=>{if(e.target===sh)close()};
+   sh.querySelector('[data-x=no]').onclick=close;
+   sh.querySelector('[data-x=ok]').onclick=()=>{const v=val(),other=mins(key==='from'?'to':'from');if(v===other){err.hidden=false;return}L.setItem('theme.'+key,String(v));close();apply()};
+   const pane=sh.querySelector('.rc-in');let y0=null,dy=0;
+   sh.querySelectorAll('.rc-grab,.rc-h').forEach(el=>{
+     el.addEventListener('touchstart',e=>{y0=e.touches[0].clientY;dy=0;pane.style.transition='none'},{passive:true});
+     el.addEventListener('touchmove',e=>{if(y0==null)return;dy=Math.max(0,e.touches[0].clientY-y0);pane.style.transform=`translateY(${dy}px)`;e.preventDefault()},{passive:false});
+     el.addEventListener('touchend',()=>{if(y0==null)return;y0=null;pane.style.transition='transform .18s ease-out';
+       if(dy>80){pane.style.transform='translateY(100%)';setTimeout(close,170)}else pane.style.transform=''})})};
+ box.querySelectorAll('.tp-row').forEach(b=>b.onclick=()=>openSheet(b.dataset.k));
+ addEventListener('popstate',()=>{if(!sh.hidden&&shutT)shutT()});}

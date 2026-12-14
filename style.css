@@ -397,3 +397,19 @@ table.sig .tag{min-width:4.8em;padding:3px 8px;text-align:center;box-sizing:bord
 /* 그래프: 폰에서 탭·옆으로 끌기로 값 보기, 길게 눌러도 글자 선택·검색 메뉴 안 뜨게 */
 .chart{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .chart svg{touch-action:pan-y}
+
+/* 테마 시간 지정 */
+.an-seg.four{grid-template-columns:repeat(4,1fr)}
+#thtime{margin:2px 0 6px}
+.tp-row{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:52px;padding:0 4px;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:15px;color:var(--ink);cursor:pointer}
+.tp-row:first-child{border-top:0}.tp-row span{color:var(--mut)}.tp-row b{font-weight:700;font-variant-numeric:tabular-nums}.tp-row b::after{content:'›';margin-left:10px;color:var(--mut);font-weight:400}
+.tp-now{margin:8px 4px 0}
+.tp-wheel{position:relative;display:grid;grid-template-columns:1.1fr 1fr 16px 1fr;height:220px;margin:14px 0 6px;-webkit-mask:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+.tp-band{position:absolute;left:0;right:0;top:88px;height:44px;border-radius:12px;background:var(--fill);pointer-events:none}
+.tp-col{position:relative;height:220px;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;padding:88px 0;box-sizing:border-box;scrollbar-width:none;outline:0;touch-action:pan-y}
+.tp-col::-webkit-scrollbar{display:none}.tp-col:focus-visible{box-shadow:inset 0 0 0 2px var(--q);border-radius:12px}
+.tp-it{height:44px;line-height:44px;text-align:center;scroll-snap-align:center;scroll-snap-stop:normal;font-size:20px;color:var(--mut);font-variant-numeric:tabular-nums;cursor:pointer;user-select:none}
+.tp-it.on{color:var(--ink);font-weight:700}
+.tp-colon{position:relative;line-height:220px;text-align:center;font-size:20px;font-weight:700;color:var(--ink)}
+.tp-in .tp-val{font-variant-numeric:tabular-nums}
+.tp-err{color:var(--dn)!important;margin:4px 0 10px}
