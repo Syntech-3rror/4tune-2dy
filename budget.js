@@ -843,7 +843,8 @@ function recActive(all,P,off=0){const rec0=anRecurring(all,off),now=new Date(),c
     rec[k]={...r,amt:r.m[5]}}
   return rec}
 function freeBudget(P,sp,all,off=0){const pr=planRows();if(!pr)return null;const ym=ymOf(P.e),on=x=>!isNaN(x.amt)&&(!x.start||ym>=x.start)&&(!x.end||ym<=x.end);
-  const lines=[];for(const x of pr)if(on(x)&&x.kind==='수입'&&x.amt)lines.push([x.name,x.amt*1e4]);
+  // 예산은 본인 수입만(사용자 12/14: 엄마·아내 돈은 안 넣음)
+  const lines=[];for(const x of pr)if(on(x)&&x.kind==='수입'&&x.amt&&!/엄마|어머니|아내|와이프|배우자/.test(x.name))lines.push([x.name,x.amt*1e4]);
   for(const x of pr)if(on(x)&&x.kind==='지출'&&!/생활비/.test(x.name)&&x.amt)lines.push([x.name,-x.amt*1e4]);
   for(const x of pr)if(on(x)&&x.kind==='투자'&&x.amt)lines.push([x.name,-x.amt*1e4]);
   for(const x of pr)if(on(x)&&x.kind==='여유'&&x.amt)lines.push([x.name,-x.amt*1e4]);
