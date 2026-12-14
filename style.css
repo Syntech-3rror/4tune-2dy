@@ -487,3 +487,5 @@ body.noconn #csub{display:none}
 .sx-lb{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin:5px 0 6px}
 .today.sell{box-shadow:inset 0 0 0 2px var(--dn)!important}
 .today .sx-sep{border:0;border-top:1px solid var(--line);margin:14px 0 10px}
+.cd-ln{margin:10px 0 2px;padding:10px 12px;background:var(--fill);border-radius:12px}.cd-ln-h{display:flex;align-items:baseline;gap:6px}.cd-ln-h span{font-size:13px;color:var(--mut);flex:1}.cd-ln-h b{font-size:17px;color:var(--q)}.cd-ln-h small{font-size:12px;color:var(--mut)}
+.cd-ln ul{list-style:none;margin:6px 0 0;padding:0}.cd-ln li{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 0}.cd-ln li small{color:var(--mut)}.cd-ln li>span:last-child{white-space:nowrap}.cd-ln em{font-style:normal;font-size:12px;margin-left:4px;color:var(--mut)}.cd-ln em.ok{color:var(--q)}.cd-ln em.no{color:#e5484d}.cd-ln p{margin:6px 0 0;font-size:12.5px;color:var(--ink)}
