@@ -111,15 +111,16 @@ function spendRows(){if(SR.d===data&&SR.v===rcVer&&SR.rows)return SR.rows;
 // 아직 끝나지 않은 할부는 지금까지 나온 회차 합(새 회차가 오면 결제한 달 금액이 늘어남). 통신·구독은 제외. 카드값 추정은 회차 그대로(billRows)
 function instMerge(rows){const g={},ym=x=>x.ds.slice(0,7),mi=s=>{const [y,m]=s.split('-').map(Number);return y*12+m};
   for(const x of rows){if(x.live||!x.time||!(x.amt>=1e4)||/구독|주거\/통신/.test(x.cat))continue;const k=[rcNorm(x.memo),x.amt,x.time,rcPay(x.pay).replace(/\s*\(.*?\)\s*$/,'')].join('|');(g[k]=g[k]||[]).push(x)}
-  const drop=new Set(),rep=new Map();
-  for(const k in g){const S=g[k].sort((a,b)=>a.date-b.date);if(S.length<2)continue;const M=S.map(x=>mi(ym(x)));
+  const drop=new Set(),rep=new Map(),IT=(()=>{const t=sheet('할부');if(!t)return [];const ki=col(t,/가게|키워드/),ai=col(t,/금액/),mi=col(t,/개월/);return t.rows.map(r=>({k:rcNorm(r[ki]),per:num(r[ai]),m:num(r[mi])})).filter(x=>x.k&&x.m>0)})();
+  // 시트 '할부' 탭(가게 키워드·회당 금액·개월): 개월을 알면 결제한 달에 회당×개월 전액(첫 회차 하나만 있어도)
+  for(const k in g){const S=g[k].sort((a,b)=>a.date-b.date),T=IT.find(t=>rcNorm(S[0].memo).includes(t.k)&&(isNaN(t.per)||!t.per||Math.round(t.per)===Math.round(S[0].amt)));if(S.length<2&&!T)continue;const M=S.map(x=>mi(ym(x)));
     if(new Set(M).size!==S.length||M.some((m,i)=>i&&m-M[i-1]!==1))continue;const d0=S[0].date.getDate(),dim=x=>new Date(x.date.getFullYear(),x.date.getMonth()+1,0).getDate();if(S.some(x=>x.date.getDate()!==Math.min(d0,dim(x))))continue; // 회차는 결제한 날짜(일)와 같음(그 달에 없는 날이면 말일)
     const f=S[0],per=f.amt,cur=new Date(),cm=cur.getFullYear()*12+cur.getMonth()+1;
     // 첫 회차는 복사본으로 바꿈(원래 줄은 카드값 추정용 billRows에 회차 그대로 남김). amt0=회당 금액이라 메모·분류 바꾸기 키가 원래 줄과 같음
-    rep.set(f,{...f,amt:S.reduce((a,x)=>a+x.amt,0),amt0:f.amt0??per,inst:{n:S.length,per,last:S[S.length-1].ds,on:cm-M[M.length-1]<=1}});for(const x of S.slice(1))drop.add(x)}
+    rep.set(f,{...f,amt:T?per*T.m:S.reduce((a,x)=>a+x.amt,0),amt0:f.amt0??per,inst:{n:S.length,per,m:T?T.m:0,last:S[S.length-1].ds,on:T?S.length<T.m:cm-M[M.length-1]<=1}});for(const x of S.slice(1))drop.add(x)}
   return rep.size?rows.filter(x=>!drop.has(x)).map(x=>rep.get(x)||x):rows}
 const billRows=()=>{spendRows();return SR.raw||SR.rows};
-const instTag=x=>x.inst?` · 할부 ${x.inst.n}회${x.inst.on?'째까지(진행 중, 회차 오면 늘어남)':''} 합계(회당 ${won(x.inst.per)})`:'';
+const instTag=x=>!x.inst?'':x.inst.m?` · 할부 ${x.inst.m}개월 전액(회당 ${won(x.inst.per)}${x.inst.on?`, ${x.inst.n}회 나감`:''})`:` · 할부 ${x.inst.n}회${x.inst.on?'째까지(진행 중, 회차 오면 늘어남)':''} 합계(회당 ${won(x.inst.per)})`;
 // 승인 취소 정리: 마이너스 건(취소)을 원래 결제와 짝지어 둘 다 뺌(주유소 15만 가승인→취소→실제 금액 재승인 등).
 // 금액이 같은 짝이 없으면 '부분 취소'로 보고 같은 결제수단의 30일 안 결제에서 그만큼 줄임. 합계는 그대로, 건수·사용처·반복 결제·카드 월별 실적이 맞아짐
 let VOID={pairs:0,part:0,dup:0,dupAmt:0,amt:0,left:[]};
@@ -1008,7 +1009,7 @@ function render(){
     $('bmonthly').innerHTML=`<div class="leg">${ys.map((y,k)=>`<span><i style="background:var(${cs[k%3]})"></i>${esc(y)}</span>`).join('')}</div><div class="chart" id="mc"></div>${auto?`<p class="note">흐린 막대는 시트에 숫자가 없어 앱이 지출 탭으로 계산한 달이에요(카드값 보정 전): ${M.rows.map((r,i)=>ser.some(s=>s.a[i])?esc(String(r[0])):'').filter(Boolean).join(', ')}. 시트에 숫자를 넣으면 그 숫자로 바뀌어요.</p>`:''}`;
     bars($('mc'),M.rows.map(r=>String(r[0])),ser)}
   else $('bmonthly').innerHTML='';
-  const known=['내역 메모','자동 분류','빼는 결제','사용처 추천','_메모','대출 우대조건','분류 변경','카드 실적','알림 지출','보유 기록','주식모으기','_월별 계획','예산','지출','고정지출','목표','순자산','월별 생활비','보유','마통','금리특약','계좌','적립 계산','연말정산','입출금','휴일'];
+  const known=['할부','내역 메모','자동 분류','빼는 결제','사용처 추천','_메모','대출 우대조건','분류 변경','카드 실적','알림 지출','보유 기록','주식모으기','_월별 계획','예산','지출','고정지출','목표','순자산','월별 생활비','보유','마통','금리특약','계좌','적립 계산','연말정산','입출금','휴일'];
   $('bextra').innerHTML=(data.sheets||[]).filter(s=>!known.includes(s.name)).map(s=>{const v=(s.values||[]).filter(r=>r.some(c=>c!==''));if(!v.length)return '';
     return `<h2>${esc(s.name)}</h2><div class="scroll"><table><thead><tr>${v[0].map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${v.slice(1).map(r=>`<tr>${v[0].map((_,i)=>`<td>${i&&!isNaN(num(r[i]))?num(r[i]).toLocaleString('ko-KR'):esc(r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}).join('');
   window.renderHome&&renderHome();window.renderHold&&renderHold();try{window.renderSell&&renderSell()}catch(e){}
