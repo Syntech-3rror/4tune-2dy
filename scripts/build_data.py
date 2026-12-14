@@ -133,6 +133,9 @@ def fear_greed():
     return {"score": round(j["score"], 1), "rating": j.get("rating"), "time": j.get("timestamp")}
 
 
+SELL_Z = (2.5, 3.0)  # 비트코인 MVRV Z 1차·2차 분할 매도 기준
+
+
 def btc_mvrv():
     """비트코인 MVRV Z-Score: (시가총액 − 실현 시가총액) ÷ 그날까지 시가총액 표준편차.
     Coin Metrics 무료 Community API(키 없음)의 시가총액·MVRV·가격으로 계산. 실현 시가총액 = 시가총액 ÷ MVRV.
@@ -168,13 +171,13 @@ def btc_mvrv():
         m2 += d * (mc - mean)
         sd = (m2 / n) ** 0.5
         out.append((x["time"][:10], p, p / mv, (mc - mc / mv) / sd if sd else 0.0))
-        p7 = p * (mc / mv + 7 * sd) / mc  # 오늘 표준편차로 Z가 7이 되는 가격(대략)
+        pz = {t: round(p * (mc / mv + t * sd) / mc) for t in SELL_Z}  # 오늘 표준편차로 Z가 t가 되는 가격(대략)
     s = [a for a in out if a[0] >= "2011-01-01"]
     cut = s[-400][0]
     wk = lambda d: _dt.date.fromisoformat(d).isocalendar()[:2]
     rd = lambda v: round(v) if v >= 100 else round(v, 2)
-    # 구간은 반올림 전 값으로: Z ≥ 7 과열, 가격 ≤ 실현가격(Z ≤ 0) 저평가
-    zn = lambda a: "hot" if a[3] >= 7 else ("low" if a[1] <= a[2] else "mid")
+    # 구간은 반올림 전 값으로: Z ≥ 3 2차 매도, Z ≥ 2.5 1차 매도(사용자 결정 2026-12-14), 가격 ≤ 실현가격(Z ≤ 0) 저평가
+    zn = lambda a: "s2" if round(a[3], 2) >= SELL_Z[1] else ("s1" if round(a[3], 2) >= SELL_Z[0] else ("low" if a[1] <= a[2] else "mid"))
     pts = [a for i, a in enumerate(s)
            if a[0] >= cut or i + 1 == len(s) or wk(s[i + 1][0]) != wk(a[0]) or s[i + 1][0] >= cut]
     ser = [[a[0], rd(a[1]), rd(a[2]), round(a[3], 2)] for a in pts]
@@ -185,7 +188,7 @@ def btc_mvrv():
             hist.append([a[0], z, round(a[3], 2)])
             cur = z
     last = ser[-1]
-    return {"date": last[0], "price": last[1], "real": last[2], "z": last[3], "zone": cur, "p7": round(p7),
+    return {"date": last[0], "price": last[1], "real": last[2], "z": last[3], "zone": cur, "sell": list(SELL_Z), "p1": pz[SELL_Z[0]], "p2": pz[SELL_Z[1]],
             "max": max(a[3] for a in ser), "series": ser, "changes": hist[-20:]}
 
 
@@ -296,6 +299,20 @@ def main(path):
     zn ={"above": "120주선 위(대기)", "between": "120주선 아래(매수 구간)", "below": "200주선 아래(강한 매수 구간)"}
     if qw and prev.get("qldw_zone") and prev["qldw_zone"] != qw["zone"]:
         alert.append(f"QLD 주봉이 {zn[prev['qldw_zone']]} → {zn[qw['zone']]}로 바뀌었어요 (QLD ${qw['close']:.2f}, 120주선 ${qw['ma120']:.2f}, 200주선 ${qw['ma200']:.2f}).")
+    bn = {"low": "저평가 구간(Z 0 이하)", "mid": "보통", "s1": f"1차 매도 구간(Z {SELL_Z[0]} 이상)", "s2": f"2차 매도 구간(Z {SELL_Z[1]:g} 이상)"}
+    # 알림은 매도 구간으로 올라갈 때(1차·2차)와 저평가 구간에 들어갈 때만: 경계를 넘나들어도 내려갈 땐 안 보냄
+    pz = prev.get("btc_zone")
+    if not pz:
+        try:
+            oz = json.load(open(path))["mvrv"]["zone"]  # 첫 실행: 지난 data.json 구간으로
+            pz = {"hot": "s2"}.get(oz, oz)
+        except Exception:  # noqa: BLE001
+            pz = None
+    rank = ["low", "mid", "s1", "s2"]
+    if mvrv and pz in bn and mvrv["zone"] in bn and pz != mvrv["zone"] and (
+            mvrv["zone"] == "low" or (mvrv["zone"] in ("s1", "s2") and rank.index(mvrv["zone"]) > rank.index(pz))):
+        todo = {"s1": " 1차 분할 매도를 검토할 때예요.", "s2": " 2차 분할 매도를 검토할 때예요.", "low": " 지난 사이클에선 바닥 근처였어요."}[mvrv["zone"]]
+        alert.append(f"비트코인 MVRV Z가 {bn[pz]} → {bn[mvrv['zone']]}으로 바뀌었어요 ({mvrv['date']} Z {mvrv['z']:.2f}, BTC ${mvrv['price']:,}, 실현가격 ${mvrv['real']:,}).{todo}")
     if alert:
         with open("signal_alert.md", "w") as f:
             f.write("\n\n".join(alert) + "\n\n앱: https://syntech-3rror.github.io/4tune-2dy/#invest\n")
@@ -303,7 +320,8 @@ def main(path):
         "meta": {"qld_real_from": qld_from, "tqqq_real_from": tqqq_from, "qqq_real_from": qqq_from,
                  "drag2": DRAG2, "drag3": DRAG3, "last": rows[-1][0],
                  "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                 "signal": signal, "ath": ath, "ath_date": ath_d, "near_ath": near_ath, "qldw_zone": qw["zone"] if qw else prev.get("qldw_zone")},
+                 "signal": signal, "ath": ath, "ath_date": ath_d, "near_ath": near_ath, "qldw_zone": qw["zone"] if qw else prev.get("qldw_zone"),
+                 "btc_zone": mvrv["zone"] if mvrv else prev.get("btc_zone")},
         "qldw": qw,
         "dips": dips,
         "mvrv": mvrv,
