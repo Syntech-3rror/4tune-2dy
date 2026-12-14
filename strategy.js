@@ -117,10 +117,10 @@ function draw(){
 // ── QQQ 가격과 200·1000일선 (구간 색칠형) ──
 const MA_PER={'6개월':.5,'1년':1,'3년':3,'5년':5,'전체':99};
 let maPer=localStorage.getItem('ma.per');if(!(maPer in MA_PER))maPer='3년';
-// 신고가 날 매도: 지난 신고가 뒤 적립일(매달 첫 거래일, 전날 종가 기준)에 QLD·TQQQ를 산 적이 있으면 그 신고가 날 QQQ로 옮김
+// 신고가 날 매도: 지난 신고가 뒤 적립일(매 거래일, 전날 종가 기준)에 QLD·TQQQ를 산 적이 있으면 그 신고가 날 QQQ로 옮김
 let SELLS=null,LEVBUY='',LEVNOW=false;
 function athSells(){if(SELLS)return SELLS;const R=D.rows,zone=r=>r[1]>=r[2]?'Q':(r[1]>=r[3]?'L2':'L3');let ath=0,lev=false,lm='';SELLS=[];
-  R.forEach((r,i)=>{const ym=r[0].slice(0,7);if(i>0&&ym!==lm){lm=ym;if(zone(R[i-1])!=='Q'){lev=true;LEVBUY=r[0]}}
+  R.forEach((r,i)=>{if(i>0&&zone(R[i-1])!=='Q'){lev=true;LEVBUY=r[0]}
     if(r[1]>ath){if(lev&&ath>0)SELLS.push([r[0],r[1]]);lev=false;ath=r[1]}});
   LEVNOW=lev;  // 마지막 신고가 뒤에 QLD·TQQQ를 산 적이 있음(전략대로라면 지금 가진 상태)
   return SELLS}
@@ -235,20 +235,20 @@ function status(){
   $('nowd').textContent=`${d} 종가 기준 · 매일 아침 7시 자동 갱신${up?` (마지막 ${up})`:''}`;
   const b=document.createElement('b');b.textContent=S.name;b.style.background=css(cv[k]);
   $('pick').innerHTML='<span>지금 기준 살 종목</span>';$('pick').appendChild(b);
-  const sm=document.createElement('small');sm.textContent=`다음 적립일 ${S.next} · 그 전날 종가로 다시 판단`;$('pick').appendChild(sm);
+  const sm=document.createElement('small');sm.textContent=`매 거래일 적립 · 전날 종가로 매일 다시 판단`;$('pick').appendChild(sm);
   // 신호가 바뀌는 가격
   const lines=[];
   // 이 줄들은 '다음 적립 때 살 종목'만 바꿈. 가진 종목은 신고가 날에만 QQQ로 옮김
   // 종목: 종가 ≥ 200일선 QQQ, 1000일선 ≤ 종가 < 200일선 QLD, 종가 < 1000일선 TQQQ (200일선이 1000일선 아래면 QLD 구간 없음)
   const gp=(a,b)=>{const v=(a/b-1)*100;return (v>0?'+':'')+v.toFixed(1)+'%'};
-  const pq=(nm,v,t)=>`다음 적립일 전날 QQQ 종가가 ${nm} <b>$${v.toFixed(2)}</b>(지금보다 ${gp(v,px)}) ${t}`;
+  const pq=(nm,v,t)=>`QQQ 종가가 ${nm} <b>$${v.toFixed(2)}</b>(지금보다 ${gp(v,px)}) ${t}`;
   const below2=m2>m1?'QLD':'TQQQ';
-  if(k==='Q')lines.push(pq('200일선',m2,`아래면 그 달에는 <b>${below2}</b>를 사요.`));
-  else{lines.push(pq('200일선',m2,'위면 그 달에는 <b>QQQ</b>를 사요.'));
-    if(k==='L2')lines.push(pq('1000일선',m1,'아래면 그 달에는 <b>TQQQ</b>를 사요.'));
-    if(k==='L3'&&m1<m2)lines.push(pq('1000일선',m1,'위면 그 달에는 <b>QLD</b>를 사요.'))}
+  if(k==='Q')lines.push(pq('200일선',m2,`아래면 다음 거래일부터 <b>${below2}</b>를 사요.`));
+  else{lines.push(pq('200일선',m2,'위면 다음 거래일부터 <b>QQQ</b>를 사요.'));
+    if(k==='L2')lines.push(pq('1000일선',m1,'아래면 다음 거래일부터 <b>TQQQ</b>를 사요.'));
+    if(k==='L3'&&m1<m2)lines.push(pq('1000일선',m1,'위면 다음 거래일부터 <b>QLD</b>를 사요.'))}
   lines.push('살 종목이 바뀌어도 이미 가진 종목은 팔지 않고 그대로 둬요. 파는 날은 위 \'팔 때(신고가)까지\'에서 봐요.');
-  lines.push('200일선·1000일선은 매일 조금씩 움직여서 위 가격도 적립일까지 조금 바뀌어요.');
+  lines.push('200일선·1000일선은 매일 조금씩 움직여서 위 가격도 날마다 조금 바뀌어요.');
   $('nowl').innerHTML=lines.map(t=>`<li>${t}</li>`).join('');
   const C=[[px>=m2,'QQQ ≥ 200일선',`QQQ $${px.toFixed(2)} · 200일선 $${m2.toFixed(2)} · ${g(px,m2)}`],
    [px<m2&&px>=m1,'1000일선 ≤ QQQ &lt; 200일선',`200일선 대비 ${g(px,m2)} · 1000일선 대비 ${g(px,m1)}`],
@@ -540,38 +540,42 @@ window.buyPlan=()=>D&&buyPlan();
 const manTxt=x=>Math.round(x).toLocaleString('ko-KR')+'만';
 function renderBuy(){
   const P=buyPlan(),box=$('buy');if(!box)return;
-  box.innerHTML=`<div class="ch"><b>이번 달 적립일 · 투자 ${manTxt(P.total)}원${P.repay?` + 마통 ${manTxt(P.repay)}원`:''}</b><span>다음 적립일 ${signalInfo().next}</span></div>
+  box.innerHTML=`<div class="ch"><b>이번 달 적립 · 투자 ${manTxt(P.total)}원${P.repay?` + 마통 ${manTxt(P.repay)}원`:''}</b><span>${(()=>{const m=P.L.find(x=>x.id==='ma');return m?`${m.sym} 매 거래일 ${(Math.round(m.man*12/252*100)*100).toLocaleString('ko-KR')}원`:''})()}</span></div>
    <ul class="list">${P.R.map(x=>`<li><span class="n"><b>${x.sym}</b><small>${x.why}</small></span><span class="r"><b>${manTxt(x.man)}원</b></span></li>`).join('')}${P.items.map(x=>`<li><span class="n"><b>${x.sym}</b><small>$${x.price.toFixed(2)} · 환율 ${P.fx.toFixed(0)}원</small></span><span class="r"><b>${manTxt(x.man)}원</b><small>약 ${x.sh!=null?(x.sh<10?Math.floor(x.sh*10)/10:Math.floor(x.sh)):'-'}주</small></span></li>`).join('')}</ul>
    <p class="note">${P.R.concat(P.L).map(x=>`${x.why} ${manTxt(x.man)}`).join(' + ')}${P.rule?' '+P.rule:''}</p>
    ${(()=>{const SP=window.savingPlan&&window.savingPlan();return SP&&SP.target!=null?`<p class="note">${isNaN(SP.goal)?'은퇴':SP.rAge+'세 '+window.fmtMan(SP.goal)} 목표 월 적립 <b>${manTxt(SP.target)}원</b> · 지금 남는 돈으로 가능한 금액 ${manTxt(SP.auto)}원</p>`:''})()}
    <p class="note">${P.C?`월 적립액 ${manTxt(P.C)}원은 가계부 시트 '적립 계산' 탭에서 자동 계산돼요.`:'이번 달은 적립 가능액이 0원이에요(가계부 시트 \'적립 계산\' 탭). 남는 돈이 생기면 자동으로 늘어나요.'}</p>
    <details><summary class="note">나누는 규칙</summary><ul class="nowl">
     <li>마통을 쓰는 동안: 갚는 순서 1번부터. 그 마통 금리가 ${HURDLE}% 이상이거나 금리가 더 낮은 마통이 따로 있으면 적립액 전부를 갚고, 가장 낮은 금리 마통만 남으면 절반 갚고 절반 투자해요. 추가 매수는 마통을 다 갚을 때까지 쉬어요. 레버리지 ETF는 −50% 이상 빠질 수 있어서, 빚을 내 사는 셈이 되는 걸 줄이려는 거예요.</li><li>성과급·상금 같은 목돈은 마통부터 갚아요. 마통 숫자는 시트 '마통' 탭에서 읽어요.</li>
-    <li>기본(마통 없을 때): 월 적립액 전부를 200·1000일선 신호 종목(QQQ, QLD, TQQQ 중 하나)으로 사요.</li>
+    <li>기본(마통 없을 때): 월 적립액 전부를 200·1000일선 신호 종목(QQQ, QLD, TQQQ 중 하나)으로, 매 거래일 월 적립액×12÷252씩 나눠 사요(주식모으기). 종목은 전날 종가로 매일 정해요.</li><li>마통 갚기는 매달 첫 거래일에 한 번, 아래 추가분은 신호가 있는 동안 달마다 한 번 목돈으로 사요.</li>
     <li>QLD 주봉이 120주선 아래면 적립액의 50%, 200주선 아래면 100%를 QLD로 더 사요.</li>
     <li>하락장 5지표가 SPY·QQQ 중 한쪽이라도 3개 이상이면 50%, 4개 이상이면 100%를 신호 종목으로 더 사요.</li>
     <li>추가분은 비상금·마통 여유가 있을 때만. 주 수는 전날 종가와 환율로 계산한 대략값이에요(소수점 매수가 안 되면 내림).</li></ul></details>`;
   if($('bamt'))$('bamt').onchange=()=>{let c={};try{c=JSON.parse(localStorage.getItem('retire')||'{}')}catch(e){}c.save=+$('bamt').value||100;localStorage.setItem('retire',JSON.stringify(c));renderTable();renderBuy();window.renderHome&&renderHome()};
 }
 
-// ── 오늘 살 것 ──
-// 적립일(매월 첫 거래일, 미국장 기준) 당일: 월 적립 계획 전체(buyPlan).
-// 그 밖의 날: QLD 주봉이 이번 주 새로 매수 구간에 들어왔거나 하락장 지표 3개 이상이면 그 추가분만(달마다 한 번, '샀어요'로 끔).
+// ── 오늘 살 것 (매일 적립 기준) ──
+// 미국장 거래일(주말·1/1 제외)마다: 기본 적립(월 적립액 중 투자분×12÷252)을 200·1000일선 신호 종목으로. '샀어요'는 그날만 숨김.
+// 마통 갚기: 매달 첫 거래일부터 '샀어요' 누를 때까지 한 번. 추가분(QLD 주봉·하락장 지표): 신호가 있는 동안 달마다 한 번 목돈으로('샀어요'로 그 달 숨김).
 const ymdL=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const DAYK=12/252;
+const isTD=s=>{const t=new Date(s+'T12:00:00Z'),w=t.getUTCDay();return w!==0&&w!==6&&s.slice(5)!=='01-01'};
+const nextTD=s=>{const t=new Date(s+'T12:00:00Z');do t.setUTCDate(t.getUTCDate()+1);while(!isTD(t.toISOString().slice(0,10)));return t.toISOString().slice(0,10)};
 function boughtGet(){try{return JSON.parse(localStorage.getItem('bought')||'{}')}catch(e){return {}}}
 function todayPlan(){
   const P=buyPlan(),S=signalInfo(),today=ymdL(new Date()),mon=today.slice(0,7),done=boughtGet()[mon]||{};
   const q=D.quotes||{},fx=P.fx,sh=(sym,man)=>{const p=q[sym]?q[sym].price:0;return p&&fx?man*1e4/(p*fx):null};
-  let acts=[];const isDay=today===S.next;
-  if(isDay)acts=P.R.concat(P.L).map(x=>({key:'base-'+x.id,sym:x.sym,man:x.man,why:x.why,loan:x.loan}));
-  else{
-    const Q=D.qldw,ex=P.L.find(x=>x.id==='qw');
-    if(ex&&Q.changes.length&&Q.changes[Q.changes.length-1][0]===Q.date)acts.push({key:'qw-'+Q.date,sym:'QLD',man:ex.man,why:'이번 주 QLD 주봉이 '+(Q.zone==='below'?'200주선':'120주선')+' 아래로 새로 들어옴'});
-    const dx=P.L.find(x=>x.id==='dip');if(dx)acts.push({key:'dip',sym:dx.sym,man:dx.man,why:dx.why+' (이번 달 한 번)'});
+  const isDay=isTD(today);
+  let first1=mon+'-01';if(!isTD(first1))first1=nextTD(first1);
+  let acts=[];
+  if(isDay){
+    if(today>=first1)P.R.forEach(x=>acts.push({key:'base-'+x.id,sym:x.sym,man:x.man,why:x.why+' (이번 달 한 번)',loan:x.loan}));
+    const m=P.L.find(x=>x.id==='ma');if(m)acts.push({key:'day-'+today,sym:m.sym,man:m.man*DAYK,why:`200·1000일선 매일 적립 (월 ${manTxt(m.man)}원×12÷252)`,daily:true});
   }
+  P.L.filter(x=>x.id!=='ma').forEach(x=>acts.push({key:x.id==='qw'?'qw':'dip',sym:x.sym,man:x.man,why:x.why+' (신호 있는 동안 이번 달 한 번)'}));
   acts=acts.filter(a=>!done[a.key]).map(a=>Object.assign(a,{sh:a.loan?null:sh(a.sym,a.man),price:q[a.sym]?q[a.sym].price:0}));
-  const ath=S.d===S.athd;
-  return {today,isDay,acts,ath,next:S.next,P,S,dleft:Math.round((Date.parse(S.next)-Date.parse(today))/864e5)};
+  const ath=S.d===S.athd,next=isDay?today:nextTD(today);
+  return {today,isDay,acts,ath,next,nextDay:nextTD(today),daily:P.L.find(x=>x.id==='ma'),P,S,dleft:Math.round((Date.parse(next)-Date.parse(today))/864e5)};
 }
 window.todayPlan=()=>D&&todayPlan();
 window.markBought=k=>{const b=boughtGet(),m=ymdL(new Date()).slice(0,7);(b[m]=b[m]||{})[k]=1;localStorage.setItem('bought',JSON.stringify(b));window.renderHome&&renderHome()};

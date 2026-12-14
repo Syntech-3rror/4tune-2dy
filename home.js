@@ -11,19 +11,19 @@ window.renderHome=()=>{
   // 적립 종목
   const S=window.signalInfo&&signalInfo();
   if(S){const c={QQQ:'--q',QLD:'--l2',TQQQ:'--l3'}[S.name];$('h-sig').querySelector('.num').innerHTML=`<span class="tag" style="background:var(${c})">${S.name}</span>`;
-    const BP=window.buyPlan&&buyPlan();$('h-sig').querySelector('small').textContent=BP?(([BP.repay?`마통 ${Math.round(BP.repay)}만원`:'',...BP.items.map(x=>`${x.sym} ${Math.round(x.man).toLocaleString('ko-KR')}만원(약 ${x.sh!=null?(x.sh<10?Math.floor(x.sh*10)/10:Math.floor(x.sh)):'-'}주)`)].filter(Boolean).join(' + ')||'이번 달 적립 0원')+` · ${S.next}`):`QQQ $${S.px.toFixed(2)} · 200일선 ${pc(S.px/S.m2-1)}`;}
+    const BP=window.buyPlan&&buyPlan();$('h-sig').querySelector('small').textContent=BP?([BP.repay?`마통 월 ${Math.round(BP.repay)}만원`:'',...BP.L.map(x=>x.id==='ma'?`매일 ${(Math.round(x.man*12/252*100)*100).toLocaleString('ko-KR')}원(월 ${Math.round(x.man)}만)`:`${x.sym} 추가 ${Math.round(x.man)}만원`)].filter(Boolean).join(' + ')||'이번 달 적립 0원'):`QQQ $${S.px.toFixed(2)} · 200일선 ${pc(S.px/S.m2-1)}`;}
   const Q=window.qldWeekly&&qldWeekly();
   if(Q){const z={above:['대기','--mut'],between:['매수 구간','--l2'],below:['강한 매수','--l3']}[Q.zone];$('h-qw').querySelector('.num').innerHTML=`<span class="tag" style="background:var(${z[1]})">${z[0]}</span>`;
     $('h-qw').querySelector('small').textContent=`QLD $${Q.close.toFixed(2)} · 120주선 ${pc(Q.close/Q.ma120-1)} · 200주선 ${pc(Q.close/Q.ma200-1)}`}
 
   const T=window.todayPlan&&todayPlan();
-  if(T){const K2=x=>Math.round(x).toLocaleString('ko-KR')+'만원',shs=x=>x.sh!=null?`약 ${x.sh<10?Math.floor(x.sh*10)/10:Math.floor(x.sh)}주`:'';
+  if(T){const K2=x=>x<100?(Math.round(x*100)*100).toLocaleString('ko-KR')+'원':Math.round(x).toLocaleString('ko-KR')+'만원',shs=x=>x.sh!=null?`약 ${x.sh<10?Math.floor(x.sh*10)/10:Math.floor(x.sh)}주`:'';
     let h=`<span class="lbl">오늘 살 것 · ${T.today}</span>`;
     if(T.acts.length){const tot=T.acts.reduce((a,x)=>a+x.man,0);
       h+=`<b class="num">${K2(tot)}</b><ul class="list">${T.acts.map(a=>`<li><span class="n"><b>${a.sym}</b><small>${esc(a.why)}</small></span><span class="r"><b>${K2(a.man)}</b><small>${a.loan?'계좌로 넣기':shs(a)+' · $'+a.price.toFixed(2)}</small></span><button class="btn ghost sm" onclick="markBought('${a.key}')">샀어요</button></li>`).join('')}</ul>
-      <small>${T.isDay?'오늘 밤 미국장에서 사요(한국 시간 23:30 개장).':'추가 매수 신호예요. 여유 자금이 있을 때만.'} 주 수는 전날 종가·환율 기준 대략값.</small>`}
-    else{const nx=T.P.R.map(x=>`${x.sym} ${K2(x.man)}`).concat(T.P.items.map(x=>`${x.sym} ${K2(x.man)}(${shs(x)})`)).join(' + ');
-      h+=!nx?`<b class="num">살 것 없음</b><small>이번 달은 적립 가능액이 0원이에요. 수입·지출은 자산 탭 '돈 흐름 · 적립 계획'에서 볼 수 있어요.</small>`:T.isDay?`<b class="num">오늘 적립 끝</b><small>다음 적립일은 내일 아침 데이터가 갱신되면 보여요.</small>`:`<b class="num">살 것 없음</b><small>다음 적립일 ${T.next} (${T.dleft}일 뒤)에 ${nx}</small>`}
+      <small>${T.isDay?'오늘 밤 미국장에서 사요(한국 시간 23:30 개장).'+(T.acts.some(a=>a.daily)?' 주식모으기로 자동으로 사고 있으면 그대로 두면 돼요.':''):'오늘은 미국장이 쉬어요. 추가 매수 신호는 여유 자금이 있을 때만.'} 주 수는 전날 종가·환율 기준 대략값.</small>`}
+    else{const dd=T.daily?`${T.daily.sym} 하루 ${K2(T.daily.man*12/252)}`:'';
+      h+=!T.daily&&!T.P.R.length?`<b class="num">살 것 없음</b><small>이번 달은 적립 가능액이 0원이에요. 수입·지출은 자산 탭 '돈 흐름 · 적립 계획'에서 볼 수 있어요.</small>`:T.isDay?(dd?`<b class="num">오늘 적립 끝</b><small>다음 거래일(${T.nextDay})에도 ${dd}씩 사요.</small>`:`<b class="num">오늘 할 일 끝</b><small>이번 달은 적립액을 마통 갚기에 써서 매일 살 건 없어요.</small>`):`<b class="num">오늘은 쉬어요</b><small>미국장이 쉬는 날이에요. 다음 거래일 ${T.next}(${T.dleft}일 뒤)에 ${dd?dd+'씩 사요.':'다시 확인해요.'}</small>`}
     // 신고가 날: 맨 위를 '오늘 할 일'(가진 QLD·TQQQ → QQQ)로 바꾸고, 살 것은 그 아래
     let SP=null;try{SP=T.ath&&window.sellPlan&&sellPlan()}catch(e){}$('h-today').classList.toggle('sell',!!(SP&&SP.show));
     if(SP&&SP.show)h=`<span class="lbl">오늘 할 일 · ${T.today}</span><span class="sx-bdg">매도 신호</span>${sellBody(SP,true)}<hr class="sx-sep">`+h;
