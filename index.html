@@ -239,7 +239,10 @@ const show=t=>{for(const k in T){document.getElementById('tab-'+k).hidden=k!==t;
   if(t==='budget'||t==='analysis'||t==='assets')window.openBudget&&openBudget();if(t==='invest')window.drawStrategy&&drawStrategy();if(t==='home')window.renderHome&&renderHome();if(t==='settings')window.openSettings&&openSettings();if(t==='spend')window.openSpend&&openSpend();if(t==='card')window.openCardTab&&openCardTab();};
 const fromHash=()=>{const h=location.hash.slice(1).split('?')[0];show(T[h]?h:(h==='strategy'?'invest':'home'))};
 addEventListener('hashchange',fromHash);fromHash();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+// 새 버전 자동 적용: 앱을 다시 볼 때마다 새 버전이 있는지 확인하고, 새 버전이 자리 잡으면 화면을 한 번 새로 고침
+if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const up=()=>r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')up()});setInterval(up,30*60e3)});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had||reloaded)return;reloaded=true;if(document.querySelector('#rcsheet:not([hidden]),input:focus,textarea:focus'))return;location.reload()})}
 // 고정 바 위치: 실제 헤더·하위 탭 높이를 재서 CSS 변수로(글꼴·안전 영역이 달라도 안 잘리게)
 const root=document.documentElement,hdr=document.querySelector('.top');
 const fit=()=>{root.style.setProperty('--hdr',hdr.offsetHeight+'px');const sn=[...document.querySelectorAll('.subnav')].find(x=>x.offsetParent);if(sn)root.style.setProperty('--subh',sn.offsetHeight+'px')};
