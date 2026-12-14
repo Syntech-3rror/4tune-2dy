@@ -484,7 +484,7 @@ function drawBTC(){
   {const svg=$('bps'),W=svg.clientWidth||340,H=Math.max(200,Math.min(280,W*.5)),m={l:52,r:46,t:10,b:24};svg.setAttribute('height',H);
    const vals=S.flatMap(r=>[r[1],r[2]]),lo=Math.min(...vals)*.9,hi=Math.max(...vals)*1.1,L=Math.log;
    const fy=v=>H-m.b-(L(v)-L(lo))/(L(hi)-L(lo))*(H-m.t-m.b);
-   const cand=[];for(let e=-1;e<=6;e++)[1,2,5].forEach(k=>cand.push(k*Math.pow(10,e)));let ys=cand.filter(v=>v>=lo&&v<=hi);if(ys.length<2){ys=[];for(let e=-1;e<=6;e++)[1,1.5,2,3,5,7].forEach(k=>{const v=k*Math.pow(10,e);if(v>=lo&&v<=hi)ys.push(v)})}while(ys.length>5)ys=ys.filter((v,i)=>i%2===0);
+   const cand=[];for(let e=-1;e<=6;e++)[1,2,5].forEach(k=>cand.push(k*Math.pow(10,e)));let ys=cand.filter(v=>v>=lo&&v<=hi);if(ys.length<2){ys=[];for(let e=-1;e<=6;e++)[1,1.5,2,3,5,7].forEach(k=>{const v=k*Math.pow(10,e);if(v>=lo&&v<=hi)ys.push(v)})}if(ys.length>5)ys=ys.filter(v=>/^1/.test(String(v)));while(ys.length>5)ys=ys.filter((v,i)=>i%2===0);
    const kf=v=>v>=1e3?'$'+(+(v/1e3).toFixed(v>=1e4?0:1))+'k':'$'+v;
    const fx=axes(svg,W,H,m,S[0][0],lr[0],ys,fy,kf);const xs=S.map(r=>fx(r[0])),Y1=S.map(r=>fy(r[1])),Y2=S.map(r=>fy(r[2])),xe=xs[xs.length-1];
    let g=areaBetween(xs,Y2,Y1.map((y,i)=>Math.max(y,Y2[i])),c2,.25);
