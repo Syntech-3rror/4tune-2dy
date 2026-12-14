@@ -52,8 +52,12 @@ function hover(box,svg,tip,W,m,xs,render){
   const mv=e=>{const r=svg.getBoundingClientRect();const x=e.clientX-r.left;let lo=0,hi=xs.length-1;while(hi-lo>1){const md=(lo+hi)>>1;xs[md]<x?lo=md:hi=md}const i=(x-xs[lo]<xs[hi]-x)?lo:hi;
     ln.setAttribute('x1',xs[i]);ln.setAttribute('x2',xs[i]);ln.setAttribute('visibility','visible');tip.innerHTML=render(i);tip.style.display='block';
     const tw=tip.offsetWidth;tip.style.left=Math.min(Math.max(0,xs[i]+12),box.clientWidth-tw)+'px';tip.style.top=(m.t+4)+'px';};
-  svg.onpointermove=mv;svg.onpointerdown=mv;svg.onpointerleave=()=>{ln.setAttribute('visibility','hidden');tip.style.display='none'};
+  const hide=()=>{ln.setAttribute('visibility','hidden');tip.style.display='none'};box._hide=hide;
+  // 마우스: 올리면 보이고 벗어나면 숨김. 터치: 탭하거나 옆으로 끌면 보이고, 손을 떼도 남아 있다가 그래프 밖을 누르면 숨김
+  svg.onpointermove=mv;svg.onpointerdown=mv;svg.onpointerleave=e=>{if(e.pointerType==='mouse')hide()};
+  svg.oncontextmenu=e=>e.preventDefault();
 }
+document.addEventListener('pointerdown',e=>{document.querySelectorAll('.chart').forEach(b=>{if(b._hide&&!b.contains(e.target))b._hide()})},{passive:true});
 let res=null;
 function draw(){
   if(!res||!$('s2').clientWidth)return;
