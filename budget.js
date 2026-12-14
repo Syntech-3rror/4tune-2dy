@@ -34,10 +34,17 @@ function api(params){
   const u=new URL(url);u.searchParams.set('key',key);for(const k in params)u.searchParams.set(k,params[k]);u.searchParams.set('t',Date.now());
   return fetch(u,{redirect:'follow'}).then(r=>r.json()).then(j=>{if(j.error)throw new Error(j.error==='unauthorized'?'키가 맞지 않아요':j.error);return j});
 }
-async function load(){
+// 불러오기: 5분 안에 받은 적 있으면 다시 안 물어봄. 받은 ver를 같이 보내서 시트가 그대로면 짧은 답({same})만 받음. force=true(새로고침)면 시트를 새로 읽게 함(fresh=1)
+const AT='budget.at',FRESH_MS=5*60e3;
+const upTxt=u=>`${new Date(u).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}에 불러옴`;
+async function load(force){
+  force=force===true;
   if(!localStorage.getItem(LS.url)||!localStorage.getItem(LS.key)){conn('off');$('bview').hidden=true;document.body.classList.toggle('nodata',!data);setStatus('구글시트를 아직 연결하지 않았어요. 오른쪽 위 설정(⚙)에서 연결해 주세요.');return}
+  if(!force&&data&&Date.now()-(+localStorage.getItem(AT)||0)<FRESH_MS){conn('ok',data.updated);setStatus(upTxt(data.updated));render();window.renderSpendList&&renderSpendList();return}
   setStatus('구글시트에서 불러오는 중…');conn('load');
-  try{const j=await api({});data=j;conn('ok',j.updated||new Date().toISOString());localStorage.setItem(LS.cache,JSON.stringify(j));setStatus(`${new Date(j.updated).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}에 불러옴`)}
+  try{const j=await api(force?{fresh:1}:data&&data.ver?{ver:data.ver}:{});
+    if(j.same&&data){data.updated=j.updated||data.updated}else{data=j;localStorage.setItem(LS.cache,JSON.stringify(j))}
+    localStorage.setItem(AT,Date.now());conn('ok',data.updated||new Date().toISOString());setStatus(upTxt(data.updated))}
   catch(e){if(!data){const c=localStorage.getItem(LS.cache);if(c)data=JSON.parse(c)}setStatus(`불러오지 못했어요(${e.message}).`+(data?' 마지막으로 받은 내용이에요.':''),true);conn('err',data?.updated)}
   render();window.renderSpendList&&renderSpendList();
 }
@@ -1019,7 +1026,7 @@ let loaded=false;
 $('bsave').onclick=async()=>{const url=$('burl').value.trim(),key=$('bkey').value.trim();
   if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)){setStatus('주소는 https://script.google.com/ 으로 시작해야 해요.',true);return}
   if(!key){setStatus('키를 넣어 주세요.',true);return}
-  localStorage.setItem(LS.url,url);localStorage.setItem(LS.key,key);loaded=true;await load();
+  localStorage.setItem(LS.url,url);localStorage.setItem(LS.key,key);loaded=true;await load(true);
   if(data&&!$('sst').classList.contains('err'))setStatus('연결됐어요. '+$('sst').textContent)};
 $('bshow').onclick=()=>{const i=$('bkey');i.type=i.type==='password'?'text':'password';$('bshow').textContent=i.type==='password'?'보기':'숨기기'};
 $('bedit').onclick=()=>{location.hash='#settings'};
@@ -1027,7 +1034,7 @@ window.openSettings=()=>{$('burl').value=localStorage.getItem(LS.url)||'';$('bke
   if(!localStorage.getItem(LS.url))setStatus('아직 연결하지 않았어요.');else if(!$('sst').textContent)setStatus($('bst').textContent,$('bst').classList.contains('err'))};
 $('bstart').onchange=e=>{const v=Math.min(28,Math.max(1,+e.target.value||1));e.target.value=v;localStorage.setItem(LS.start,v);offset=0;render()};
 $('bforget').onclick=()=>{if(!confirm('이 기기에 저장된 연결 정보와 가계부를 지울까요? 시트는 그대로예요.'))return;[...Object.values(LS),RCK,NTK,'an.view','an.range','retire','bought','bt','strat.sel','inv.sub'].forEach(k=>localStorage.removeItem(k));location.replace('#settings');location.reload()};
-$('breload').onclick=load;
+$('breload').onclick=()=>load(true).then(()=>window.renderHome&&renderHome());
 $('sl-q').oninput=e=>{SL.q=e.target.value;SL.n=150;renderSpendList()};$('sl-m').onchange=e=>{SL.m=e.target.value;SL.n=150;renderSpendList()};$('sl-c').onchange=e=>{SL.cat=e.target.value;SL.n=150;renderSpendList()};
 $('pprev').onclick=()=>{offset--;render()};$('pnext').onclick=()=>{if(offset<0){offset++;render()}};
 
@@ -1039,8 +1046,10 @@ $('pprev').onclick=()=>{offset--;render()};$('pnext').onclick=()=>{if(offset<0){
 window.openBudget=()=>{if(!loaded){loaded=true;load()}else render()};
 document.body.classList.toggle('nodata',!data);
 if(localStorage.getItem(LS.url)&&localStorage.getItem(LS.key)){loaded=true;load()}else conn('off');
-$('conn').onclick=()=>{if(connSt==='off'){location.hash='#settings';return}if(connSt!=='load'){loaded=true;load().then(()=>window.renderHome&&renderHome())}};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)conn(connSt)});
+$('conn').onclick=()=>{if(connSt==='off'){location.hash='#settings';return}if(connSt!=='load'){loaded=true;load(true).then(()=>window.renderHome&&renderHome())}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;conn(connSt);
+  // 앱을 다시 켰을 때 5분 넘었으면 뒤에서 조용히 새로 받기(화면은 받아 둔 값 그대로 보여 줌)
+  if(loaded&&connSt!=='load'&&connSt!=='off'&&Date.now()-(+localStorage.getItem(AT)||0)>=FRESH_MS)load().then(()=>window.renderHome&&renderHome())});
 addEventListener('market',()=>{window.renderHold&&renderHold();try{window.renderMySim&&renderMySim()}catch(e){console.error(e)};window.renderHome&&renderHome()});
 }
 

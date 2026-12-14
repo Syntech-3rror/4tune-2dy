@@ -589,7 +589,10 @@ $('st').onchange=run;$('amt').oninput=run;$('tax').onchange=run;$('cyc').onchang
 const ro=new ResizeObserver(()=>draw());['c1','c2','c3'].forEach(id=>ro.observe($(id)));
 new MutationObserver(()=>draw()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
-fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{D=j;window.MARKET=j;$('load').remove();$('st').max=j.meta.last.slice(0,7);status();run();renderTable();renderBuy();setSub(SUB);dispatchEvent(new Event('market'))}).catch(e=>{$('load').textContent='데이터를 불러오지 못했어요: '+e.message});
+const gotData=j=>{D=j;window.MARKET=j;$('load')&&$('load').remove();$('st').max=j.meta.last.slice(0,7);status();run();renderTable();renderBuy();setSub(SUB);dispatchEvent(new Event('market'))};
+fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(gotData).catch(e=>{const l=$('load');if(l)l.textContent='데이터를 불러오지 못했어요: '+e.message});
+// 서비스 워커가 캐시로 먼저 열고, 뒤에서 받은 data.json이 바뀌었으면 알려 줌 → 다시 그림
+if(window.BroadcastChannel)new BroadcastChannel('chagok').onmessage=e=>{if(e.data&&e.data.type==='data')fetch('data.json').then(r=>r.json()).then(gotData).catch(()=>{})};
 function renderDca(){const box=$('dca'),A=window.dcaAdvice&&window.dcaAdvice();if(!box||!A)return;
   const K=A.K;box.innerHTML=`<div class="ch"><b>주식모으기</b><span>${K?`하루 ${K.list.filter(x=>x.cycle==='매일').reduce((a,x)=>a+x.each,0).toLocaleString('ko-KR')}원 · 월 약 ${manTxt(K.month/1e4)}원`:''}</span></div>${K&&K.est?`<p class="note">보유 기록 ${K.est.d1} → ${K.est.d2}(거래일 ${K.est.days}일) 원금 변화로 추정했어요. 환율 변동 ${(K.est.drift*100).toFixed(2)}%는 뺐어요.</p>`:''}${K?`<ul class="list">${K.list.map(x=>`<li><span class="n"><b>${x.sym}</b><small>${x.broker?x.broker+' · ':''}${x.cycle} 자동 매수${x.broker?' (추정)':''}</small></span><span class="r"><b>${x.cycle==='매일'?'하루 ':''}${x.each.toLocaleString('ko-KR')}원</b><small>월 ${manTxt(x.month/1e4)}원</small></span></li>`).join('')}</ul>`:''}<ul class="nowl">${A.out.map(o=>`<li>${o.t}</li>`).join('')}</ul>`}
 window.renderDca=renderDca;
