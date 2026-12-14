@@ -240,19 +240,21 @@ function priceKRW(sym,d,live,at='close'){const M=window.MARKET?.hist||{},h=M[sym
   const pick=(o,lim,strict)=>{const k=Object.keys(o).filter(x=>strict?x<lim:x<=lim).sort().pop();return k&&(day-new Date(k+'T12:00:00'))/864e5<=5?o[k]:NaN};
   if(COIN.test(sym)){const v=pick(h,d,true);return v>0?v*COIN_PREM:live}
   const px=pick(h,d,at==='prev'),fx=M.FX?pick(M.FX,d,false):NaN;return px>0&&fx>0?px*fx:live}
-function lastSnap(){const t=sheet('보유 기록');if(!t)return null;const d=col(t,/날짜/),b=col(t,/증권/),s=col(t,/종목/),c=col(t,/원금/),v=col(t,/평가/);if([d,s,v].some(i=>i<0))return null;
-  // 증권사마다 가장 최근 날짜 묶음(키움처럼 뱅샐에 하루 늦게 잡히는 곳도 있어서)
-  const day=r=>String(r[d]||'').slice(0,10),last={};t.rows.forEach(r=>{const x=day(r),k=brk(r[b]);if(/^\d{4}-\d\d-\d\d$/.test(x)&&!(last[k]>=x))last[k]=x});
-  return t.rows.filter(r=>day(r)&&day(r)===last[brk(r[b])]).map(r=>({date:day(r),name:String(r[s]),sym:symOf(r[s]),acct:String(r[b]??''),cost:num(r[c]),val:num(r[v])})).filter(x=>!isNaN(x.val))}
+function lastSnap(){const t=sheet('보유 기록');if(!t)return null;const d=col(t,/날짜/),b=col(t,/증권/),s=col(t,/종목/),c=col(t,/원금/),v=col(t,/평가/),qn=col(t,/수량/),o=col(t,/출처/);if([d,s,v].some(i=>i<0))return null;
+  // 증권사마다(현금·종목 따로) 가장 최근 날짜 묶음. 그 날짜에 토스 API 줄(출처 API, 정확한 수량)이 있으면 같은 증권사의 뱅샐 종목 줄은 뺌
+  const day=r=>String(r[d]||'').slice(0,10),api=r=>o>=0&&String(r[o]).trim()==='API',g=r=>brk(r[b])+(symOf(r[s])==='CASH'?'$':''),last={},hasApi={};
+  t.rows.forEach(r=>{const x=day(r),k=g(r);if(/^\d{4}-\d\d-\d\d$/.test(x)&&!(last[k]>=x))last[k]=x});
+  t.rows.forEach(r=>{if(api(r)&&day(r)===last[g(r)])hasApi[g(r)]=1});
+  return t.rows.filter(r=>day(r)&&day(r)===last[g(r)]&&(!hasApi[g(r)]||api(r))).map(r=>({date:day(r),name:String(r[s]),sym:symOf(r[s]),acct:String(r[b]??''),cost:num(r[c]),val:num(r[v]),qty:qn>=0?num(r[qn]):NaN,api:api(r)})).filter(x=>!isNaN(x.val))}
 function holdings(){const t=sheet('보유'),S=lastSnap()||[];if(!t&&!S.length)return null;const q=window.MARKET?.quotes||{},fx=q['KRW=X']?.price||0,up=window.UPBIT||{};
   const live=sym=>{if(COIN.test(sym)){if(up[sym])return up[sym];const c=q[sym+'-USD'];return c&&fx?c.price*fx*COIN_PREM:NaN}const c=q[sym];return c&&fx?c.price*fx:NaN};
   const chgOf=sym=>(q[sym]||q[sym+'-USD'])?.chg??null;
   const bases=new Map(),key=(acct,sym)=>brk(acct)+'|'+sym,snapB=new Set(S.map(x=>brk(x.acct)));
   const acctsOf=sym=>{const a=S.filter(x=>x.sym===sym).map(x=>x.acct);if(t){const ni=col(t,/종목/),ai=col(t,/계좌/);t.rows.forEach(r=>{if(r[ni]&&symOf(r[ni])===sym)a.push(r[ai]??'')})}return a};
   // ② 보유 기록(뱅샐) 최신 날짜
-  S.forEach(x=>{const px=x.sym==='CASH'?NaN:priceKRW(x.sym,x.date,live(x.sym),'prev'),k=key(x.acct,x.sym),o=bases.get(k);
-    if(o){o.val+=x.val;o.cost=(o.cost||0)+(x.cost||0);o.qty=px>0?o.val/px:NaN;return} // 같은 증권사에 같은 종목 줄이 둘이면 합침
-    bases.set(k,{name:x.sym==='CASH'?x.name:x.sym,sym:x.sym,acct:x.acct,base:x.date,qty:px>0?x.val/px:NaN,cost:isNaN(x.cost)?NaN:x.cost,val:x.val,src:'뱅샐',exact:false})});
+  S.forEach(x=>{const px=x.sym==='CASH'?NaN:priceKRW(x.sym,x.date,live(x.sym),'prev'),k=key(x.acct,x.sym),o=bases.get(k),q=x.qty>0?x.qty:px>0?x.val/px:NaN;
+    if(o){o.val+=x.val;o.cost=(o.cost||0)+(x.cost||0);o.qty=(o.qty||0)+(q||0);return} // 같은 증권사에 같은 종목 줄이 둘이면 합침
+    bases.set(k,{name:x.sym==='CASH'?x.name:x.sym,sym:x.sym,acct:x.acct,base:x.date,qty:q,cost:isNaN(x.cost)?NaN:x.cost,val:x.val,src:x.api?'토스 API':'뱅샐',exact:x.qty>0})});
   // ① 보유 탭: 기록보다 같거나 늦은 기준일이 있는 수량 줄, 또는 기록에 없는 줄
   if(t){const ni=col(t,/종목/),qi=col(t,/수량/),vi=col(t,/평가액/),bi=col(t,/산 돈/),ai=col(t,/계좌/),di=col(t,/기준일/);
     t.rows.filter(r=>r[ni]).forEach(r=>{const sym=symOf(r[ni]),acct=r[ai]??'',k=key(acct,sym),old=bases.get(k);
