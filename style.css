@@ -153,7 +153,7 @@ h3.note{margin:14px 0 4px;font-size:13px;font-weight:700}
 
 
 /* ── v3 디자인: Pretendard, 회색 배경 위 테두리 없는 흰 카드, 연한 알약 배지, 상승 빨강·하락 파랑 ── */
-:root{--bg:light-dark(#f2f4f6,#0f1115);--card:light-dark(#ffffff,#1a1d23);--ink:light-dark(#191f28,#f2f4f6);--mut:light-dark(#8b95a1,#8d96a3);--line:light-dark(#eef0f3,#262a31);
+:root{--bg:light-dark(#f2f4f6,#0f1115);--card:light-dark(#ffffff,#1a1d23);--ink:light-dark(#191f28,#f2f4f6);--mut:light-dark(#5f6b78,#a3acb8);--line:light-dark(#eef0f3,#262a31);
  --q:light-dark(#3182f6,#4d94ff);--up:light-dark(#f04452,#ff6470);--dn:light-dark(#3182f6,#5aa0ff);--soft:light-dark(#e8f3ff,#1b2a40);--fill:light-dark(#f2f4f6,#262a31);
  --l2:light-dark(#ff7a2f,#ff8a45);--l3:light-dark(#7c5cff,#9b85ff);--l2t:light-dark(#fff1e8,#2c2017);--slab:var(--soft);--slabInk:var(--ink)}
 body{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;letter-spacing:-.01em;font-size:15px}
@@ -413,3 +413,30 @@ table.sig .tag{min-width:4.8em;padding:3px 8px;text-align:center;box-sizing:bord
 .tp-colon{position:relative;line-height:220px;text-align:center;font-size:20px;font-weight:700;color:var(--ink)}
 .tp-in .tp-val{font-variant-numeric:tabular-nums}
 .tp-err{color:var(--dn)!important;margin:4px 0 10px}
+/* ── 12/14 개선 ── */
+/* 3) 연결 상태 칩: 제목 줄 오른쪽 */
+.top .conn{border:0;align-self:center;margin-left:auto;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 11px;border-radius:999px;background:var(--fill);color:var(--ink);font-size:12.5px;font-weight:600;white-space:nowrap}
+.top .conn i{width:7px;height:7px;border-radius:50%;background:#2fbf71;flex:none}
+.top .conn.warn i{background:#f2a33a}.top .conn.bad i{background:var(--dn)}.top .conn.load i{background:var(--mut)}
+.top .conn:not([hidden])+.gear{margin-left:4px}
+/* 1) 연결 전 빈 화면 */
+.cempty{display:none;text-align:center;padding:28px 20px}
+.cempty .ce-ic{width:56px;height:56px;margin:0 auto 12px;border-radius:16px;display:grid;place-items:center;color:var(--q);background:color-mix(in srgb,var(--q) 18%,transparent)}
+.cempty b{display:block;font-size:19px}
+.cempty>.note{margin:8px auto 0;max-width:34ch}
+.cempty .btn{display:flex;justify-content:center;align-items:center;text-decoration:none;margin-top:18px}
+body.noconn .cempty{display:block}
+body.noconn :is(#tab-budget,#tab-spend,#tab-analysis,#tab-assets,#tab-card)>:not(.subnav):not(.cempty){display:none}
+body.noconn nav.bottom :is([data-tab=budget],[data-tab=card],[data-tab=assets])::after{content:'';position:absolute;top:5px;left:calc(50% + 10px);width:8px;height:8px;border-radius:50%;background:#f2a33a;box-shadow:0 0 0 2px var(--card)}
+.need{display:inline-block;font-size:14px;font-weight:600;padding:5px 10px;border-radius:999px;color:light-dark(#a35f00,#f2a33a);background:color-mix(in srgb,#f2a33a 20%,transparent)}
+body.noconn #h-spend .bar{display:none}
+/* 2) 투자 탭 하위 탭 4개 */
+.subnav.four{grid-template-columns:repeat(4,1fr)}
+.subnav.four a{font-size:14.5px;cursor:pointer}
+#ssel{padding-top:2px}
+#ssel .chip[aria-selected=true]{background:var(--q);color:#fff;font-weight:700}
+/* 6) 선택된 하단 탭: 아이콘과 글자를 감싸는 파란 배경 */
+@media (max-width:999px){nav.bottom{gap:4px}}
+nav.bottom a{position:relative}
+nav.bottom a[aria-current=page]{background:color-mix(in srgb,var(--q) 18%,transparent);color:light-dark(#1b64da,#8ab8ff);font-weight:700;border-radius:14px}
+#ssel .chip{flex:none}

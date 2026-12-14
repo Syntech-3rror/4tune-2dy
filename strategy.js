@@ -60,11 +60,11 @@ function hover(box,svg,tip,W,m,xs,render){
 document.addEventListener('pointerdown',e=>{document.querySelectorAll('.chart').forEach(b=>{if(b._hide&&!b.contains(e.target))b._hide()})},{passive:true});
 let res=null;
 function draw(){
-  if(!res||!$('s2').clientWidth)return;
+  if(!res)return;  // 숨은 탭의 그래프는 건너뛰고, 그 탭을 열 때 그림
   const out=res.out;const step=Math.max(1,Math.floor(out.length/900));
   const pts=out.filter((r,i)=>i%step===0||i===out.length-1);
   // chart 2
-  {const svg=$('s2'),W=svg.clientWidth,H=Math.max(260,Math.min(420,W*.5)),m={l:62,r:12,t:10,b:26};svg.innerHTML='';svg.setAttribute('height',H);
+  if($('s2').clientWidth){const svg=$('s2'),W=svg.clientWidth,H=Math.max(260,Math.min(420,W*.5)),m={l:62,r:12,t:10,b:26};svg.innerHTML='';svg.setAttribute('height',H);
    const mx=Math.max(...pts.map(r=>Math.max(r[1]+r[2]+r[3],r[4])));const ys=niceTicks(0,mx,5);const top=ys[ys.length-1]>=mx?ys[ys.length-1]:mx;
    const fy=v=>H-m.b-v/top*(H-m.t-m.b);const fx=axes(svg,W,H,m,pts[0][0],pts[pts.length-1][0],ys,fy,won);
    const xs=pts.map(r=>fx(r[0]));
@@ -73,7 +73,7 @@ function draw(){
    el(svg,'path',{d:pathOf(pts.map((r,i)=>[xs[i],fy(r[1]+r[2]+r[3])])),fill:'none',stroke:css('--ink'),'stroke-width':2.2});
    hover($('c2'),svg,$('t2'),W,m,xs,i=>{const r=pts[i],S=r[1]+r[2]+r[3];return `${r[0]}<br>전략 <b>${won(S)}</b><br>QQQ만 <b>${won(r[4])}</b><br>원금 <b>${won(r[5])}</b>`});}
   // chart 1
-  {const svg=$('s1'),W=svg.clientWidth,H=Math.max(260,Math.min(420,W*.5)),m={l:52,r:12,t:10,b:26};svg.innerHTML='';svg.setAttribute('height',H);
+  if($('s1').clientWidth){const svg=$('s1'),W=svg.clientWidth,H=Math.max(260,Math.min(420,W*.5)),m={l:52,r:12,t:10,b:26};svg.innerHTML='';svg.setAttribute('height',H);
    const i0=out[0][6];const rows=D.rows.slice(i0);const st=Math.max(1,Math.floor(rows.length/1200));const rp=rows.filter((r,i)=>i%st===0||i===rows.length-1);
    const vals=rp.flatMap(r=>[r[1],r[2],r[3]]);const lo=Math.min(...vals)*.92,hi=Math.max(...vals)*1.05;
    const L=Math.log;const fy=v=>H-m.b-(L(v)-L(lo))/(L(hi)-L(lo))*(H-m.t-m.b);
@@ -93,7 +93,7 @@ function draw(){
    const nm={Q:'QQQ',L2:'QLD',L3:'TQQQ'};
    hover($('c1'),svg,$('t1'),W,m,xs,i=>{const r=rp[i];return `${r[0]}<br>QQQ <b>$${r[1].toFixed(2)}</b><br>200일선 <b>$${r[2].toFixed(2)}</b><br>1000일선 <b>$${r[3].toFixed(2)}</b><br>이날 살 종목 <b>${nm[zone(r)]}</b>`});}
   // chart 3 stacked share
-  {const svg=$('s3'),W=svg.clientWidth,H=Math.max(200,Math.min(300,W*.32)),m={l:52,r:12,t:10,b:26};svg.innerHTML='';svg.setAttribute('height',H);
+  if($('s3').clientWidth){const svg=$('s3'),W=svg.clientWidth,H=Math.max(200,Math.min(300,W*.32)),m={l:52,r:12,t:10,b:26};svg.innerHTML='';svg.setAttribute('height',H);
    const fy=v=>H-m.b-v*(H-m.t-m.b);const fx=axes(svg,W,H,m,pts[0][0],pts[pts.length-1][0],[0,.5,1],fy,pct0);const xs=pts.map(r=>fx(r[0]));
    const sh=pts.map(r=>{const S=r[1]+r[2]+r[3]||1;return [r[1]/S,r[2]/S,r[3]/S]});
    const band=(a,b,c)=>{const up=sh.map((s,i)=>[xs[i],fy(b(s))]),dn=sh.map((s,i)=>[xs[i],fy(a(s))]).reverse();el(svg,'path',{d:pathOf(up.concat(dn))+'Z',fill:c})};
@@ -221,13 +221,24 @@ let SEL=localStorage.getItem('strat.sel')||'ma';
 function renderTable(){
   const L=strategies();if(!L.find(s=>s.id===SEL))SEL='ma';const P=buyPlan(),amt=id=>{const m=P.L.filter(x=>x.id===id||(id==='SPY'||id==='QQQ')&&x.id==='dip');return m.length?`<b>${m.map(x=>x.sym+' '+manTxt(x.man)).join('<br>')}</b>`:'<small>없음</small>'};
   $('stbl').innerHTML=L.map(s=>`<tr data-id="${s.id}" class="${s.id===SEL?'sel':''}"><td>${s.name}</td><td><span class="tag" style="background:var(${s.cls})">${s.pos}</span></td><td>${amt(s.id)}</td><td><small>${s.why}</small></td></tr>`).join('');
-  $('stbl').querySelectorAll('tr').forEach(tr=>tr.onclick=()=>{SEL=tr.dataset.id;localStorage.setItem('strat.sel',SEL);renderTable();showSel(true)});
+  $('stbl').querySelectorAll('tr').forEach(tr=>tr.onclick=()=>{SEL=tr.dataset.id;localStorage.setItem('strat.sel',SEL);renderTable();setSub('strat',true)});
+  $('ssel').innerHTML=L.map(s=>`<button class="chip" role="tab" data-id="${s.id}" aria-selected="${s.id===SEL}">${s.name}</button>`).join('');
+  $('ssel').querySelectorAll('button').forEach(b=>b.onclick=()=>{SEL=b.dataset.id;localStorage.setItem('strat.sel',SEL);renderTable();showSel(false)});
   window.strategyList=L;
 }
+// 투자 탭 하위 탭: 지금 · 전략 · 백테스트 · 보유 (이 기기에 마지막 탭 기억)
+const SUBS=['now','strat','bt','hold'];let SUB=localStorage.getItem('inv.sub');if(!SUBS.includes(SUB))SUB='now';
+function setSub(t,top){if(!SUBS.includes(t))t='now';SUB=t;localStorage.setItem('inv.sub',t);
+  document.querySelectorAll('#isub a').forEach(a=>a.setAttribute('aria-current',a.dataset.it===t?'page':'false'));
+  document.querySelectorAll('#tab-invest [data-g]').forEach(g=>g.hidden=g.dataset.g!==t);
+  if(D){if(t==='strat')showSel(false);else if(t==='bt')draw()}
+  if(top)scrollTo(0,0)}
+window.invGo=(sub,sel)=>{if(sel){SEL=sel;localStorage.setItem('strat.sel',sel)}SUB=SUBS.includes(sub)?sub:'now';localStorage.setItem('inv.sub',SUB)};
+document.querySelectorAll('#isub a').forEach(a=>a.onclick=e=>{e.preventDefault();setSub(a.dataset.it,true)});
+setSub(SUB);
 function showSel(scroll){
   ['ma','qw','SPY','QQQ'].forEach(id=>{const p=$('p-'+id);if(p)p.hidden=id!==SEL});
   if(SEL==='ma')draw();else if(SEL==='qw')drawQW();else drawDip(SEL);
-  if(scroll){const p=$('p-'+SEL);p&&p.scrollIntoView({behavior:'smooth',block:'start'})}
 }
 function drawDip(t){
   const box=$('p-'+t);if(!box||!D.dips||!D.dips[t])return;const X=D.dips[t],c=dipChecks(t),n=c.filter(x=>x[3]).length;
@@ -327,10 +338,10 @@ const markPre=()=>$('presets').querySelectorAll('button').forEach(b=>b.classList
 $('presets').onclick=e=>{const b=e.target.closest('button');if(b){$('st').value=b.dataset.v;markPre();run()}};
 {let sv={};try{sv=JSON.parse(localStorage.getItem('bt')||'{}')}catch(e){}$('st').value=sv.st||'2010-03';if(sv.amt)$('amt').value=sv.amt;$('tax').checked=!!sv.tx;markPre()}
 $('st').onchange=()=>{markPre();run()};$('amt').oninput=run;$('tax').onchange=run;
-const ro=new ResizeObserver(()=>draw());ro.observe($('c2'));
+const ro=new ResizeObserver(()=>draw());['c1','c2','c3'].forEach(id=>ro.observe($(id)));
 new MutationObserver(()=>draw()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
-fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{D=j;window.MARKET=j;$('load').remove();$('st').max=j.meta.last.slice(0,7);status();run();renderTable();renderBuy();showSel(false);dispatchEvent(new Event('market'))}).catch(e=>{$('load').textContent='데이터를 불러오지 못했어요: '+e.message});
+fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{D=j;window.MARKET=j;$('load').remove();$('st').max=j.meta.last.slice(0,7);status();run();renderTable();renderBuy();setSub(SUB);dispatchEvent(new Event('market'))}).catch(e=>{$('load').textContent='데이터를 불러오지 못했어요: '+e.message});
 function renderDca(){const box=$('dca'),A=window.dcaAdvice&&window.dcaAdvice();if(!box||!A)return;
   const K=A.K;box.innerHTML=`<div class="ch"><b>주식모으기</b><span>${K?`하루 ${K.list.filter(x=>x.cycle==='매일').reduce((a,x)=>a+x.each,0).toLocaleString('ko-KR')}원 · 월 약 ${manTxt(K.month/1e4)}원`:''}</span></div>${K&&K.est?`<p class="note">보유 기록 ${K.est.d1} → ${K.est.d2}(거래일 ${K.est.days}일) 원금 변화로 추정했어요. 환율 변동 ${(K.est.drift*100).toFixed(2)}%는 뺐어요.</p>`:''}${K?`<ul class="list">${K.list.map(x=>`<li><span class="n"><b>${x.sym}</b><small>${x.broker?x.broker+' · ':''}${x.cycle} 자동 매수${x.broker?' (추정)':''}</small></span><span class="r"><b>${x.cycle==='매일'?'하루 ':''}${x.each.toLocaleString('ko-KR')}원</b><small>월 ${manTxt(x.month/1e4)}원</small></span></li>`).join('')}</ul>`:''}<ul class="nowl">${A.out.map(o=>`<li>${o.t}</li>`).join('')}</ul>`}
 window.renderDca=renderDca;
@@ -366,5 +377,5 @@ function renderMySim(){const box=$('mysim');if(!box||!D)return;const K=window.st
    <p class="note">수익률은 넣은 돈 대비 지금 평가액이에요(${last} 종가 기준). 세금·수수료·환율은 넣지 않았어요. QLD·TQQQ가 없던 때는 QQQ 수익률로 만들어 계산해요.</p>${real}`}
 window.renderMySim=renderMySim;
 
-window.drawStrategy=()=>{if(D){renderTable();renderBuy();try{renderDca();renderMySim()}catch(e){}showSel(false)}};
+window.drawStrategy=()=>{if(D){renderTable();renderBuy();try{renderDca();renderMySim()}catch(e){}setSub(SUB)}};
 }

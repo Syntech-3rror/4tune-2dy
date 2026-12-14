@@ -35,7 +35,14 @@ window.renderHome=()=>{
   const B=window.budgetSummary&&budgetSummary();
   const CK=window.numChecks&&numChecks(),cw=CK?CK.filter(x=>x.lvl==='warn'):[];$('h-chk').hidden=!cw.length;
   if(cw.length)$('h-chk').innerHTML=`<span class="lbl">숫자 점검 · 확인할 것 ${cw.length}개</span><small>${esc(cw[0].t)}${cw.length>1?` 외 ${cw.length-1}개`:''} ›</small>`;
-  if(!B){return}
+  // 연결 전: 빈 칸 대신 '연결 필요' 배지, 누르면 설정으로
+  const nc=document.body.classList.contains('noconn');
+  for(const id of ['h-spend','h-nw','h-hold']){const c=$(id);if(!c.dataset.href){c.dataset.href=c.getAttribute('href');c.dataset.sm=c.querySelector('small').innerHTML}c.setAttribute('href',nc?'#settings':c.dataset.href);
+    const n=c.querySelector('.num');if(nc)set(id,'','눌러서 연결'),n.innerHTML='<span class="need">연결 필요 ›</span>';else if(n.querySelector('.need'))set(id,'–',c.dataset.sm)}
+  // 홈 카드 → 투자 탭의 맞는 하위 탭으로
+  const go=(id,sub,sel)=>{$(id).onclick=()=>{if(!document.body.classList.contains('noconn')||id==='h-sig'||id==='h-qw'||id==='h-dca')window.invGo&&invGo(sub,sel)}};
+  go('h-hold','hold');go('h-qw','strat','qw');go('h-sig','now');go('h-dca','now');
+  if(nc||!B){return}
   // 이번 달 지출
   const r=B.budget>0?B.spent/B.budget:B.fb&&B.spent>0?1.01:0;
   set('h-spend',K(B.spent),B.fb&&B.budget<=0?`고정비를 빼면 쓸 수 있는 돈이 ${K(B.budget)}이에요`:B.budget?`${B.fb?'쓸 수 있는 돈':'예산'} ${K(B.budget)} 중 ${Math.round(r*100)}% · ${B.days}일 남음 · 하루 ${K(Math.max(0,(B.budget-B.spent)/Math.max(1,B.days)))}`:'시트 예산 탭을 채우면 비교해요');

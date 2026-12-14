@@ -15,6 +15,16 @@ window.fmtKRW=krw;window.fmtMan=man;
 let data=null,offset=0;
 
 const setStatus=(t,err)=>{for(const id of ['bst','sst']){const s=$(id);if(s){s.textContent=t||'';s.className='note'+(err?' err':'')}}};
+// 제목 줄 연결 칩: off(연결 안 됨) · load · ok(불러온 때) · err. 연결 안 됨이면 body.noconn
+let connSt='off',lastUp=null;
+function conn(st,t){connSt=st;if(t!==undefined)lastUp=t||null;document.body.classList.toggle('noconn',st==='off'||(st==='err'&&!data));const c=$('conn');if(!c)return;
+  const d=lastUp?new Date(lastUp):null,ok=d&&!isNaN(d);let ago='';
+  if(ok){const n=new Date(),hm=d.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false}),days=Math.round((new Date(n.getFullYear(),n.getMonth(),n.getDate())-new Date(d.getFullYear(),d.getMonth(),d.getDate()))/864e5);
+    ago=days<=0?`오늘 ${hm}`:days===1?`어제 ${hm}`:`${days}일 전`}
+  const old=ok&&Date.now()-d>2*864e5;
+  const [cls,txt]=st==='off'?['warn','연결 안 됨']:st==='load'?['load','불러오는 중…']:st==='err'?['bad',ago?`못 불러옴 · ${ago} 값`:'못 불러옴']:[old?'warn':'',`${ago||'방금'} 불러옴`];
+  c.className='conn '+cls;c.querySelector('span').textContent=txt;c.hidden=false;
+  c.setAttribute('aria-label',st==='off'?'연결 안 됨. 눌러서 연결하기':txt+'. 눌러서 새로 불러오기')}
 const sheet=name=>{const s=(data?.sheets||[]).find(x=>x.name===name);if(!s)return null;const v=(s.values||[]).filter(r=>r.some(c=>c!==''&&c!=null));return v.length?{head:v[0],rows:v.slice(1)}:null};
 const col=(t,re)=>t.head.findIndex(h=>re.test(String(h)));
 const startDay=()=>Math.min(28,Math.max(1,+localStorage.getItem(LS.start)||1));
@@ -25,10 +35,10 @@ function api(params){
   return fetch(u,{redirect:'follow'}).then(r=>r.json()).then(j=>{if(j.error)throw new Error(j.error==='unauthorized'?'키가 맞지 않아요':j.error);return j});
 }
 async function load(){
-  if(!localStorage.getItem(LS.url)||!localStorage.getItem(LS.key)){$('bview').hidden=true;document.body.classList.toggle('nodata',!data);setStatus('구글시트를 아직 연결하지 않았어요. 오른쪽 위 설정(⚙)에서 연결해 주세요.');return}
-  setStatus('구글시트에서 불러오는 중…');
-  try{const j=await api({});data=j;localStorage.setItem(LS.cache,JSON.stringify(j));setStatus(`${new Date(j.updated).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}에 불러옴`)}
-  catch(e){if(!data){const c=localStorage.getItem(LS.cache);if(c)data=JSON.parse(c)}setStatus(`불러오지 못했어요(${e.message}).`+(data?' 마지막으로 받은 내용이에요.':''),true)}
+  if(!localStorage.getItem(LS.url)||!localStorage.getItem(LS.key)){conn('off');$('bview').hidden=true;document.body.classList.toggle('nodata',!data);setStatus('구글시트를 아직 연결하지 않았어요. 오른쪽 위 설정(⚙)에서 연결해 주세요.');return}
+  setStatus('구글시트에서 불러오는 중…');conn('load');
+  try{const j=await api({});data=j;conn('ok',j.updated||new Date().toISOString());localStorage.setItem(LS.cache,JSON.stringify(j));setStatus(`${new Date(j.updated).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}에 불러옴`)}
+  catch(e){if(!data){const c=localStorage.getItem(LS.cache);if(c)data=JSON.parse(c)}setStatus(`불러오지 못했어요(${e.message}).`+(data?' 마지막으로 받은 내용이에요.':''),true);conn('err',data?.updated)}
   render();window.renderSpendList&&renderSpendList();
 }
 
@@ -820,7 +830,7 @@ $('bedit').onclick=()=>{location.hash='#settings'};
 window.openSettings=()=>{$('burl').value=localStorage.getItem(LS.url)||'';$('bkey').value=localStorage.getItem(LS.key)||'';$('bkey').type='password';$('bshow').textContent='보기';$('bstart').value=startDay();
   if(!localStorage.getItem(LS.url))setStatus('아직 연결하지 않았어요.');else if(!$('sst').textContent)setStatus($('bst').textContent,$('bst').classList.contains('err'))};
 $('bstart').onchange=e=>{const v=Math.min(28,Math.max(1,+e.target.value||1));e.target.value=v;localStorage.setItem(LS.start,v);offset=0;render()};
-$('bforget').onclick=()=>{if(!confirm('이 기기에 저장된 연결 정보와 가계부를 지울까요? 시트는 그대로예요.'))return;[...Object.values(LS),RCK,NTK,'an.view','an.range','retire','bought','bt','strat.sel'].forEach(k=>localStorage.removeItem(k));location.replace('#settings');location.reload()};
+$('bforget').onclick=()=>{if(!confirm('이 기기에 저장된 연결 정보와 가계부를 지울까요? 시트는 그대로예요.'))return;[...Object.values(LS),RCK,NTK,'an.view','an.range','retire','bought','bt','strat.sel','inv.sub'].forEach(k=>localStorage.removeItem(k));location.replace('#settings');location.reload()};
 $('breload').onclick=load;
 $('sl-q').oninput=e=>{SL.q=e.target.value;SL.n=150;renderSpendList()};$('sl-m').onchange=e=>{SL.m=e.target.value;SL.n=150;renderSpendList()};$('sl-c').onchange=e=>{SL.cat=e.target.value;SL.n=150;renderSpendList()};
 $('pprev').onclick=()=>{offset--;render()};$('pnext').onclick=()=>{if(offset<0){offset++;render()}};
@@ -832,6 +842,8 @@ $('pprev').onclick=()=>{offset--;render()};$('pnext').onclick=()=>{if(offset<0){
 {const c=localStorage.getItem(LS.cache);if(c)try{data=JSON.parse(c)}catch(e){}}
 window.openBudget=()=>{if(!loaded){loaded=true;load()}else render()};
 document.body.classList.toggle('nodata',!data);
-if(localStorage.getItem(LS.url)){loaded=true;load()}
+if(localStorage.getItem(LS.url)&&localStorage.getItem(LS.key)){loaded=true;load()}else conn('off');
+$('conn').onclick=()=>{if(connSt==='off'){location.hash='#settings';return}if(connSt!=='load'){loaded=true;load().then(()=>window.renderHome&&renderHome())}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)conn(connSt)});
 addEventListener('market',()=>{window.renderHold&&renderHold();try{window.renderMySim&&renderMySim()}catch(e){console.error(e)};window.renderHome&&renderHome()});
 }
