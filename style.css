@@ -457,8 +457,8 @@ body.noconn #csub{display:none}
 .ln-ul .ln-sv{color:var(--ink);font-size:14px}.ln-ul .ln-sv b{font-size:15px}.ln-ul .ln-sv.ok b{color:var(--q)}
 .ln-sum.one{grid-template-columns:1fr}
 /* 전략 그래프 기간 칩 · 옮긴 날 표시 */
-#maper{padding:4px 0 4px}#maper .chip{border:0;background:var(--fill);color:var(--mut);font-weight:600}
-#maper .chip[aria-selected=true]{background:color-mix(in srgb,var(--q) 16%,transparent);color:var(--ink);font-weight:800}
+#maper,.chips.per{padding:4px 0 4px}#maper .chip,.chips.per .chip{border:0;background:var(--fill);color:var(--mut);font-weight:600}
+#maper .chip[aria-selected=true],.chips.per .chip[aria-selected=true]{background:color-mix(in srgb,var(--q) 16%,transparent);color:var(--ink);font-weight:800}
 .leg i.ring{width:10px;height:10px;border-radius:50%;border:2px solid var(--q);background:var(--card)}
 /* 매도(신고가 날 QLD·TQQQ → QQQ): 매도는 파랑, 옮겨 갈 QQQ는 차곡 그린 */
 .tag.t-SELL{background:var(--dn)}

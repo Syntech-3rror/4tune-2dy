@@ -250,21 +250,46 @@ function drawQW(){
   const nm={above:'대기',between:'매수',below:'강한 매수'};
   box.innerHTML=`<div class="pick"><span>지금</span><b style="background:var(${z[2]})">${z[0]}</b><small>${Q.date} 주봉 종가 기준(이번 주는 금요일 종가로 확정) · QLD $${Q.close.toFixed(2)} · 120주선 $${Q.ma120.toFixed(2)} · 200주선 $${Q.ma200.toFixed(2)}</small></div>
    <ul class="nowl">${lines.map(t=>`<li>${t}</li>`).join('')}</ul>
-   <div class="leg"><span><i class="ln" style="background:var(--ink)"></i>QLD 주봉 종가</span><span><i class="ln" style="background:var(--l2)"></i>120주선</span><span><i class="ln" style="background:var(--l3)"></i>200주선</span><span><i style="background:var(--l2t)"></i>120주선 아래</span></div>
+   <div class="chips per" id="qwper" role="tablist" aria-label="기간"></div>
+   <div class="leg"><span><i class="ln" style="background:var(--ink)"></i>대기</span><span><i class="ln" style="background:var(--l2)"></i>매수 구간</span><span><i class="ln" style="background:var(--l3)"></i>강한 매수 구간</span></div>
    <div class="chart" id="qwc"><svg id="qws"></svg><div class="tip" id="qwt"></div></div>
+   <p class="note">120주선과 200주선 사이 주황 띠는 매수 구간, 200주선 아래 보라는 강한 매수 구간이에요. 가격선 색이 그 주 구간. 세로축은 로그 눈금.</p>
    <details><summary class="note">구간이 바뀐 기록</summary><table><tbody>${Q.changes.slice().reverse().map(c=>`<tr><td>${c[0]}</td><td>${nm[c[1]]}</td><td>$${(+c[2]).toFixed(2)}</td></tr>`).join('')}</tbody></table></details>`;
-  const svg=$('qws'),W=svg.clientWidth||340,H=Math.max(200,Math.min(300,W*.45)),m={l:44,r:10,t:10,b:24};svg.setAttribute('height',H);
-  const S=Q.series,vals=S.flatMap(r=>[r[1],r[2],r[3]]),lo=Math.min(...vals)*.9,hi=Math.max(...vals)*1.05,L=Math.log;
-  const fy=v=>H-m.b-(L(v)-L(lo))/(L(hi)-L(lo))*(H-m.t-m.b);const ys=[10,20,30,50,70,100,150].filter(v=>v>=lo&&v<=hi);
-  const fx=axes(svg,W,H,m,S[0][0],S[S.length-1][0],ys,fy,v=>'$'+v);const xs=S.map(r=>fx(r[0]));
-  let zz='',s0=null;
-  S.forEach((r,i)=>{const inz=r[1]<r[2];if(inz&&s0===null)s0=i;if((!inz||i===S.length-1)&&s0!==null){const e=inz?i:i-1;zz+=`<rect x="${xs[s0]}" width="${Math.max(2,xs[e]-xs[s0])}" y="${m.t}" height="${H-m.t-m.b}" fill="${css('--l2t')}"/>`;s0=null}});
-  const gz=document.createElementNS(NS,'g');gz.innerHTML=zz;svg.insertBefore(gz,svg.firstChild);
-  el(svg,'path',{d:pathOf(S.map((r,i)=>[xs[i],fy(r[3])])),fill:'none',stroke:css('--l3'),'stroke-width':2});
-  el(svg,'path',{d:pathOf(S.map((r,i)=>[xs[i],fy(r[2])])),fill:'none',stroke:css('--l2'),'stroke-width':2});
-  el(svg,'path',{d:pathOf(S.map((r,i)=>[xs[i],fy(r[1])])),fill:'none',stroke:css('--ink'),'stroke-width':1.5});
-  hover($('qwc'),svg,$('qwt'),W,m,xs,i=>{const r=S[i];return `${r[0]} 주<br>QLD <b>$${r[1].toFixed(2)}</b><br>120주선 <b>$${r[2].toFixed(2)}</b><br>200주선 <b>$${r[3].toFixed(2)}</b>`});
+  perChips($('qwper'),QW_PER,'qw.per','3년',drawQW);
+  // 구간 색칠형: 120~200주선 사이 주황 띠(매수), 200주선 아래 보라(강한 매수), 가격선 색 = 그 주 구간
+  const svg=$('qws'),W=svg.clientWidth||340,H=Math.max(240,Math.min(360,W*.6)),m={l:44,r:46,t:10,b:24};svg.setAttribute('height',H);
+  const cut=perCut(Q.series[Q.series.length-1][0],QW_PER[perGet('qw.per',QW_PER,'3년')]);
+  const S=Q.series.filter(r=>r[0]>=cut),vals=S.flatMap(r=>[r[1],r[2],r[3]]),lo=Math.min(...vals)*.95,hi=Math.max(...vals)*1.04,L=Math.log;
+  const fy=v=>H-m.b-(L(v)-L(lo))/(L(hi)-L(lo))*(H-m.t-m.b);const ys=[10,20,30,40,50,70,100,150,200].filter(v=>v>=lo&&v<=hi);
+  const fx=axes(svg,W,H,m,S[0][0],S[S.length-1][0],ys.length>5?ys.filter((v,i)=>i%2===0):ys,fy,v=>'$'+v);const xs=S.map(r=>fx(r[0]));
+  const cI=css('--ink'),c2=css('--l2'),c3=css('--l3'),cM=css('--mut'),bot=H-m.b,Y=f=>S.map(r=>fy(f(r)));
+  const zone=r=>r[1]>=r[2]?'A':(r[1]>=r[3]?'B':'C'),zc={A:cI,B:c2,C:c3};
+  let gs=areaBetween(xs,Y(r=>Math.max(r[2],r[3])),Y(r=>r[3]),c2,.16)+areaBetween(xs,Y(r=>Math.min(r[2],r[3])),xs.map(()=>bot),c3,.13);
+  gs+=`<path d="${pathOf(S.map((r,i)=>[xs[i],fy(r[2])]))}" fill="none" stroke="${c2}" stroke-width="1.2" stroke-opacity=".8"/><path d="${pathOf(S.map((r,i)=>[xs[i],fy(r[3])]))}" fill="none" stroke="${c3}" stroke-width="1.2" stroke-opacity=".8"/>`;
+  gs+=segLine(xs,Y(r=>r[1]),S.map(zone),zc,2.4);
+  const lr=S[S.length-1],xe=xs[xs.length-1];
+  gs+=`<circle cx="${xe}" cy="${fy(lr[1])}" r="3.5" fill="${zc[zone(lr)]}"/>`+endLbl([[`$${Math.round(lr[1])}`,fy(lr[1]),zc[zone(lr)],800],['120주',fy(lr[2]),cM],['200주',fy(lr[3]),cM]],xe,bot);
+  svg.insertAdjacentHTML('beforeend',gs);
+  const dot=el(svg,'circle',{r:4,stroke:css('--card'),'stroke-width':1.5,visibility:'hidden'});
+  hover($('qwc'),svg,$('qwt'),W,m,xs,i=>{const r=S[i];dot.setAttribute('cx',xs[i]);dot.setAttribute('cy',fy(r[1]));dot.setAttribute('fill',zc[zone(r)]);dot.setAttribute('visibility','visible');
+    return `${r[0]} 주<br>QLD <b>$${r[1].toFixed(2)}</b><br>120주선 <b>$${r[2].toFixed(2)}</b><br>200주선 <b>$${r[3].toFixed(2)}</b><br><b style="color:${zc[zone(r)]}">${{A:'대기',B:'매수 구간',C:'강한 매수 구간'}[zone(r)]}</b>`});
+  const h0=$('qwc')._hide;$('qwc')._hide=()=>{h0();dot.setAttribute('visibility','hidden')};
 }
+// ── 구간 색칠형 공통 ──
+const QW_PER={'1년':1,'3년':3,'전체':99};
+const perGet=(key,P,def)=>{const v=localStorage.getItem(key);return v in P?v:def};
+const perCut=(last,y)=>new Date(Date.parse(last)-y*365.25*864e5).toISOString().slice(0,10);
+function perChips(box,P,key,def,redraw){if(!box)return;const cur=perGet(key,P,def);
+  box.innerHTML=Object.keys(P).map(k=>`<button class="chip" role="tab" data-k="${k}" aria-selected="${k===cur}">${k}</button>`).join('');
+  box.querySelectorAll('button').forEach(b=>b.onclick=()=>{localStorage.setItem(key,b.dataset.k);redraw()})}
+// 선을 구간마다 색을 바꿔 그림(앞 구간 끝점과 이어지게 한 점 겹침)
+function segLine(xs,ys,zs,zc,w){let g='',s0=0;for(let i=1;i<=xs.length;i++){if(i===xs.length||zs[i]!==zs[s0]){const j=Math.max(0,s0-1);g+=`<path d="${pathOf(xs.slice(j,i).map((x,k)=>[x,ys[j+k]]))}" fill="none" stroke="${zc[zs[s0]]}" stroke-width="${w}" stroke-linejoin="round"/>`;s0=i}}return g}
+// 두 선 사이 칠하기(a 위, b 아래 화면 좌표)
+function areaBetween(xs,a,b,fill,op){const P=(ys)=>xs.map((x,i)=>x.toFixed(1)+' '+ys[i].toFixed(1));return `<path d="M${P(a).join('L')}L${P(b).reverse().join('L')}Z" fill="${fill}" fill-opacity="${op}"/>`}
+// 끝 이름표: 겹치면 위아래로 벌림
+function endLbl(list,xe,bot){const lb=list.map(x=>x.slice()).sort((a,b)=>a[1]-b[1]);for(let i=1;i<lb.length;i++)lb[i][1]=Math.max(lb[i][1],lb[i-1][1]+14);
+  const over=lb[lb.length-1][1]-bot;if(over>0){lb[lb.length-1][1]-=over;for(let i=lb.length-2;i>=0;i--)lb[i][1]=Math.min(lb[i][1],lb[i+1][1]-14)}
+  return lb.map(([t,y,c,w])=>`<text x="${xe+6}" y="${y+4}" style="fill:${c};font-size:11.5px;font-weight:${w||700}">${t}</text>`).join('')}
 function run(){
   const st=$('st').value||'2010-03',amt=Math.max(1,+$('amt').value||100),tx=$('tax').checked;
   try{localStorage.setItem('bt',JSON.stringify({st,amt,tx}))}catch(e){}
@@ -342,29 +367,40 @@ function drawDip(t){
   box.innerHTML=`<h2 class="sph">${DIPN[t]}</h2><section class="card">
    <div class="pick"><span>지금</span><b style="background:var(${n>=3?'--l3':n>=1?'--l2':'--mut'})">${n}/5 충족</b><small>${X.date} 종가 기준 · 공포탐욕은 CNN 값</small></div>
    <div class="scroll"><table><thead><tr><th>지표</th><th>기준</th><th>지금</th><th></th></tr></thead><tbody>${c.map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td><td>${x[2]}</td><td>${x[3]?'✓':''}</td></tr>`).join('')}</tbody></table></div>
-   <div class="leg"><span><i class="ln" style="background:var(--ink)"></i>${t} 종가</span><span><i class="ln" style="background:var(--l2)"></i>200일선</span><span><i style="background:var(--l2t)"></i>200일선 아래</span></div>
+   <div class="leg"><span><i class="ln" style="background:var(--ink)"></i>${t} 종가</span><span><i class="ln" style="background:var(--l2)"></i>200일선 아래(지표 충족)</span><span><i class="ln" style="background:var(--mut)"></i>200일선</span></div>
    <div class="chart" id="dc-${t}"><svg id="ds-${t}"></svg><div class="tip" id="dt-${t}"></div></div>
+   <p class="note">가격이 200일선 아래로 내려간 만큼 주황으로 칠해요. 아래 두 그래프도 기준을 넘은 부분만 주황.</p>
    <h3 class="note">RSI(14) · 30 아래가 과매도</h3>
    <div class="chart" id="rc-${t}"><svg id="rs-${t}"></svg><div class="tip" id="rt-${t}"></div></div>
    <h3 class="note">고점 대비 하락률 · 점선이 기준 ${X.dd_th}%</h3>
    <div class="chart" id="xc-${t}"><svg id="xs-${t}"></svg><div class="tip" id="xt-${t}"></div></div></section>`;
   const S=X.series;
   // 가격+200일선
-  {const svg=$('ds-'+t),W=svg.clientWidth||340,H=Math.max(200,Math.min(280,W*.42)),m={l:48,r:10,t:10,b:24};svg.setAttribute('height',H);
+  // 구간 색칠형: 200일선 아래로 내려간 만큼 주황, 가격선도 그 구간은 주황, 끝 이름표
+  const cI=css('--ink'),c2=css('--l2'),cM=css('--mut'),cC=css('--card'),zc={A:cI,B:c2};
+  {const svg=$('ds-'+t),W=svg.clientWidth||340,H=Math.max(220,Math.min(300,W*.5)),m={l:48,r:46,t:10,b:24};svg.setAttribute('height',H);
    const vals=S.flatMap(r=>[r[1],r[2]]).filter(v=>v),lo=Math.min(...vals)*.97,hi=Math.max(...vals)*1.02;
    const fy=v=>H-m.b-(v-lo)/(hi-lo)*(H-m.t-m.b);const fx=axes(svg,W,H,m,S[0][0],S[S.length-1][0],niceTicks(lo,hi,5),fy,v=>'$'+v);const xs=S.map(r=>fx(r[0]));
-   let zz='',s0=null;S.forEach((r,i)=>{const inz=r[1]<r[2];if(inz&&s0===null)s0=i;if((!inz||i===S.length-1)&&s0!==null){const e=inz?i:i-1;zz+=`<rect x="${xs[s0]}" width="${Math.max(2,xs[e]-xs[s0])}" y="${m.t}" height="${H-m.t-m.b}" fill="${css('--l2t')}"/>`;s0=null}});
-   const gz=document.createElementNS(NS,'g');gz.innerHTML=zz;svg.insertBefore(gz,svg.firstChild);
-   el(svg,'path',{d:pathOf(S.map((r,i)=>[xs[i],fy(r[2])])),fill:'none',stroke:css('--l2'),'stroke-width':2});
-   el(svg,'path',{d:pathOf(S.map((r,i)=>[xs[i],fy(r[1])])),fill:'none',stroke:css('--ink'),'stroke-width':1.5});
-   hover($('dc-'+t),svg,$('dt-'+t),W,m,xs,i=>{const r=S[i];return `${r[0]}<br>${t} <b>$${r[1].toFixed(2)}</b><br>200일선 <b>$${r[2].toFixed(2)}</b><br>RSI ${r[3].toFixed(1)} · 고점 대비 ${r[4].toFixed(1)}%`})}
-  const sub=(id,k,lo,hi,th,fmt,col)=>{const svg=$(id+'s-'+t),W=svg.clientWidth||340,H=130,m={l:48,r:10,t:8,b:22};svg.setAttribute('height',H);
+   const Y1=S.map(r=>fy(r[1])),zs=S.map(r=>r[1]>=r[2]?'A':'B'),lr=S[S.length-1],xe=xs[xs.length-1];
+   let g=areaBetween(xs,S.map(r=>fy(Math.max(r[1],r[2]))),Y1,c2,.2);
+   g+=`<path d="${pathOf(S.map((r,i)=>[xs[i],fy(r[2])]))}" fill="none" stroke="${cM}" stroke-width="1.4"/>`+segLine(xs,Y1,zs,zc,2.2);
+   g+=`<circle cx="${xe}" cy="${fy(lr[1])}" r="3.5" fill="${zc[zs[zs.length-1]]}"/>`+endLbl([[`$${Math.round(lr[1])}`,fy(lr[1]),zc[zs[zs.length-1]],800],['200일',fy(lr[2]),cM]],xe,H-m.b);
+   svg.insertAdjacentHTML('beforeend',g);
+   const dot=el(svg,'circle',{r:4,stroke:cC,'stroke-width':1.5,visibility:'hidden'});
+   hover($('dc-'+t),svg,$('dt-'+t),W,m,xs,i=>{const r=S[i];dot.setAttribute('cx',xs[i]);dot.setAttribute('cy',Y1[i]);dot.setAttribute('fill',zc[zs[i]]);dot.setAttribute('visibility','visible');
+     return `${r[0]}<br>${t} <b>$${r[1].toFixed(2)}</b><br>200일선 <b>$${r[2].toFixed(2)}</b> (${((r[1]/r[2]-1)*100).toFixed(1)}%)<br>RSI ${r[3].toFixed(1)} · 고점 대비 ${r[4].toFixed(1)}%`});
+   const h0=$('dc-'+t)._hide;$('dc-'+t)._hide=()=>{h0();dot.setAttribute('visibility','hidden')}}
+  // 아래 두 그래프: 기준선(회색 점선) 아래로 넘은 부분만 주황으로 칠하고 선도 주황
+  const sub=(id,k,lo,hi,th,fmt)=>{const svg=$(id+'s-'+t),W=svg.clientWidth||340,H=140,m={l:48,r:46,t:8,b:22};svg.setAttribute('height',H);
    const fy=v=>H-m.b-(v-lo)/(hi-lo)*(H-m.t-m.b);const fx=axes(svg,W,H,m,S[0][0],S[S.length-1][0],niceTicks(lo,hi,4),fy,fmt);const xs=S.map(r=>fx(r[0]));
-   el(svg,'line',{x1:m.l,x2:W-m.r,y1:fy(th),y2:fy(th),stroke:css('--l3'),'stroke-dasharray':'4 3'});
-   el(svg,'path',{d:pathOf(S.map((r,i)=>[xs[i],fy(r[k])])),fill:'none',stroke:css(col),'stroke-width':1.5});
-   hover($(id+'c-'+t),svg,$(id+'t-'+t),W,m,xs,i=>`${S[i][0]}<br><b>${fmt(S[i][k])}</b>`)};
-  sub('r',3,0,100,30,v=>(+v).toFixed(0),'--q');
-  const mn=Math.min(X.dd_th*1.3,...S.map(r=>r[4]));sub('x',4,Math.floor(mn/5)*5,0,X.dd_th,v=>(+v).toFixed(0)+'%','--l2');
+   const V=S.map(r=>r[k]),YV=V.map(fy),zs=V.map(v=>v<=th?'B':'A'),xe=xs[xs.length-1],v=V[V.length-1];
+   let g=areaBetween(xs,xs.map(()=>fy(th)),V.map(x=>fy(Math.min(x,th))),c2,.22);
+   g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${fy(th)}" y2="${fy(th)}" stroke="${cM}" stroke-dasharray="4 3"/>`+segLine(xs,YV,zs,zc,1.8);
+   g+=`<circle cx="${xe}" cy="${fy(v)}" r="3" fill="${zc[zs[zs.length-1]]}"/>`+endLbl([[fmt(v),fy(v),zc[zs[zs.length-1]],800]],xe,H-m.b);
+   svg.insertAdjacentHTML('beforeend',g);
+   hover($(id+'c-'+t),svg,$(id+'t-'+t),W,m,xs,i=>`${S[i][0]}<br><b>${fmt(V[i])}</b>${zs[i]==='B'?' · 기준 충족':''}`)};
+  sub('r',3,0,100,30,v=>(+v).toFixed(0));
+  const mn=Math.min(X.dd_th*1.3,...S.map(r=>r[4]));sub('x',4,Math.floor(mn/5)*5,0,X.dd_th,v=>(+v).toFixed(0)+'%');
 }
 
 // ── 이번 달 살 것: 월 적립액을 전략 신호대로 나눔 ──
