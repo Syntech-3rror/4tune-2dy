@@ -39,7 +39,7 @@ function axes(svg,W,H,m,x0,x1,ys,fy,fmt){
   const g=document.createElementNS(NS,'g');g.setAttribute('class','grid');
   let h='';
   ys.forEach(v=>{const y=fy(v);h+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}"/><text x="${m.l-6}" y="${y+4}" text-anchor="end">${fmt(v)}</text>`});
-  const a=+x0.slice(0,4),b=+x1.slice(0,4),span=b-a,st=span>16?4:span>8?2:1;
+  const a=+x0.slice(0,4),b=+x1.slice(0,4),span=b-a,pw=W-m.l-m.r;const st0=span>16?4:span>8?2:1,st=[1,2,4,5,10,20].find(s=>s>=st0&&(!span||pw/(span/s)>=40))||20;  // 연도 글자가 붙지 않게 40px 이상 띄움
   const fx=d=>m.l+(Date.parse(d)-Date.parse(x0))/(Date.parse(x1)-Date.parse(x0))*(W-m.l-m.r);
   for(let y=Math.ceil(a/st)*st;y<=b;y+=st){const d=y+'-01-01';if(d<x0)continue;const x=fx(d);h+=`<text x="${x}" y="${H-6}" text-anchor="middle">${y}</text>`}
   g.innerHTML=h;svg.appendChild(g);return fx;
@@ -51,27 +51,41 @@ function hover(box,svg,tip,W,m,xs,render){
   const ln=el(svg,'line',{y1:m.t,y2:svg.clientHeight-m.b,stroke:css('--mut'),'stroke-width':1,visibility:'hidden'});
   const mv=e=>{const r=svg.getBoundingClientRect();const x=e.clientX-r.left;let lo=0,hi=xs.length-1;while(hi-lo>1){const md=(lo+hi)>>1;xs[md]<x?lo=md:hi=md}const i=(x-xs[lo]<xs[hi]-x)?lo:hi;
     ln.setAttribute('x1',xs[i]);ln.setAttribute('x2',xs[i]);ln.setAttribute('visibility','visible');tip.innerHTML=render(i);tip.style.display='block';
-    const tw=tip.offsetWidth;tip.style.left=Math.min(Math.max(0,xs[i]+12),box.clientWidth-tw)+'px';tip.style.top=(m.t+4)+'px';};
+    const tw=tip.offsetWidth;tip.style.left=(xs[i]+12+tw<=box.clientWidth?xs[i]+12:Math.max(0,xs[i]-12-tw))+'px';tip.style.top=(m.t+4)+'px';};
   const hide=()=>{ln.setAttribute('visibility','hidden');tip.style.display='none'};box._hide=hide;
   // 마우스: 올리면 보이고 벗어나면 숨김. 터치: 탭하거나 옆으로 끌면 보이고, 손을 떼도 남아 있다가 그래프 밖을 누르면 숨김
-  svg.onpointermove=mv;svg.onpointerdown=mv;svg.onpointerleave=e=>{if(e.pointerType==='mouse')hide()};
+  svg.onpointermove=mv;svg.onpointerdown=mv;svg.onpointerleave=e=>{if(e.pointerType==='mouse')box._hide()};
   svg.oncontextmenu=e=>e.preventDefault();
 }
 document.addEventListener('pointerdown',e=>{document.querySelectorAll('.chart').forEach(b=>{if(b._hide&&!b.contains(e.target))b._hide()})},{passive:true});
 let res=null;
 function draw(){
   if(!res)return;  // 숨은 탭의 그래프는 건너뛰고, 그 탭을 열 때 그림
+  ['c1','c2','c3'].forEach(id=>{const b=$(id);if(b&&b._hide)b._hide()});  // 다시 그리면 열려 있던 툴팁도 닫음
   const out=res.out;const step=Math.max(1,Math.floor(out.length/900));
   const pts=out.filter((r,i)=>i%step===0||i===out.length-1);
-  // chart 2
-  if($('s2').clientWidth){const svg=$('s2'),W=svg.clientWidth,H=Math.max(260,Math.min(420,W*.5)),m={l:62,r:12,t:10,b:26};svg.innerHTML='';svg.setAttribute('height',H);
-   const mx=Math.max(...pts.map(r=>Math.max(r[1]+r[2]+r[3],r[4])));const ys=niceTicks(0,mx,5);const top=ys[ys.length-1]>=mx?ys[ys.length-1]:mx;
-   const fy=v=>H-m.b-v/top*(H-m.t-m.b);const fx=axes(svg,W,H,m,pts[0][0],pts[pts.length-1][0],ys,fy,won);
-   const xs=pts.map(r=>fx(r[0]));
-   el(svg,'path',{d:pathOf(pts.map((r,i)=>[xs[i],fy(r[5])])),fill:'none',stroke:css('--mut'),'stroke-width':1.5,'stroke-dasharray':'4 3'});
-   el(svg,'path',{d:pathOf(pts.map((r,i)=>[xs[i],fy(r[4])])),fill:'none',stroke:css('--q'),'stroke-width':2});
-   el(svg,'path',{d:pathOf(pts.map((r,i)=>[xs[i],fy(r[1]+r[2]+r[3])])),fill:'none',stroke:css('--ink'),'stroke-width':2.2});
-   hover($('c2'),svg,$('t2'),W,m,xs,i=>{const r=pts[i],S=r[1]+r[2]+r[3];return `${r[0]}<br>전략 <b>${won(S)}</b><br>QQQ만 <b>${won(r[4])}</b><br>원금 <b>${won(r[5])}</b>`});}
+  // chart 2: 전략(시그니처 초록, 굵게) · QQQ만(회색 실선, 가늘게) · 원금(회색 점선). 두 선 사이 전략이 앞선 만큼을 옅게 칠하고, 오른쪽 끝에 이름표
+  if($('s2').clientWidth){const svg=$('s2'),W=svg.clientWidth,H=Math.max(260,Math.min(420,W*.5)),m={l:62,r:50,t:12,b:26};svg.innerHTML='';svg.setAttribute('height',H);
+   const st2=Math.max(1,Math.floor(out.length/((W-m.l-m.r)*1.5)));const p2=out.filter((r,i)=>i%st2===0||i===out.length-1);  // 화면 1px에 1.5점 정도만: 굵은 선이 날짜마다 떨려 뭉개지지 않게
+   const mx=Math.max(...p2.map(r=>Math.max(r[1]+r[2]+r[3],r[4],r[5])));const ys=niceTicks(0,mx,5);const top=ys[ys.length-1]>=mx?ys[ys.length-1]:mx;
+   const fy=v=>H-m.b-v/top*(H-m.t-m.b);const fx=axes(svg,W,H,m,p2[0][0],p2[p2.length-1][0],ys,fy,won);
+   const xs=p2.map(r=>fx(r[0])),S=p2.map(r=>r[1]+r[2]+r[3]),B=p2.map(r=>r[4]),I=p2.map(r=>r[5]);
+   const cQ=css('--q'),cM=css('--mut');
+   el(svg,'path',{d:pathOf(xs.map((x,i)=>[x,fy(Math.max(S[i],B[i]))]))+pathOf(xs.map((x,i)=>[x,fy(B[i])]).reverse()).replace(/^M/,'L')+'Z',fill:cQ,'fill-opacity':.26,stroke:'none'});
+   el(svg,'path',{d:pathOf(xs.map((x,i)=>[x,fy(I[i])])),fill:'none',stroke:cM,'stroke-width':1.3,'stroke-dasharray':'5 4',opacity:.8});
+   el(svg,'path',{d:pathOf(xs.map((x,i)=>[x,fy(B[i])])),fill:'none',stroke:cM,'stroke-width':1.6,'stroke-linejoin':'round'});
+   el(svg,'path',{d:pathOf(xs.map((x,i)=>[x,fy(S[i])])),fill:'none',stroke:cQ,'stroke-width':2.4,'stroke-linejoin':'round'});
+   // 끝 이름표: 겹치면 위아래로 벌림
+   const n=xs.length-1,xe=xs[n],lb=[['전략',fy(S[n]),cQ],['QQQ만',fy(B[n]),cM],['원금',fy(I[n]),cM]].sort((a,b)=>a[1]-b[1]);
+   for(let i=1;i<lb.length;i++)lb[i][1]=Math.max(lb[i][1],lb[i-1][1]+15);
+   const over=lb[lb.length-1][1]-(H-m.b);if(over>0)lb.forEach(l=>l[1]-=over);
+   for(let i=lb.length-2;i>=0;i--)lb[i][1]=Math.min(lb[i][1],lb[i+1][1]-15);
+   const up=m.t+4-lb[0][1];if(up>0){lb[0][1]+=up;for(let i=1;i<lb.length;i++)lb[i][1]=Math.max(lb[i][1],lb[i-1][1]+15)}
+   lb.forEach(([t,y,c])=>{el(svg,'circle',{cx:xe,cy:t==='전략'?fy(S[n]):t==='QQQ만'?fy(B[n]):fy(I[n]),r:3,fill:c});const tx=el(svg,'text',{x:xe+6,y:y+4,style:`fill:${c};font-size:11.5px;font-weight:${t==='원금'?600:700}${t==='원금'?';opacity:.8':''}`});tx.textContent=t});
+   // 누른 날: 세 선 위에 점
+   const dots=[[S,cQ],[B,cM],[I,cM]].map(([a,c])=>[a,el(svg,'circle',{r:3.5,fill:c,stroke:css('--card'),'stroke-width':1.5,visibility:'hidden'})]);
+   hover($('c2'),svg,$('t2'),W,m,xs,i=>{dots.forEach(([a,d])=>{d.setAttribute('cx',xs[i]);d.setAttribute('cy',fy(a[i]));d.setAttribute('visibility','visible')});const r=p2[i];return `${r[0]}<br><span style="color:${cQ}">●</span> 전략 <b>${won(S[i])}</b><br><span style="color:${cM}">●</span> QQQ만 <b>${won(B[i])}</b><br>원금 <b>${won(I[i])}</b><br>차이 <b>${S[i]>=B[i]?'+':'−'}${won(Math.abs(S[i]-B[i]))}</b>`});
+   dots.forEach(([,d])=>svg.appendChild(d));const h0=$('c2')._hide;$('c2')._hide=()=>{h0();dots.forEach(([,d])=>d.setAttribute('visibility','hidden'))};}
   // chart 1
   if($('s1').clientWidth){const svg=$('s1'),W=svg.clientWidth,H=Math.max(260,Math.min(420,W*.5)),m={l:52,r:12,t:10,b:26};svg.innerHTML='';svg.setAttribute('height',H);
    const i0=out[0][6];const rows=D.rows.slice(i0);const st=Math.max(1,Math.floor(rows.length/1200));const rp=rows.filter((r,i)=>i%st===0||i===rows.length-1);
@@ -93,7 +107,7 @@ function draw(){
    const nm={Q:'QQQ',L2:'QLD',L3:'TQQQ'};
    hover($('c1'),svg,$('t1'),W,m,xs,i=>{const r=rp[i];return `${r[0]}<br>QQQ <b>$${r[1].toFixed(2)}</b><br>200일선 <b>$${r[2].toFixed(2)}</b><br>1000일선 <b>$${r[3].toFixed(2)}</b><br>이날 살 종목 <b>${nm[zone(r)]}</b>`});}
   // chart 3 stacked share
-  if($('s3').clientWidth){const svg=$('s3'),W=svg.clientWidth,H=Math.max(200,Math.min(300,W*.32)),m={l:52,r:12,t:10,b:26};svg.innerHTML='';svg.setAttribute('height',H);
+  if($('s3').clientWidth){const svg=$('s3'),W=svg.clientWidth,H=Math.max(200,Math.min(300,W*.32)),m={l:52,r:50,t:10,b:26};svg.innerHTML='';svg.setAttribute('height',H);
    const fy=v=>H-m.b-v*(H-m.t-m.b);const fx=axes(svg,W,H,m,pts[0][0],pts[pts.length-1][0],[0,.5,1],fy,pct0);const xs=pts.map(r=>fx(r[0]));
    const sh=pts.map(r=>{const S=r[1]+r[2]+r[3]||1;return [r[1]/S,r[2]/S,r[3]/S]});
    const band=(a,b,c)=>{const up=sh.map((s,i)=>[xs[i],fy(b(s))]),dn=sh.map((s,i)=>[xs[i],fy(a(s))]).reverse();el(svg,'path',{d:pathOf(up.concat(dn))+'Z',fill:c})};
