@@ -489,3 +489,8 @@ body.noconn #csub{display:none}
 .today .sx-sep{border:0;border-top:1px solid var(--line);margin:14px 0 10px}
 .cd-ln{margin:10px 0 2px;padding:10px 12px;background:var(--fill);border-radius:12px}.cd-ln-h{display:flex;align-items:baseline;gap:6px}.cd-ln-h span{font-size:13px;color:var(--mut);flex:1}.cd-ln-h b{font-size:17px;color:var(--q)}.cd-ln-h small{font-size:12px;color:var(--mut)}
 .cd-ln ul{list-style:none;margin:6px 0 0;padding:0}.cd-ln li{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 0}.cd-ln li small{color:var(--mut)}.cd-ln li>span:last-child{white-space:nowrap}.cd-ln em{font-style:normal;font-size:12px;margin-left:4px;color:var(--mut)}.cd-ln em.ok{color:var(--q)}.cd-ln em.no{color:#e5484d}.cd-ln p{margin:6px 0 0;font-size:12.5px;color:var(--ink)}
+/* 잔여 실적 감면 상자: 왼쪽 대출·조건, 오른쪽 금액 위·상태 아래(좁은 폭에서도 안 넘치게) */
+.cd-ln-h{flex-wrap:wrap}.cd-ln-h span{min-width:6em}
+.cd-ln li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:10px;padding:7px 0;border-top:1px solid var(--line)}.cd-ln li:first-child{border-top:0}
+.cd-ln li .l{min-width:0}.cd-ln li .l small{display:block;font-size:12px;color:var(--mut);line-height:1.4}.cd-ln li .l span{display:block;font-size:13.5px;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}
+.cd-ln li .r{display:flex;flex-direction:column;align-items:flex-end;text-align:right;white-space:nowrap}.cd-ln li .r b{font-size:14px}.cd-ln li .r em{margin:2px 0 0;font-size:11.5px;padding:1px 7px;border-radius:999px;background:var(--card)}

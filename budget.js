@@ -625,7 +625,7 @@ function renderCardTab(){const box=$('ctab');if(!box)return;
   const lnTag=r=>r.grace||(r.ok===true?'충족':r.ok===false?'미충족':(r.x.st||'확인 필요'));
   const lnShort=l=>esc(l.replace(/\s*\(.*$/,''));
   const cardLoanHTML=c=>{const A=cardLoans(c),P=cardPk(c);if(!A.length)return '';const R=A.concat(P),tot=R.reduce((a,r)=>a+r.mo,0),got=R.filter(r=>r.ok===true).reduce((a,r)=>a+r.mo,0);
-    return `<div class="cd-ln"><div class="cd-ln-h"><span>대출 금리 감면</span>${tot?`<b>월 약 ${won(tot)}</b><small>연 약 ${won(tot*12)}</small>`:''}</div><ul>`+R.map(r=>`<li><span>${lnShort(r.x.loan)} ${esc(r.x.nm)} −${r.x.cut}%p${P.includes(r)?' <small>(함께 채워짐)</small>':''}</span><span>${r.mo?`월 ${won(r.mo)}`:''} <em class="${r.ok===true?'ok':r.ok===false?'no':''}">${esc(lnTag(r))}</em></span></li>`).join('')+`</ul>${got<tot?`<p>${got?`지금 받는 건 월 약 ${won(got)}, `:''}실적을 채우면 월 약 ${won(tot-got)} 더 아껴요</p>`:''}</div>`};
+    return `<div class="cd-ln"><div class="cd-ln-h"><span>대출 금리 감면</span>${tot?`<b>월 약 ${won(tot)}</b><small>연 약 ${won(tot*12)}</small>`:''}</div><ul>`+R.map(r=>`<li><div class="l"><small>${lnShort(r.x.loan)}${P.includes(r)?' · 함께 채워짐':''}</small><span>${esc(r.x.nm)} −${r.x.cut}%p</span></div><div class="r">${r.mo?`<b>월 ${won(r.mo)}</b>`:''}<em class="${r.ok===true?'ok':r.ok===false?'no':''}">${esc(lnTag(r))}</em></div></li>`).join('')+`</ul>${got<tot?`<p>${got?`지금 받는 건 월 약 ${won(got)}, `:''}실적을 채우면 월 약 ${won(tot-got)} 더 아껴요</p>`:''}</div>`};
   // ② 카드별 잔여실적
   // 실적 더 채워야 하는 카드 먼저(채우면 받는 혜택 큰 순), 채운 카드·조건 없는 카드는 아래로
   const rem=({c,s})=>!c.mon||c.none?0:(c.k>1?(s.need||s.nneed):s.need);
