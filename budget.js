@@ -551,9 +551,12 @@ const cardHit=(toks,pay,ds)=>{pay=String(pay||'').replace(/ · 알림$/,'').trim
 const mStart=(d,o)=>new Date(d.getFullYear(),d.getMonth()+o,1),mEnd=(d,o)=>new Date(d.getFullYear(),d.getMonth()+o+1,0,23,59,59);
 const mN=(d,o)=>mStart(d,o).getMonth()+1;
 // 월 한도가 있는 카드(예: 네이버페이 → 한 달 29만까지 한 카드, 넘는 몫은 '넘으면' 칸 카드). 넘을 카드가 아직 없으면 원래 카드에 둠
-function cardAssign(all,C){const A=new Map();for(const c of C){if(!(c.cap>0))continue;const o=c.over?C.find(d=>d!==c&&(d.name.includes(c.over)||c.over.includes(cardShort(d.name)))):null,go=o&&!o.none&&!o.closing?o:null;
+// 넘는 몫을 받은 카드도 '넘으면' 칸이 있고 그 달 실적(기준 금액)을 이미 채웠으면 다음 카드로(예: Ed2 29만 → 우리카드 30만 채우면 → 쁨)
+const cardFind=(C,c,n)=>n?C.find(d=>d!==c&&(d.name.includes(n)||n.includes(cardShort(d.name)))):null;
+function cardAssign(all,C){const A=new Map();for(const c of C){if(!(c.cap>0))continue;const o=cardFind(C,c,c.over),go=o&&!o.none&&!o.closing?o:null,o2=o&&o.mon>0?cardFind(C,o,o.over):null,go2=o2&&!o2.none&&!o2.closing?o2:null; // 넘는 몫 받을 카드가 아직 없으면 그다음 카드로
     const by={};for(const x of all)if(cardHit(c.toks,x.pay,x.ds)){(by[x.ds.slice(0,7)]=by[x.ds.slice(0,7)]||[]).push(x)}
-    for(const m in by){let cum=0;by[m].sort((a,b)=>a.date-b.date||(a.time||'').localeCompare(b.time||'')).forEach(x=>{if(x.amt>0&&o&&cum+x.amt>c.cap)A.set(x,{card:go||c,from:c,over:true});else{A.set(x,{card:c});cum=Math.max(0,cum+x.amt)}})}}
+    for(const m in by){let cum=0,oc=go?all.filter(x=>x.ds.slice(0,7)===m&&cardHit(go.toks,x.pay,x.ds)).reduce((a,x)=>a+x.amt,0):0;
+      by[m].sort((a,b)=>a.date-b.date||(a.time||'').localeCompare(b.time||'')).forEach(x=>{if(x.amt>0&&o&&cum+x.amt>c.cap){if(go2&&(!go||oc>=go.mon))A.set(x,{card:go2,from:c,over:true});else{A.set(x,{card:go||c,from:c,over:true});if(go)oc+=x.amt}}else{A.set(x,{card:c});cum=Math.max(0,cum+x.amt)}})}}
   return A}
 const cardOwns=(c,x,A)=>{const a=A&&A.get(x);return a?a.card===c:cardHit(c.toks,x.pay,x.ds)};
 function cardStat(c,all,now,A){ // 지금 기간(지난 k-1달+이번 달)과 다음 기간(이번 달~다음 달)
@@ -640,7 +643,7 @@ function renderCardTab(){const box=$('ctab');if(!box)return;
       <p class="cd-s">지난달 ${krw(s.prev)} → 이번 달 혜택 ${s.prev>=c.mon?'<b class="cd-ok">받아요</b>':'<b class="cd-no">못 받아요</b>'}</p>`;
     // 월 한도 카드(예: 네이버페이 29만까지 적립): 한도를 목표처럼 게이지로
     else if(cap)body=`<div class="cd-n"><b>${krw(s.thisM)}</b><span> / ${krw(c.cap)} · 이번 달 적립 한도까지</span></div>${bar(s.thisM,c.cap)}
-      <p class="cd-s">${capL?`남은 ${left}일 동안 ${krw(capL)} 더 쓰면 한도까지 적립돼요`:'이번 달 한도까지 다 썼어요'}${c.over?` · 넘는 몫은 ${esc(cardShort(c.over))}로`:''}</p>`;
+      <p class="cd-s">${capL?`남은 ${left}일 동안 ${krw(capL)} 더 쓰면 한도까지 적립돼요`:'이번 달 한도까지 다 썼어요'}${c.over?(()=>{const o=cardFind(C,c,c.over),o2=o&&o.mon>0?cardFind(C,o,o.over):null;const ro=n=>{const ch=n.charCodeAt(n.length-1)-0xAC00,j=ch>=0&&ch<11172?ch%28:0;return esc(n)+(j&&j!==8?'으로':'로')};return o&&o.none&&o2?` · 넘는 몫은 ${ro(cardShort(o2.name))}(${esc(cardShort(o.name))} 생기면 거기 ${krw(o.mon)} 먼저)`:` · 넘는 몫은 ${ro(cardShort(c.over))}${o2?`(${krw(o.mon)} 채우면 그다음은 ${ro(cardShort(o2.name))})`:''}`})():''}</p>`;
     else body=`<div class="cd-n"><b>${krw(s.thisM)}</b><span> 이번 달 사용</span></div>`;
     return `<section class="card cd"><div class="cd-h"><b>${esc(c.none||c.closing?cardShort(c.name):c.name)}</b>${badge}</div>${body}${cardLoanHTML(c)}
       ${c.yr?`<div class="cd-y"><span>올해 ${krw(s.yr)} / ${krw(c.yr)}</span><span>${s.yr>=c.yr?'✓ 달성':krw(c.yr-s.yr)+' 남음'}</span></div>${bar(s.yr,c.yr)}`:''}
