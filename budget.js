@@ -193,9 +193,9 @@ function bankRows(){const t=sheet('지출');if(!t)return [];const di=col(t,/날�
   return t.rows.map((r,i)=>({row:i+2,date:pd(r[di]),ds:String(r[di]).slice(0,10),cat:catN(String(r[ci]||'기타')),amt:num(r[ai]),memo:r[mi]??'',pay:r[pi]??'',time:ti>=0?hmOf(r[ti]):''})).filter(x=>x.date&&!isNaN(x.amt))}
 function budgets(){const t=sheet('예산');if(!t)return [];const ci=col(t,/분류/),ai=col(t,/예산/);return t.rows.map(r=>({cat:catN(String(r[ci])),amt:num(r[ai])})).filter(x=>x.cat&&!isNaN(x.amt))}
 // 고정지출 탭. 선택 열: 기준월(명세서)=금액이 몇 월 청구분인지, 자동 추정='카드:키워드'(지출 탭으로 청구액 추정), 기록 키워드=지출 탭에도 찍히는 고정비(이중 계산 방지), 더하기(원)=지출 탭에 안 찍히는 할부 등
-function fixed(){const t=sheet('고정지출');if(!t)return [];const ni=col(t,/이름/),di=col(t,/일\)?$/),ai=col(t,/금액/),ki=col(t,/구분/),ci=col(t,/계좌/),mi=col(t,/기준월/),ui=col(t,/자동/),wi=col(t,/기록 키워드/),pi=col(t,/더하기/);
+function fixed(){const t=sheet('고정지출');if(!t)return [];const ni=col(t,/이름/),di=col(t,/일\)?$/),ai=col(t,/금액/),ki=col(t,/구분/),ci=col(t,/계좌/),mi=col(t,/기준월/),ui=col(t,/자동/),wi=col(t,/기록 키워드/),pi=col(t,/더하기/),xi=col(t,/확인 키워드/);
   const g=(r,i)=>i>=0?String(r[i]??'').trim():'';
-  return t.rows.map(r=>({name:String(r[ni]||''),day:num(r[di]),amt:num(r[ai]),kind:String(r[ki]||'지출'),acct:r[ci]??'',asOf:g(r,mi).slice(0,7),auto:g(r,ui),kws:g(r,wi).split(',').map(x=>x.trim()).filter(Boolean),plus:num(g(r,pi))||0})).filter(x=>x.name&&!isNaN(x.day))}
+  return t.rows.map(r=>({name:String(r[ni]||''),day:num(r[di]),amt:num(r[ai]),kind:String(r[ki]||'지출'),acct:r[ci]??'',asOf:g(r,mi).slice(0,7),auto:g(r,ui),kws:g(r,wi).split(',').map(x=>x.trim()).filter(Boolean),plus:num(g(r,pi))||0,chk:g(r,xi)})).filter(x=>x.name&&!isNaN(x.day))}
 // 카드값: 결제월 = 기준월이면 명세서 값, 아니면 '카드:키워드'로 전월 1일~말일 지출 기록 합(+더하기)을 추정, 둘 다 없으면 지난 값(오래됨 표시)
 // 이용기간(전월 1일~말일) 뱅샐 기록이 끝까지 있고 매칭이 1건 이상일 때만 추정. 진행 중인 달은 추정 안 함
 function billEst(f,dd,force){if(!/^카드:/.test(f.auto))return null;const toks=f.auto.slice(3).split(',').map(t=>t.trim()).filter(Boolean),s=new Date(dd.getFullYear(),dd.getMonth()-1,1),e=new Date(dd.getFullYear(),dd.getMonth(),0);
@@ -211,6 +211,58 @@ const srcTag=f=>f.src==='명세서'?' · 명세서':f.src==='추정'?` · 추정
 function fixedIn(s,e){const out=[];for(const f of fixed()){for(let d=new Date(s.getFullYear(),s.getMonth(),1);d<=e;d=new Date(d.getFullYear(),d.getMonth()+1,1)){
   const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),dd=new Date(d.getFullYear(),d.getMonth(),Math.min(f.day,last));if(dd>=s&&dd<=e)out.push({...billFor(f,dd),date:dd})}}
   return out.sort((a,b)=>a.date-b.date)}
+// ── 결제 일정 실제 확인: 시트 '입출금' 탭(뱅샐 계좌 입출금 기록)에서 고정지출 탭 '확인 키워드'로 찾음 ──
+// 키워드: ','=또는, 공백=그리고. 단어=내용에 포함, @X=결제수단에 X 포함, @=X=결제수단이 X, -X=내용·결제수단에 X 있으면 뺌,
+// +=입금 줄(구분 '수입'이면 자동), #X=타입이 X, >N·<N=금액 크기(쉼표 없이), ~N=결제일 N일 전부터 찾기(기본 14). 조건 토큰만 있는 칸은 모든 기록에 맞으니 단어나 @를 같이 써요
+// 공휴일(평일만): 2026·2027 + 시트 '휴일' 탭(A열 날짜)
+const HOL=new Set(['2026-01-01','2026-02-16','2026-02-17','2026-02-18','2026-03-02','2026-05-01','2026-05-05','2026-05-25','2026-06-03','2026-07-17','2026-08-17','2026-09-24','2026-09-25','2026-10-05','2026-10-09','2026-12-25',
+  '2027-01-01','2027-02-08','2027-02-09','2027-03-01','2027-05-05','2027-05-13','2027-08-16','2027-09-14','2027-09-15','2027-09-16','2027-10-04','2027-10-11','2027-12-27']);
+const dsOf=d=>`${ymOf(d)}-${String(d.getDate()).padStart(2,'0')}`,addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const holSet=()=>{const t=sheet('휴일'),s=new Set(HOL);if(t)for(const r of t.rows){const d=pd(r[0]);if(d)s.add(dsOf(d))}return s};
+const bizDay=(d,H)=>{let x=new Date(d);while(x.getDay()===0||x.getDay()===6||H.has(dsOf(x)))x=addD(x,1);return x};
+function bankLog(){const t=sheet('입출금');if(!t)return null;const di=col(t,/날짜/),ti=col(t,/시간/),yi=col(t,/타입/),xi=col(t,/내용/),ai=col(t,/금액/),pi=col(t,/결제/),ei=col(t,/내보낸/);
+  const rows=t.rows.map(r=>({date:pd(r[di]),typ:String(r[yi]??''),txt:String(r[xi]??''),amt:num(r[ai]),pay:String(r[pi]??'').trim(),tm:ti>=0?hmOf(r[ti]):''})).filter(x=>x.date&&!isNaN(x.amt)&&x.amt);
+  const ex=ei>=0?t.rows.map(r=>pd(r[ei])).find(Boolean):null,first=rows.reduce((a,x)=>!a||x.date<a?x.date:a,null),last=rows.reduce((a,x)=>!a||x.date>a?x.date:a,null);
+  return {rows,first,ex:ex||last}}
+const parseRule=(s,inc)=>{let back=14;const alts=String(s||'').split(',').map(a=>a.trim()).filter(Boolean).map(a=>{const o={w:[],p:[],pe:[],no:[],ty:[],gt:null,lt:null,inc};
+  for(const t of a.split(/\s+/)){if(t==='+')o.inc=true;else if(/^~\d+$/.test(t))back=+t.slice(1);else if(/^>\d+$/.test(t))o.gt=+t.slice(1);else if(/^<\d+$/.test(t))o.lt=+t.slice(1);
+    else if(t.startsWith('@='))o.pe.push(t.slice(2));else if(t[0]==='@')o.p.push(t.slice(1));else if(t[0]==='-'&&t.length>1)o.no.push(t.slice(1));else if(t[0]==='#')o.ty.push(t.slice(1));else o.w.push(t)}return o});
+  return {alts,back}};
+const ruleHitX=(o,x)=>(o.inc?x.amt>0:x.amt<0)&&o.w.every(w=>x.txt.includes(w))&&o.p.every(p=>x.pay.includes(p))&&o.pe.every(p=>x.pay===p)&&!o.no.some(n=>x.txt.includes(n)||x.pay.includes(n))&&o.ty.every(y=>x.typ===y)&&(o.gt==null||Math.abs(x.amt)>o.gt)&&(o.lt==null||Math.abs(x.amt)<o.lt);
+// 기간 [s,e] 결제 일정에 st(상태)를 붙임. 지난달부터 날짜순으로 기록을 나눠 씀(한 기록 금액은 예정액만큼만 쓰고 남은 건 다음 항목이)
+function paidCheck(list,s,e){const L=bankLog(),H=holSet(),now=new Date(),t0=new Date(now.getFullYear(),now.getMonth(),now.getDate()),ft=sheet('고정지출');
+  const on=!!(L&&ft&&col(ft,/확인 키워드/)>=0);if(!on)return {on,ex:L&&L.ex};
+  const a0=new Date(t0.getFullYear(),t0.getMonth()-2,1),s0=new Date(s.getFullYear(),s.getMonth()-1,1);
+  const occ=fixedIn(s0<a0?s0:a0,e).filter(f=>f.chk),left=L.rows.map(x=>Math.abs(x.amt)),res=new Map(),key=f=>f.name+'|'+f.date.getTime();
+  for(const f of occ){if(f.date>t0)continue;const R=parseRule(f.chk,f.kind==='수입'),g=bizDay(f.date,H),lo=addD(f.date,-R.back),hiD=addD(f.date,15),hi=hiD<t0?hiD:t0;
+    const st={g,wait:g>f.date,ex:L.ex};res.set(key(f),st);
+    // 카드값은 그 달 명세서 값일 때만 금액을 믿음(지난달 카드는 이번 명세서 금액과 비교하면 안 됨). 못 믿으면 기록 1건이면 완료
+    const need=f.amt>0?f.amt:0,trust=(f.auto||f.asOf)?f.src==='명세서':f.src==='',minLeft=need?Math.max(1000,need*.05):1;
+    const cand=L.rows.map((x,i)=>({x,i})).filter(({x,i})=>left[i]>0&&(left[i]===Math.abs(x.amt)||left[i]>=minLeft)&&x.date>=lo&&x.date<=hi&&R.alts.some(o=>ruleHitX(o,x)))
+      .sort((a,b)=>Math.abs(a.x.date-f.date)-Math.abs(b.x.date-f.date)||(Math.abs(a.x.amt)===need?0:1)-(Math.abs(b.x.amt)===need?0:1));
+    // 믿는 금액이면 예정액만큼만 쓰되, 기록이 남은 예정액의 1.1배 안이면 통째로(이자가 조금 다른 달 등). 합친 상환처럼 큰 기록은 나눠 씀
+    let got=0,real=0;const used=[];for(const {x,i} of cand){if(need&&got>=need&&trust)break;const r=need-got,take=need&&trust&&left[i]>r*1.1?r:left[i];left[i]-=take;got+=take;real+=take;used.push(x)}
+    st.got=got;st.real=real;st.used=used.sort((a,b)=>a.date-b.date);
+    if(used.length&&(!need||!trust||got>=need*.5)){st.k='done';st.on=used[used.length-1].date;st.late=!used.some(x=>x.date<=g)}
+    else if(lo<L.first&&!used.length)st.k='range';
+    else if(t0<=g)st.k=t0.getTime()===f.date.getTime()&&!used.length?'today':'wait';
+    else if(!L.ex||L.ex<=g)st.k='pend';
+    else st.k=used.length?'part':'late'}
+  for(const f of list){if(!f.chk||f.date>t0)continue;f.st=res.get(key(f))}
+  return {on,ex:L.ex}}
+const md=d=>`${d.getMonth()+1}/${d.getDate()}`,dow=d=>'일월화수목금토'[d.getDay()];
+// 결제 일정 줄 상태 글(작은 글씨)과 줄 class. on=false(입출금 탭·확인 키워드 열 없음)면 예전처럼 날짜 지나면 흐리게만
+function paidTag(f,on){if(!on)return '';const io=f.kind==='수입'?'들어옴':f.kind==='이체'?'옮김':'나감',no=f.kind==='수입'?'안 들어옴':f.kind==='이체'?'안 옮김':'안 나감',s=f.st;
+  if(!s)return f.chk||f.date>new Date()?'':`<small class="st-mut">확인 키워드 없음</small>`;
+  const sofar=s.used&&s.used.length?` · 지금까지 ${won(s.real)}`:'';
+  if(s.k==='done')return `<small class="st-ok">✓ ${md(s.on)} ${io}${s.late?' · 늦게':''}${Math.abs(s.real-f.amt)>=1?` · 실제 ${won(s.real)}`:''}${s.used.length>1?` · ${s.used.length}건`:''}</small>`;
+  if(s.k==='part')return `<small class="st-late">⚠ 일부만 ${io} ${won(s.real)} · ${md(s.g)}(${dow(s.g)}) 지남</small>`;
+  if(s.k==='today')return `<small class="st-wait">오늘 예정 · 아직 기록 없음</small>`;
+  if(s.k==='wait')return `<small class="st-wait">${s.wait?(f.date.getDay()%6===0?'주말이라 ':'공휴일이라 '):''}${md(s.g)}(${dow(s.g)})까지 기다려요${sofar}</small>`;
+  if(s.k==='pend')return `<small class="st-wait">아직 확인 전 · 뱅샐을 ${md(addD(s.g,1))} 이후에 다시 내보내면 확인돼요${sofar}</small>`;
+  if(s.k==='range')return `<small class="st-mut">입출금 기록이 없는 때라 확인 못 함</small>`;
+  return `<small class="st-late">⚠ 아직 ${no} · ${md(s.g)}(${dow(s.g)}) 지남</small>`}
+const paidCls=(f,on,t0)=>!on?(f.date<t0?'past':''):f.st?(f.st.k==='done'?'past':f.st.k==='late'||f.st.k==='part'?'late':''):'';
 // 지출 탭에도 찍히는 고정비(기록 키워드) → 생활비·변동비에서 빼서 이중으로 안 셈
 const fixedKw=()=>fixed().flatMap(f=>f.kws);
 const isFixedRow=(x,kw)=>kw.length&&kw.some(k=>String(x.memo||'').includes(k));
@@ -503,7 +555,7 @@ window.dcaAdvice=()=>data&&dcaAdvice();
 window.budgetSummary=()=>{
   if(!data)return null;const P=period(0),all=spendRows(),sp=all.filter(x=>x.date>=P.s&&x.date<=P.e),bs=budgets();let FB=null;try{FB=freeBudget(P,sp,all)}catch(e){console.error(e)}
   const t=new Date(),t0=new Date(t.getFullYear(),t.getMonth(),t.getDate()),t7=new Date(t0);t7.setDate(t7.getDate()+7);
-  return {P,fb:!!FB,spent:FB?FB.spent:sp.filter(x=>!sepCat(x.cat)).reduce((a,x)=>a+x.amt,0),budget:FB?FB.free:bs.filter(b=>!sepCat(b.cat)).reduce((a,x)=>a+x.amt,0),count:sp.length,days:Math.round((P.e-t0)/864e5)+1,due:fixedIn(t0,t7),nw:netWorth(),goals:goals()};
+  return {P,fb:!!FB,spent:FB?FB.spent:sp.filter(x=>!sepCat(x.cat)).reduce((a,x)=>a+x.amt,0),budget:FB?FB.free:bs.filter(b=>!sepCat(b.cat)).reduce((a,x)=>a+x.amt,0),count:sp.length,days:Math.round((P.e-t0)/864e5)+1,due:fixedIn(t0,t7),late:(()=>{try{const s1=new Date(t0.getFullYear(),t0.getMonth()-1,1),L=fixedIn(s1,t0),R=paidCheck(L,s1,t0);if(!R.on)return {on:false,rows:[],pend:0};const st=f=>f.date<t0&&f.st;return {on:true,rows:L.filter(f=>st(f)&&['late','part','wait'].includes(f.st.k)),pend:L.filter(f=>st(f)&&f.st.k==='pend').length,ex:R.ex}}catch(e){console.error(e);return {on:false,rows:[],pend:0}}})(),nw:netWorth(),goals:goals()};
 };
 
 const bar=(p,cls)=>`<div class="bar ${cls||''}"><i style="width:${Math.max(0,Math.min(100,p*100)).toFixed(1)}%"></i></div>`;
@@ -907,8 +959,9 @@ function render(){
     if(sepCat(c))return s?`<div class="cat sep"><div class="ch"><b>${esc(c)} <small>생활비와 따로</small></b><span>${krw(s)}</span></div></div>`:'';
     return `<div class="cat"><div class="ch"><b>${esc(c)}</b><span>${krw(s)}${b?` / ${krw(b)}`:''}</span></div>${bar(r,r>1?'over':r>pace+.1?'warn':'')}</div>`}).join(''):'<p class="note">시트 \'예산\' 탭에 분류와 월 예산을 넣어 주세요.</p>';
   const fx=fixedIn(P.s,P.e),inc=fx.filter(f=>f.kind==='수입').reduce((a,f)=>a+f.amt,0),out=fx.filter(f=>f.kind==='지출').reduce((a,f)=>a+f.amt,0);
-  $('bfixed').innerHTML=fx.length?fx.map(f=>`<li class="${f.date<t0?'past':''}"><span class="d">${f.date.getMonth()+1}/${f.date.getDate()}</span><span class="n">${esc(f.name)}<small>${esc(f.acct)}${srcTag(f)}</small></span><b class="${f.kind==='수입'?'up':f.kind==='이체'?'mut':''}">${f.kind==='수입'?'+':f.kind==='이체'?'↔':'−'}${krw(f.amt)}</b></li>`).join('')+
-    `<li class="sum"><span class="d"></span><span class="n">합계</span><b>+${krw(inc)} / −${krw(out)}</b></li>`:'<li class="note">시트 \'고정지출\' 탭을 채우면 보여요.</li>';
+  const PC=paidCheck(fx,P.s,P.e);
+  $('bfixed').innerHTML=fx.length?fx.map(f=>`<li class="${paidCls(f,PC.on,t0)}"><span class="d">${f.date.getMonth()+1}/${f.date.getDate()}</span><span class="n">${esc(f.name)}<small>${esc(f.acct)}${srcTag(f)}</small>${paidTag(f,PC.on)}</span><b class="${f.kind==='수입'?'up':f.kind==='이체'?'mut':''}">${f.kind==='수입'?'+':f.kind==='이체'?'↔':'−'}${krw(f.amt)}</b></li>`).join('')+
+    `<li class="sum"><span class="d"></span><span class="n">합계</span><b>+${krw(inc)} / −${krw(out)}</b></li>`+(PC.on?(PC.ex&&fx.some(f=>f.st)?`<li class="note">✓는 시트 '입출금' 탭(뱅샐 ${md(PC.ex)} 내보내기)에 실제 기록이 있을 때만 붙어요. 주말·공휴일이면 다음 영업일까지 기다려요.</li>`:''):`<li class="note">시트에 '입출금' 탭과 고정지출 '확인 키워드' 열을 두면 실제로 들어오고 나간 것만 ✓로 보여요.</li>`):'<li class="note">시트 \'고정지출\' 탭을 채우면 보여요.</li>';
   const top8=sp.slice(0,8);$('bspend').innerHTML=sp.length?top8.map((x,i)=>`<li data-i="${i}" class="tap"><span class="d">${x.date.getMonth()+1}/${x.date.getDate()}</span><span class="n">${esc(x.memo||x.cat)}<small>${esc(x.cat)}${x.pay?' · '+esc(x.pay):''}</small>${x.note?`<small class="sl-note">${esc(x.note)}</small>`:''}</span><b>${won(x.amt)}</b></li>`).join(''):'<li class="note">이 기간 지출 기록이 없어요. 뱅크샐러드 내보내기 파일을 올려 주시면 시트에 채워 넣어요.</li>';
   $('bspend').querySelectorAll('li[data-i]').forEach(li=>li.onclick=()=>openRecat(top8[+li.dataset.i]));
   const N=netWorth();
@@ -933,7 +986,7 @@ function render(){
     $('bmonthly').innerHTML=`<div class="leg">${ys.map((y,k)=>`<span><i style="background:var(${cs[k%3]})"></i>${esc(y)}</span>`).join('')}</div><div class="chart" id="mc"></div>${auto?`<p class="note">흐린 막대는 시트에 숫자가 없어 앱이 지출 탭으로 계산한 달이에요(카드값 보정 전): ${M.rows.map((r,i)=>ser.some(s=>s.a[i])?esc(String(r[0])):'').filter(Boolean).join(', ')}. 시트에 숫자를 넣으면 그 숫자로 바뀌어요.</p>`:''}`;
     bars($('mc'),M.rows.map(r=>String(r[0])),ser)}
   else $('bmonthly').innerHTML='';
-  const known=['내역 메모','자동 분류','빼는 결제','사용처 추천','_메모','대출 우대조건','분류 변경','카드 실적','알림 지출','보유 기록','주식모으기','_월별 계획','예산','지출','고정지출','목표','순자산','월별 생활비','보유','마통','금리특약','계좌','적립 계산','연말정산'];
+  const known=['내역 메모','자동 분류','빼는 결제','사용처 추천','_메모','대출 우대조건','분류 변경','카드 실적','알림 지출','보유 기록','주식모으기','_월별 계획','예산','지출','고정지출','목표','순자산','월별 생활비','보유','마통','금리특약','계좌','적립 계산','연말정산','입출금','휴일'];
   $('bextra').innerHTML=(data.sheets||[]).filter(s=>!known.includes(s.name)).map(s=>{const v=(s.values||[]).filter(r=>r.some(c=>c!==''));if(!v.length)return '';
     return `<h2>${esc(s.name)}</h2><div class="scroll"><table><thead><tr>${v[0].map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${v.slice(1).map(r=>`<tr>${v[0].map((_,i)=>`<td>${i&&!isNaN(num(r[i]))?num(r[i]).toLocaleString('ko-KR'):esc(r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}).join('');
   window.renderHome&&renderHome();window.renderHold&&renderHold();try{window.renderSell&&renderSell()}catch(e){}

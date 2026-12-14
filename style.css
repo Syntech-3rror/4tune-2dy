@@ -544,3 +544,9 @@ details.ps-tbl{margin-top:6px}details.ps-tbl>summary{font-size:14px;font-weight:
 table.lt-t{font-size:13px;margin-top:4px}table.lt-t th,table.lt-t td{padding:6px 4px;text-align:right;white-space:nowrap}table.lt-t th:first-child,table.lt-t td:first-child{text-align:left;white-space:normal;word-break:keep-all}
 table.lt-t th{font-weight:600;opacity:.7;font-size:12px}table.lt-t td{border-top:1px solid var(--line,rgba(127,127,127,.15))}table.lt-t tr.sum td{font-weight:700}
 #leftd,#usedd{scroll-margin-top:130px}
+/* 결제 일정 실제 확인 상태 */
+.list li .n small.st-ok{color:var(--mut)}
+.list li .n small.st-wait{color:var(--warn,#c98a00);font-weight:600}
+.list li .n small.st-mut{color:var(--mut);opacity:.8}
+.list li .n small.st-late{color:#fff;background:var(--l2,#ff7a2f);display:inline-block;width:max-content;max-width:100%;padding:1px 8px;border-radius:6px;font-weight:700;margin-top:3px}
+.list li.late{box-shadow:inset 3px 0 0 var(--l2,#ff7a2f);background:color-mix(in srgb,var(--l2,#ff7a2f) 8%,transparent)}
