@@ -357,21 +357,22 @@ function planStory(S){
   if(full.length)h+=`<p class="warnbox">⚠ ${ymT(full[0].m)}${lim?'에 마통 한도가 다 차요':OD&&OD.list.length?'부터 더 빌릴 수 없어요(마통 탭 한도가 비어 있어요)':'부터 모자라는 돈을 빌릴 마통이 없어요'}. ${pzT>0.5?`주식모으기를 ${rows.filter(x=>x.paused>0.5).length}달 쉬는 걸로(모두 약 ${f(pzT)}만) `:''}${shT>0.5?`${pzT>0.5?'그래도 ':''}모자라는 약 ${f(shT)}만은 투자금에서 꺼내는 걸로 `:''}계산했어요.</p>`;
   if(hasDebt)h+=`<div class="ps-mini"><div><span>마통 다 갚는 달</span><b class="grn">${freeM?`${freeM.slice(2,4)}년 ${+freeM.slice(5)}월`:'—'}</b></div><div><span>계좌 잔고 가장 낮을 때</span><b class="red">−${f(pk.debt)}만</b></div></div>`;
   // 그래프: 위로 빨강 = 그 달 말 계좌 총 잔고(마이너스), 아래로 초록 = 그 달 투자, 주황 점 = 목돈 달
-  const W=344,H=236,pt=20,mid=124,n=rows.length,bw=W/n,dMax=Math.max(lim,pk.debt,1),iMax=Math.max(...rows.map(x=>x.inv),1);
-  const ys=v=>v/dMax*(mid-pt-4),yi=v=>v/iMax*(H-mid-30);
-  let s=`<svg class="ps-svg" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="달마다 계좌 총 잔고와 투자">`;
-  if(lim&&hasDebt)s+=`<line x1="0" x2="${W}" y1="${mid-ys(lim)}" y2="${mid-ys(lim)}" class="ps-lim"/><text x="2" y="${mid-ys(lim)-4}" class="ps-t red">마통 한도 −${f(lim)}만</text>`;
-  rows.forEach((x,i)=>{const X=i*bw+bw*.12,w=bw*.76;
-    if(x.debt>=1)s+=`<rect x="${X}" y="${mid-ys(x.debt)}" width="${w}" height="${ys(x.debt)}" rx="1.5" class="ps-d"/>`;
-    if(x.inv>0.5)s+=`<rect x="${X}" y="${mid+2}" width="${w}" height="${Math.max(1,yi(x.inv))}" rx="1.5" class="ps-i${x.debt>=1?' dim':''}"/>`;
-    if(x.A.lump>0)s+=`<circle cx="${X+w/2}" cy="${mid+yi(x.inv)+9}" r="2.8" class="ps-l"/>`});
+  // 위로 초록 = 그 달 투자, 아래로 빨강 = 그 달 말 계좌 총 잔고(마이너스), 주황 점 = 목돈 달 (사용자 12/14: 빚은 0선 아래)
+  const W=344,H=250,pt=14,mid=112,n=rows.length,bw=W/n,dMax=Math.max(lim,pk.debt,1),iMax=Math.max(...rows.map(x=>x.inv),1);
+  const ys=v=>v/dMax*(H-mid-34),yi=v=>v/iMax*(mid-pt-12);
+  let s=`<svg class="ps-svg" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="달마다 투자와 계좌 총 잔고">`;
+  if(lim&&hasDebt)s+=`<line x1="0" x2="${W}" y1="${mid+ys(lim)}" y2="${mid+ys(lim)}" class="ps-lim"/><text x="2" y="${mid+ys(lim)+12}" class="ps-t red">마통 한도 −${f(lim)}만</text>`;
+  rows.forEach((x,i)=>{const X=i*bw+bw*.12,w=bw*.76,ih=x.inv>0.5?Math.max(1,yi(x.inv)):0;
+    if(x.debt>=1)s+=`<rect x="${X}" y="${mid+1}" width="${w}" height="${ys(x.debt)}" rx="1.5" class="ps-d"/>`;
+    if(ih)s+=`<rect x="${X}" y="${mid-1-ih}" width="${w}" height="${ih}" rx="1.5" class="ps-i${x.debt>=1?' dim':''}"/>`;
+    if(x.A.lump>0)s+=`<circle cx="${X+w/2}" cy="${mid-1-ih-7}" r="2.8" class="ps-l"/>`});
   const step=Math.ceil(n/6);rows.forEach((x,i)=>{if(i%step)return;const X=i*bw+1,end=X>W-30;s+=`<text x="${end?W:X}" y="${H-2}" text-anchor="${end?'end':'start'}" class="ps-t">${sm(x.m)}</text>`});
-  s+=`<line x1="0" x2="${W}" y1="${mid+1}" y2="${mid+1}" class="ps-ax"/>`;
-  if(pk.m){const pi=rows.indexOf(pk),px=pi*bw+bw/2,pa=px>W-24?'end':px<24?'start':'middle';s+=`<text x="${pa==='end'?W:pa==='start'?0:px}" y="${mid-ys(pk.debt)-5}" text-anchor="${pa}" class="ps-t red b">−${f(pk.debt)}</text>`}
+  s+=`<line x1="0" x2="${W}" y1="${mid}" y2="${mid}" class="ps-ax"/>`;
+  if(pk.m){const pi=rows.indexOf(pk),px=pi*bw+bw/2,pa=px>W-24?'end':px<24?'start':'middle';s+=`<text x="${pa==='end'?W:pa==='start'?0:px}" y="${mid+ys(pk.debt)+12}" text-anchor="${pa}" class="ps-t red b">−${f(pk.debt)}</text>`}
   const fi=freeM?rows.findIndex(x=>x.m===freeM):-1;
-  if(fi>0){const fx=fi*bw,right=fx<W*.6;s+=`<line x1="${fx}" x2="${fx}" y1="${pt+12}" y2="${H-14}" class="ps-free"/><text x="${right?fx+4:fx-4}" y="${pt+26}" text-anchor="${right?'start':'end'}" class="ps-t grn b">${sm(freeM)} 마통 0원</text>`}
+  if(fi>0){const fx=fi*bw,right=fx<W*.6;s+=`<line x1="${fx}" x2="${fx}" y1="${pt}" y2="${H-14}" class="ps-free"/><text x="${right?fx+4:fx-4}" y="${pt+8}" text-anchor="${right?'start':'end'}" class="ps-t grn b">${sm(freeM)} 마통 0원</text>`}
   s+=`</svg>`;
-  h+=`<div class="ps-leg">${hasDebt?'<span><i class="d"></i>계좌 총 잔고(마이너스)</span>':''}<span><i class="i"></i>그 달 투자</span><span><i class="l"></i>목돈 달</span></div>${s}`;
+  h+=`<div class="ps-leg">${hasDebt?'<span><i class="d"></i>계좌 총 잔고(아래, 마이너스)</span>':''}<span><i class="i"></i>그 달 투자(위)</span><span><i class="l"></i>목돈 달</span></div>${s}`;
   // 단계: 달마다 종류를 정하고 같은 종류끼리 모음
   const cat=x=>x.short>0.5||x.paused>0.5?'full':x.debt<1&&x.rep<0.5?'inv':x.A.lump>0&&x.rep>0.5?'lump':x.A.surplus<-50?'short':x.A.surplus>50?'pay':'tight';
   const segs=[];rows.forEach(x=>{const c=cat(x),L=segs[segs.length-1];if(L&&L.c===c)L.x.push(x);else segs.push({c,x:[x]})});
@@ -387,7 +388,7 @@ function planStory(S){
     if(c==='tight')return {k:'r',when,what:`빠듯해요: ${spanC}`,why:`수입과 지출이 거의 같아서 계좌 총 잔고가 크게 바뀌지 않아요.${au?` 주식모으기 월 ${f(au)}만은 계속해요.`:''}`};
     if(c==='pay')return {k:'r',when,what:`${spanC} 남아서 마통을 갚아요`,why:`남는 돈은 마통 규칙대로 갚고(금리 높은 마통부터), 남으면 투자해요.`};
     if(c==='lump')return {k:'y',when:'목돈 달',what:'목돈은 마통 갚기부터',why:`${X.map(x=>`${sm(x.m)} ${esc(x.A.lumps.map(l=>l.name.replace(/\(.*?\).*/,'').trim()).join('+'))} ${f(x.A.lump)}만`).join(' · ')}. 이 달들에 마통을 모두 ${f(X.reduce((a,x)=>a+x.rep,0))}만 갚아요(그 달 남는 돈 포함).`};
-    const ms=med(su),iv=Math.round(med((X.filter(x=>!x.A.lump).length?X.filter(x=>!x.A.lump):X).map(x=>x.inv)));return {k:'g',when,what:`${hasDebt?'마통 0원, ':''}매달 <span class="grn">${f(iv)}만</span> 투자`,why:`${ms>0.5?`남는 돈 ${f(ms)}만`:''}${au?`${ms>0.5?' + ':''}주식모으기 ${f(au)}만`:''}을 모두 투자해요.${X.some(x=>x.A.lump>0)?' 목돈 달엔 목돈도 투자해요.':''}`}});
+    const ms=med(su),iv=Math.round(med((X.filter(x=>!x.A.lump).length?X.filter(x=>!x.A.lump):X).map(x=>x.inv)));return {k:'g',when,what:`${hasDebt?'<span><i class="d"></i>계좌 총 잔고(아래, 마이너스)</span>마통 0원, ':''}매달 <span class="grn">${f(iv)}만</span> 투자`,why:`${ms>0.5?`남는 돈 ${f(ms)}만`:''}${au?`${ms>0.5?' + ':''}주식모으기 ${f(au)}만`:''}을 모두 투자해요.${X.some(x=>x.A.lump>0)?' 목돈 달엔 목돈도 투자해요.':''}`}});
   h+=`<h3 class="ps-h">${items.length>1?`앞으로 ${items.length}단계로 보면`:'앞으로는'}</h3><ul class="ps-steps">${items.map(o=>`<li><span class="dot ${o.k}"></span><div class="when">${o.when}</div><div class="what">${o.what}</div><div class="why">${o.why}</div></li>`).join('')}</ul>`;
   return h}
 function payday(){const f=fixed().find(x=>/월급/.test(x.name)&&x.kind==='수입');return f?f.day:25}
