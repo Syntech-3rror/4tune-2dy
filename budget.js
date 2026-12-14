@@ -209,32 +209,70 @@ function netWorth(){const t=sheet('순자산');if(!t)return null;const ni=col(t,
   return {head:t.head,rows,ni,last:L,prev:P,val:num(L[ni]),diff:P?num(L[ni])-num(P[ni]):null}}
 function goals(){const t=sheet('목표');if(!t)return [];const n=col(t,/^목표$/),s=col(t,/시작/),c=col(t,/지금/),g=col(t,/^목표\(/),d=col(t,/기한/);
   return t.rows.map(r=>{const st=num(r[s]),cu=num(r[c]),go=num(r[g]);return {name:r[n],st,cu,go,due:r[d],p:Math.max(0,Math.min(1,(cu-st)/((go-st)||1)))}}).filter(x=>x.name&&!isNaN(x.cu))}
-// '보유' 탭 기준일 뒤에 '주식모으기' 탭 일정대로 산 회차를 수량·산 돈에 더함(예: 업비트 비트코인 매주 모으기)
-// 수량 = 1회 금액 ÷ 그날 원화 시세. 시세는 data.json hist(매수 전날 종가) × 체결가 차이, 없으면 지금 시세
-const DOW={'일':0,'월':1,'화':2,'수':3,'목':4,'금':5,'토':6},COIN=/^(BTC|ETH|XRP|SOL)$/,COIN_PREM=1.02; // 업비트 4회 체결가가 야후 전날 종가보다 평균 약 2% 높았음(2026-11~12)
-function stackBuys(sym,from,now=new Date()){const t=sheet('주식모으기');if(!t||!from)return [];const s=col(t,/종목/),p=col(t,/주기/),a=col(t,/금액/),w=col(t,/요일|날짜/);
-  const coin=COIN.test(sym),out=[];
-  t.rows.filter(r=>String(r[s]||'').trim().toUpperCase()===sym&&!isNaN(num(r[a]))).forEach(r=>{const cyc=String(r[p]||'매일').trim(),each=num(r[a]),wd=String(r[w]??'').trim();
+// 보유 종목 평가액 = 수량 × 공개 시세(data.json: 야후 종가·환율, BTC는 업비트 공개 시세) — 증권사 로그인 없음
+// 기준(수량·산 돈)은 두 곳 중 날짜가 늦은 쪽: ① '보유' 탭 수량(기준일 있는 줄) ② '보유 기록' 탭(뱅샐 메일) 최신 날짜 → 수량 = 평가금액 ÷ 그날 시세
+// 기준일 뒤 '주식모으기' 탭 일정대로 산 회차를 수량·산 돈에 더함. 미국 주식은 한국 날짜 d 밤 정규장 체결 → 다음 날부터 더함(기준일 당일 회차 포함), 코인은 d 아침 8시 체결 → 기준일 다음 날부터
+const DOW={'일':0,'월':1,'화':2,'수':3,'목':4,'금':5,'토':6},COIN=/^(BTC|ETH|XRP|SOL)$/,COIN_PREM=1.02; // 업비트 체결가가 야후 BTC 시세보다 평균 약 2% 높았음(2026-11~12)
+const ALIAS={'엔비디아':'NVDA','S&P 500 뱅가드 ETF':'VOO','뱅가드 S&P500':'VOO','비트코인':'BTC','예수금':'CASH','원화':'CASH'};
+const symOf=n=>{const t=String(n||'').replace(/\(.*?\)/g,'').trim();if(/^원화|예수금|현금/.test(t))return 'CASH';return (ALIAS[t]||t).toUpperCase()};
+const brk=a=>String(a||'').replace(/\s/g,'').slice(0,2); // 토스증권·토스 → 토스, 키움증권·키움 → 키움
+function stackBuys(sym,from,acct,accts=[acct],now=new Date()){const t=sheet('주식모으기');if(!t||!from)return [];const s=col(t,/종목/),p=col(t,/주기/),a=col(t,/금액/),w=col(t,/요일|날짜/),ac=col(t,/계좌|증권/),me=col(t,/메모/);
+  const coin=COIN.test(sym),out=[],H=window.MARKET?.hist?.[sym],hk=H?Object.keys(H).sort():[],hLast=hk[hk.length-1]||'';
+  t.rows.filter(r=>symOf(r[s])===sym&&!isNaN(num(r[a]))).forEach(r=>{
+    // 모으기 계좌(계좌 열, 없으면 메모 앞머리)가 이 줄 계좌와 다르면 안 더함(예: 키움 NVDA에 토스 모으기를 더하지 않게)
+    // 메모 첫 단어는 실제 보유 계좌 이름일 때만 계좌로 봄. 계좌를 모르면 그 종목을 한 계좌에만 갖고 있을 때만 더함
+    const m1=me>=0?String(r[me]||'').trim().split(/[.\s]/)[0]:'',ra=ac>=0&&r[ac]?r[ac]:(accts.some(x=>brk(x)===brk(m1))?m1:'');
+    if(ra?brk(ra)!==brk(acct):new Set(accts.map(brk)).size>1)return;
+    const cyc=String(r[p]||'매일').trim(),each=num(r[a]),wd=String(r[w]??'').trim();
     const st=new Date(from+'T12:00:00');if(isNaN(st))return;
-    for(const d=new Date(st.getTime()+864e5);ymd(d)<=ymd(now);d.setDate(d.getDate()+1)){
-      if(ymd(d)===ymd(now)&&now.getHours()<9)break; // 그날 아침 매수(8시대)가 끝난 뒤부터 더함
+    for(const d=new Date(st.getTime()+(coin?864e5:0));ymd(d)<=ymd(now);d.setDate(d.getDate()+1)){
+      if(coin){if(ymd(d)===ymd(now)&&now.getHours()<9)break} // 그날 아침 매수(8시대)가 끝난 뒤부터
+      else if(ymd(d)>=ymd(now))break; // 미국 정규장(한국 밤) 체결 → 다음 날부터
       const day=d.getDay();let hit=false;
       if(cyc==='매주')hit=day===(DOW[wd.slice(0,1)]??st.getDay());
       else if(cyc==='매월')hit=d.getDate()===(parseInt(wd)||st.getDate());
       else hit=coin||day%6!==0;
+      if(hit&&!coin&&H&&ymd(d)<=hLast&&!(ymd(d) in H))hit=false; // 종가가 없는 날 = 미국 휴장
       if(hit)out.push({d:ymd(d),each})}});
   return out}
-function priceKRW(sym,d,live){const h=window.MARKET?.hist?.[sym];if(h){const p=new Date(d+'T12:00:00');p.setDate(p.getDate()-1);const k=Object.keys(h).filter(x=>x<=ymd(p)).pop();
-  if(k&&(new Date(d)-new Date(k))/864e5<=4)return h[k]*(COIN.test(sym)?COIN_PREM:1)}return live}
-function holdings(){const t=sheet('보유');if(!t)return null;const q=window.MARKET?.quotes||{},fx=q['KRW=X']?.price||0;
-  const ni=col(t,/종목/),qi=col(t,/수량/),vi=col(t,/평가액/),bi=col(t,/산 돈/),ai=col(t,/계좌/),di=col(t,/기준일/);
-  const items=t.rows.filter(r=>r[ni]).map(r=>{const sym=String(r[ni]).trim().toUpperCase(),qs=q[sym]||q[sym+'-USD'];let qty=num(r[qi]),cost=num(r[bi])*1e4;
-    const livePx=qs&&fx?qs.price*fx:NaN,base=(()=>{const x=di>=0?String(r[di]??'').trim():'';if(/T.*Z$/.test(x))return ymd(new Date(x));const d=pd(x.replace(/\s/g,''));return d?ymd(d):''})(),buys=!isNaN(qty)&&/^\d{4}-\d\d-\d\d$/.test(base)?stackBuys(sym,base):[];
-    let addV=0;buys.forEach(b=>{const px=priceKRW(sym,b.d,livePx);if(px>0)qty+=b.each/px;else addV+=b.each;if(!isNaN(cost))cost+=b.each});
-    let v=num(r[vi])*1e4+buys.reduce((a,b)=>a+b.each,0),live=false,chg=null;if(!isNaN(qty)&&qs&&fx){v=qty*livePx+addV;live=true;chg=qs.chg}
-    return {name:String(r[ni]),v,cost,live,chg,acct:r[ai]??'',qty,auto:buys.length,autoSum:buys.reduce((a,b)=>a+b.each,0),base}}).filter(x=>!isNaN(x.v));
-  const total=items.reduce((a,x)=>a+x.v,0),withCost=items.filter(x=>!isNaN(x.cost));
-  return {items:items.sort((a,b)=>b.v-a.v),total,cost:withCost.reduce((a,x)=>a+x.cost,0),costV:withCost.reduce((a,x)=>a+x.v,0),fx}}
+// 날짜 d의 원화 시세. 주식: d 이하 마지막 종가(at='close') 또는 d 전 마지막 종가(at='prev', 한국 낮에 본 평가액) × 환율. 코인: 전날 종가 × 업비트 차이
+function priceKRW(sym,d,live,at='close'){const M=window.MARKET?.hist||{},h=M[sym];if(!h)return live;const day=new Date(d+'T12:00:00');
+  const pick=(o,lim,strict)=>{const k=Object.keys(o).filter(x=>strict?x<lim:x<=lim).sort().pop();return k&&(day-new Date(k+'T12:00:00'))/864e5<=5?o[k]:NaN};
+  if(COIN.test(sym)){const v=pick(h,d,true);return v>0?v*COIN_PREM:live}
+  const px=pick(h,d,at==='prev'),fx=M.FX?pick(M.FX,d,false):NaN;return px>0&&fx>0?px*fx:live}
+function lastSnap(){const t=sheet('보유 기록');if(!t)return null;const d=col(t,/날짜/),b=col(t,/증권/),s=col(t,/종목/),c=col(t,/원금/),v=col(t,/평가/);if([d,s,v].some(i=>i<0))return null;
+  // 증권사마다 가장 최근 날짜 묶음(키움처럼 뱅샐에 하루 늦게 잡히는 곳도 있어서)
+  const day=r=>String(r[d]||'').slice(0,10),last={};t.rows.forEach(r=>{const x=day(r),k=brk(r[b]);if(/^\d{4}-\d\d-\d\d$/.test(x)&&!(last[k]>=x))last[k]=x});
+  return t.rows.filter(r=>day(r)&&day(r)===last[brk(r[b])]).map(r=>({date:day(r),name:String(r[s]),sym:symOf(r[s]),acct:String(r[b]??''),cost:num(r[c]),val:num(r[v])})).filter(x=>!isNaN(x.val))}
+function holdings(){const t=sheet('보유'),S=lastSnap()||[];if(!t&&!S.length)return null;const q=window.MARKET?.quotes||{},fx=q['KRW=X']?.price||0,up=window.UPBIT||{};
+  const live=sym=>{if(COIN.test(sym)){if(up[sym])return up[sym];const c=q[sym+'-USD'];return c&&fx?c.price*fx*COIN_PREM:NaN}const c=q[sym];return c&&fx?c.price*fx:NaN};
+  const chgOf=sym=>(q[sym]||q[sym+'-USD'])?.chg??null;
+  const bases=new Map(),key=(acct,sym)=>brk(acct)+'|'+sym,snapB=new Set(S.map(x=>brk(x.acct)));
+  const acctsOf=sym=>{const a=S.filter(x=>x.sym===sym).map(x=>x.acct);if(t){const ni=col(t,/종목/),ai=col(t,/계좌/);t.rows.forEach(r=>{if(r[ni]&&symOf(r[ni])===sym)a.push(r[ai]??'')})}return a};
+  // ② 보유 기록(뱅샐) 최신 날짜
+  S.forEach(x=>{const px=x.sym==='CASH'?NaN:priceKRW(x.sym,x.date,live(x.sym),'prev'),k=key(x.acct,x.sym),o=bases.get(k);
+    if(o){o.val+=x.val;o.cost=(o.cost||0)+(x.cost||0);o.qty=px>0?o.val/px:NaN;return} // 같은 증권사에 같은 종목 줄이 둘이면 합침
+    bases.set(k,{name:x.sym==='CASH'?x.name:x.sym,sym:x.sym,acct:x.acct,base:x.date,qty:px>0?x.val/px:NaN,cost:isNaN(x.cost)?NaN:x.cost,val:x.val,src:'뱅샐',exact:false})});
+  // ① 보유 탭: 기록보다 같거나 늦은 기준일이 있는 수량 줄, 또는 기록에 없는 줄
+  if(t){const ni=col(t,/종목/),qi=col(t,/수량/),vi=col(t,/평가액/),bi=col(t,/산 돈/),ai=col(t,/계좌/),di=col(t,/기준일/);
+    t.rows.filter(r=>r[ni]).forEach(r=>{const sym=symOf(r[ni]),acct=r[ai]??'',k=key(acct,sym),old=bases.get(k);
+      const base=(()=>{const x=di>=0?String(r[di]??'').trim():'';if(/T.*Z$/.test(x))return ymd(new Date(x));const d=pd(x.replace(/\s/g,''));return d?ymd(d):''})();
+      const qty=num(r[qi]),val=num(r[vi])*1e4,cost=num(r[bi])*1e4;
+      if(old&&!(base&&base>=old.base&&!isNaN(qty)))return;
+      if(!old&&!base&&sym!=='CASH'&&snapB.has(brk(acct)))return; // 뱅샐 기록이 있는 증권사의 기준일 없는 줄은 이름이 달라도 겹칠 수 있어 뺌
+      // 시트에 산 돈이 비었으면 뱅샐 원금 + 그 사이 모으기 금액을 이어받음
+      const c2=!isNaN(cost)?cost:old&&!isNaN(old.cost)?old.cost+(old.base<base?stackBuys(sym,old.base,acct,acctsOf(sym)).filter(x=>x.d<base||(COIN.test(sym)&&x.d===base)).reduce((a,x)=>a+x.each,0):0):NaN;
+      bases.set(k,{name:sym==='CASH'?String(r[ni]):sym,sym,acct,base,qty,cost:c2,val,src:'시트',exact:!isNaN(qty)})})}
+  const items=[...bases.values()].map(b=>{let qty=b.qty,cost=b.cost;const lp=b.sym==='CASH'?NaN:live(b.sym);
+    const buys=!isNaN(qty)&&/^\d{4}-\d\d-\d\d$/.test(b.base)?stackBuys(b.sym,b.base,b.acct,acctsOf(b.sym)):[];
+    let addV=0;buys.forEach(x=>{const px=priceKRW(b.sym,x.d,lp);if(px>0)qty+=x.each/px;else addV+=x.each;if(!isNaN(cost))cost+=x.each});
+    const autoSum=buys.reduce((a,x)=>a+x.each,0);let v=b.val+autoSum,isLive=false;
+    if(!isNaN(qty)&&lp>0){v=qty*lp+addV;isLive=true}
+    return {name:b.name,sym:b.sym,v,cost,live:isLive,chg:isLive?chgOf(b.sym):null,acct:b.acct,qty:isLive?qty:NaN,avg:isLive&&cost>0?cost/qty:NaN,px:lp,src:b.src,exact:b.exact,auto:buys.length,autoSum,base:b.base}}).filter(x=>!isNaN(x.v)&&x.v!==0);
+  const total=items.reduce((a,x)=>a+x.v,0),withCost=items.filter(x=>!isNaN(x.cost)&&x.sym!=='CASH');
+  return {items:items.sort((a,b)=>b.v-a.v),total,cost:withCost.reduce((a,x)=>a+x.cost,0),costV:withCost.reduce((a,x)=>a+x.v,0),fx,snap:S.map(x=>x.date).sort().pop()||''}}
+// 업비트 공개 시세(로그인 없음): 앱을 열 때 지금 값을 받아 BTC 평가에 씀. 실패하면 data.json(야후) 값
+window.UPBIT={};fetch('https://api.upbit.com/v1/ticker?markets=KRW-BTC',{cache:'no-store'}).then(r=>r.json()).then(j=>{const p=j?.[0]?.trade_price;if(p>0){window.UPBIT.BTC=p;window.renderHold&&window.renderHold();window.renderHome&&data&&window.renderHome()}}).catch(()=>{});
 window.holdings=()=>data&&holdings();
 function overdraft(){const t=sheet('마통');if(!t)return null;const n=col(t,/이름/),l=col(t,/한도/),u=col(t,/사용/),r=col(t,/금리/),o=col(t,/순서/);
   const L=t.rows.filter(x=>x[n]).map((x,i)=>({name:String(x[n]),limit:num(x[l]),used:Math.max(0,num(x[u])||0),rate:num(x[r]),ord:isNaN(num(x[o]))?99+i:num(x[o])})).sort((a,b)=>a.ord-b.ord);
