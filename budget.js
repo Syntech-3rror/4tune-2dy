@@ -331,6 +331,65 @@ function savingPlan(){
 }
 window.savingPlan=()=>data&&savingPlan();
 
+// 적립 계획 한눈에(사용자 12/14 'A+B'): 결론 한 줄 → 계좌 총 잔고·투자 막대그래프 → 단계별 흐름. 달마다 표는 아래에 접어 둠
+function planStory(S){
+  const rows=S.path.filter(r=>r[0]<=S.tEnd).map(r=>{const A=planAt(S.R,r[0]);return {m:r[0],A,inv:r[3]||0,rep:r[4]||0,debt:r[2],short:r[5]||0,paused:r[6]||0}});
+  if(!rows.length)return '';
+  const OD=overdraft(),lim=OD?OD.list.reduce((a,x)=>a+(isNaN(x.limit)?0:x.limit),0):0,used0=OD?OD.used:0;
+  const f=v=>Math.round(v).toLocaleString('ko-KR'),ymT=m=>`${m.slice(0,4)}년 ${+m.slice(5)}월`,sm=m=>m.slice(2).replace('-','.');
+  const sg=v=>{const r=Math.round(v);return (r>0?'+':r<0?'−':'')+Math.abs(r).toLocaleString('ko-KR')+'만'};
+  const med=a=>{const b=a.slice().sort((x,y)=>x-y);return b.length?b[Math.floor(b.length/2)]:0};
+  // 마통을 다 갚는 달: 계산 경로 전체에서 마지막으로 빚이 남은 달의 다음 달(표 끝 뒤일 수도 있음)
+  let lastP=-1;S.path.forEach((r,i)=>{if(r[2]>=1)lastP=i});
+  const hasDebt=used0>=1||lastP>=0,freeM=!hasDebt?null:lastP<0?S.path[0][0]:lastP<S.path.length-1?S.path[lastP+1][0]:null;
+  const after=S.path.filter(r=>r[0]>=(freeM||S.ym)&&r[2]<1&&!planAt(S.R,r[0]).lump).slice(0,12).map(r=>r[3]||0);
+  let invAfter=Math.round(after.length?med(after):(()=>{const A=planAt(S.R,freeM||S.ym);return Math.max(0,A.surplus+A.auto)})());
+  let pk={m:null,debt:used0};rows.forEach(x=>{if(x.debt>pk.debt)pk=x});
+  const full=rows.filter(x=>x.short>0.5||x.paused>0.5),shT=rows.reduce((a,x)=>a+x.short,0),pzT=rows.reduce((a,x)=>a+x.paused,0);
+  const em=v=>`<em>${v}</em>`,thenInv=invAfter>0?`,<br>그 뒤로 ${em(`매달 ${f(invAfter)}만`)}씩 투자해요.`:'아요.';
+  let big,sub='';
+  if(!hasDebt)big=shT>0.5?`<span class="red">매달 모자라서 투자금에서 꺼내 써요.</span>`:`마통 없이 ${em(`매달 ${f(invAfter)}만`)}씩 투자해요.`;
+  else if(freeM)big=`${em(freeM===S.ym?'이번 달':ymT(freeM))}에 마통을 다 갚${invAfter>0?'고':''}${thenInv}`;
+  else big=`<span class="red">${ymT(S.tEnd)}까지 마통을 다 못 갚아요.</span>`;
+  const lumpB=rows.filter(x=>x.A.lump>0&&x.rep>0.5).reduce((a,x)=>a+Math.min(x.A.lump,x.rep),0);
+  if(hasDebt)sub=`${lumpB?`${freeM?'그때까지':ymT(S.tEnd)+'까지'} 성과급 같은 목돈 중 ${f(lumpB)}만으로 마통을 갚아요. `:''}계좌 총 잔고가 가장 낮을 때는 ${pk.m?ymT(pk.m):'지금'} <b class="red">−${f(pk.debt)}만</b>${lim?`(마통 한도 ${f(lim)}만)`:''}이에요.`;
+  let h=`<span class="ps-tag">한 줄 결론</span><p class="ps-big">${big}</p>${sub?`<p class="ps-sub">${sub}</p>`:''}`;
+  if(full.length)h+=`<p class="warnbox">⚠ ${ymT(full[0].m)}${lim?'에 마통 한도가 다 차요':OD&&OD.list.length?'부터 더 빌릴 수 없어요(마통 탭 한도가 비어 있어요)':'부터 모자라는 돈을 빌릴 마통이 없어요'}. ${pzT>0.5?`주식모으기를 ${rows.filter(x=>x.paused>0.5).length}달 쉬는 걸로(모두 약 ${f(pzT)}만) `:''}${shT>0.5?`${pzT>0.5?'그래도 ':''}모자라는 약 ${f(shT)}만은 투자금에서 꺼내는 걸로 `:''}계산했어요.</p>`;
+  if(hasDebt)h+=`<div class="ps-mini"><div><span>마통 다 갚는 달</span><b class="grn">${freeM?`${freeM.slice(2,4)}년 ${+freeM.slice(5)}월`:'—'}</b></div><div><span>계좌 잔고 가장 낮을 때</span><b class="red">−${f(pk.debt)}만</b></div></div>`;
+  // 그래프: 위로 빨강 = 그 달 말 계좌 총 잔고(마이너스), 아래로 초록 = 그 달 투자, 주황 점 = 목돈 달
+  const W=344,H=236,pt=20,mid=124,n=rows.length,bw=W/n,dMax=Math.max(lim,pk.debt,1),iMax=Math.max(...rows.map(x=>x.inv),1);
+  const ys=v=>v/dMax*(mid-pt-4),yi=v=>v/iMax*(H-mid-30);
+  let s=`<svg class="ps-svg" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="달마다 계좌 총 잔고와 투자">`;
+  if(lim&&hasDebt)s+=`<line x1="0" x2="${W}" y1="${mid-ys(lim)}" y2="${mid-ys(lim)}" class="ps-lim"/><text x="2" y="${mid-ys(lim)-4}" class="ps-t red">마통 한도 −${f(lim)}만</text>`;
+  rows.forEach((x,i)=>{const X=i*bw+bw*.12,w=bw*.76;
+    if(x.debt>=1)s+=`<rect x="${X}" y="${mid-ys(x.debt)}" width="${w}" height="${ys(x.debt)}" rx="1.5" class="ps-d"/>`;
+    if(x.inv>0.5)s+=`<rect x="${X}" y="${mid+2}" width="${w}" height="${Math.max(1,yi(x.inv))}" rx="1.5" class="ps-i${x.debt>=1?' dim':''}"/>`;
+    if(x.A.lump>0)s+=`<circle cx="${X+w/2}" cy="${mid+yi(x.inv)+9}" r="2.8" class="ps-l"/>`});
+  const step=Math.ceil(n/6);rows.forEach((x,i)=>{if(i%step)return;const X=i*bw+1,end=X>W-30;s+=`<text x="${end?W:X}" y="${H-2}" text-anchor="${end?'end':'start'}" class="ps-t">${sm(x.m)}</text>`});
+  s+=`<line x1="0" x2="${W}" y1="${mid+1}" y2="${mid+1}" class="ps-ax"/>`;
+  if(pk.m){const pi=rows.indexOf(pk),px=pi*bw+bw/2,pa=px>W-24?'end':px<24?'start':'middle';s+=`<text x="${pa==='end'?W:pa==='start'?0:px}" y="${mid-ys(pk.debt)-5}" text-anchor="${pa}" class="ps-t red b">−${f(pk.debt)}</text>`}
+  const fi=freeM?rows.findIndex(x=>x.m===freeM):-1;
+  if(fi>0){const fx=fi*bw,right=fx<W*.6;s+=`<line x1="${fx}" x2="${fx}" y1="${pt+12}" y2="${H-14}" class="ps-free"/><text x="${right?fx+4:fx-4}" y="${pt+26}" text-anchor="${right?'start':'end'}" class="ps-t grn b">${sm(freeM)} 마통 0원</text>`}
+  s+=`</svg>`;
+  h+=`<div class="ps-leg">${hasDebt?'<span><i class="d"></i>계좌 총 잔고(마이너스)</span>':''}<span><i class="i"></i>그 달 투자</span><span><i class="l"></i>목돈 달</span></div>${s}`;
+  // 단계: 달마다 종류를 정하고 같은 종류끼리 모음
+  const cat=x=>x.short>0.5||x.paused>0.5?'full':x.debt<1&&x.rep<0.5?'inv':x.A.lump>0&&x.rep>0.5?'lump':x.A.surplus<-50?'short':x.A.surplus>50?'pay':'tight';
+  const segs=[];rows.forEach(x=>{const c=cat(x),L=segs[segs.length-1];if(L&&L.c===c)L.x.push(x);else segs.push({c,x:[x]})});
+  const why=m=>{const nm=S.R.filter(r=>r.start===m&&(r.kind==='수입'||r.kind==='지출')&&!isNaN(r.amt)).map(r=>esc(r.name.replace(/\(.*?\)/g,'').trim()));return nm.length?` · ${nm.join(', ')}`:''};
+  const rng=g=>{const a=g.x[0].m,b=g.x[g.x.length-1].m;return (a===S.ym?'지금':sm(a))+(a===b?'':` ~ ${sm(b)}`)+why(a)};
+  const ord=[];segs.forEach(g=>{if(!ord.includes(g.c))ord.push(g.c)});if(ord.includes('lump')){ord.splice(ord.indexOf('lump'),1);ord.splice(ord.includes('inv')?ord.indexOf('inv'):ord.length,0,'lump')}
+  const items=ord.map(c=>{const G=segs.filter(g=>g.c===c),X=G.flatMap(g=>g.x),su=X.map(x=>x.A.surplus),mn=Math.min(...su),mx=Math.max(...su),au=med(X.map(x=>x.A.auto)),when=G.map(rng).join(', ');
+    const sgc=v=>Math.round(v)<0?`<span class="red">${sg(v)}</span>`:sg(v),same=Math.round(mn)===Math.round(mx),spanC=same?`매달 ${sgc(mn)}`:`매달 ${sgc(mn)} ~ ${sgc(mx)}`;
+    if(c==='full'){const st=X.reduce((a,x)=>a+x.short,0),pz=X.reduce((a,x)=>a+x.paused,0);
+      return {k:'r',when,what:`${spanC} 모자라요`,why:`${lim?'마통 한도가 다 차서':OD&&OD.list.length?'마통 한도가 비어 있어 더 못 빌려서':'빌릴 마통이 없어서'} ${pz>0.5?`주식모으기를 쉬고(모두 약 ${f(pz)}만)`:''}${st>0.5?`${pz>0.5?' ':''}투자금에서 모두 약 ${f(st)}만 꺼내요`:''}.`}}
+    if(c==='short'){const b0=rows.indexOf(G[0].x[0]),d0=b0>0?rows[b0-1].debt:used0,d1=Math.max(...X.map(x=>x.debt));
+      return {k:'r',when,what:`${spanC} 모자라요`,why:`모자란 만큼 마통을 더 써서 계좌 총 잔고가 줄어요${G.length===1?`(−${f(d0)}만 → <b class="red">−${f(d1)}만</b>)`:''}.`}}
+    if(c==='tight')return {k:'r',when,what:`빠듯해요: ${spanC}`,why:`수입과 지출이 거의 같아서 계좌 총 잔고가 크게 바뀌지 않아요.${au?` 주식모으기 월 ${f(au)}만은 계속해요.`:''}`};
+    if(c==='pay')return {k:'r',when,what:`${spanC} 남아서 마통을 갚아요`,why:`남는 돈은 마통 규칙대로 갚고(금리 높은 마통부터), 남으면 투자해요.`};
+    if(c==='lump')return {k:'y',when:'목돈 달',what:'목돈은 마통 갚기부터',why:`${X.map(x=>`${sm(x.m)} ${esc(x.A.lumps.map(l=>l.name.replace(/\(.*?\).*/,'').trim()).join('+'))} ${f(x.A.lump)}만`).join(' · ')}. 이 달들에 마통을 모두 ${f(X.reduce((a,x)=>a+x.rep,0))}만 갚아요(그 달 남는 돈 포함).`};
+    const ms=med(su),iv=Math.round(med((X.filter(x=>!x.A.lump).length?X.filter(x=>!x.A.lump):X).map(x=>x.inv)));return {k:'g',when,what:`${hasDebt?'마통 0원, ':''}매달 <span class="grn">${f(iv)}만</span> 투자`,why:`${ms>0.5?`남는 돈 ${f(ms)}만`:''}${au?`${ms>0.5?' + ':''}주식모으기 ${f(au)}만`:''}을 모두 투자해요.${X.some(x=>x.A.lump>0)?' 목돈 달엔 목돈도 투자해요.':''}`}});
+  h+=`<h3 class="ps-h">${items.length>1?`앞으로 ${items.length}단계로 보면`:'앞으로는'}</h3><ul class="ps-steps">${items.map(o=>`<li><span class="dot ${o.k}"></span><div class="when">${o.when}</div><div class="what">${o.what}</div><div class="why">${o.why}</div></li>`).join('')}</ul>`;
+  return h}
 function payday(){const f=fixed().find(x=>/월급/.test(x.name)&&x.kind==='수입');return f?f.day:25}
 function acctFlows(){
   const t=new Date(),t0=new Date(t.getFullYear(),t.getMonth(),t.getDate()),pd=payday();
@@ -362,15 +421,17 @@ function renderFaq(){
   if(S){const n=S.now;h+=`<section class="card"><h3>이번 달 적립 가능액</h3><div class="ch"><b>${man(S.auto)}</b><span>${n.surplus<0?`매달 ${man(-n.surplus)} 모자라요`:''}</span></div>
    <ul class="list">${S.R.filter(x=>['수입','지출','여유','투자'].includes(x.kind)&&!isNaN(x.amt)&&(!x.start||S.ym>=x.start)&&(!x.end||S.ym<=x.end)).map(x=>`<li><span class="n">${esc(x.name)}</span><span class="r"><b class="${x.kind==='수입'?'up':''}">${x.kind==='수입'?'+':'−'}${man(x.amt)}</b></span></li>`).join('')}</ul>
    <details><summary class="note">생활비 ${man(budgets().reduce((a,x)=>a+x.amt,0)/1e4)} 항목별(1년 평균)</summary><ul class="list">${budgets().map(x=>`<li><span class="n">${esc(x.cat)}</span><span class="r"><b>−${krw(x.amt)}</b></span></li>`).join('')}</ul></details>
-   <h3>${S.tEnd.slice(0,4)}년 ${+S.tEnd.slice(5)}월까지 달마다 갚을 돈·투자할 돈 (만원)</h3>
+   </section><section class="card ps">${planStory(S)}
+   <details class="ps-tbl"><summary>${S.tEnd.slice(0,4)}년 ${+S.tEnd.slice(5)}월까지 달마다 자세히 보기 (표, 만원)</summary>
    ${(()=>{const rows=S.path.filter(r=>r[0]<=S.tEnd).map(r=>{const A=planAt(S.R,r[0]);const kind=A.lumps.length?A.lumps.map(x=>x.name.replace(/\(세후\).*/,'')).join('+')+' 달':'일반 달';return {m:r[0],A,kind,rep:r[4]||0,inv:r[3]||0,debt:r[2],short:r[5]||0,paused:r[6]||0}});
      const grp={};rows.forEach(x=>{const k=x.kind+(x.paused>0.5?' (모으기 쉼)':x.A.surplus<0?' (적자)':'');(grp[k]=grp[k]||[]).push(x)});
      const OD=overdraft(),lim=OD?OD.list.reduce((a,x)=>a+(isNaN(x.limit)?0:x.limit),0):0,over=lim?rows.filter(x=>x.debt>lim+0.5):[],ym=m=>`${m.slice(0,4)}년 ${+m.slice(5)}월`;
      const sh=rows.filter(x=>x.short>0.5),shT=sh.reduce((a,x)=>a+x.short,0),fmt=v=>Math.round(v).toLocaleString('ko-KR');
      const pz=rows.filter(x=>x.paused>0.5),pzT=pz.reduce((a,x)=>a+x.paused,0),full=rows.filter(x=>x.paused>0.5||x.short>0.5);
      return `${full.length?`<p class="warnbox">⚠ ${ym(full[0].m)}에 마이너스 통장 한도 ${fmt(lim)}만이 다 차요. ${full.length>1?`${ym(full[full.length-1].m)}까지 `:''}${pzT>0.5?`${pz.length}달 동안은 주식모으기를 쉬는 걸로 계산했어요(모두 약 ${fmt(pzT)}만).`:''}${shT>0.5?` ${pzT>0.5?'그래도 ':''}모자라는 약 ${fmt(shT)}만은 모아 둔 투자금에서 꺼내 써요.`:''}${over.length?` 한도보다 조금 많게 나오는 건 그동안 붙는 이자예요. 한도를 넘는 달은 표에 굵게 표시했어요.`:''}</p>`:over.length?`<p class="warnbox">⚠ ${ym(over[0].m)}부터 ${over.length}달 동안 마이너스 통장이 한도 ${fmt(lim)}만을 넘어요. 표에 굵게 표시했어요.</p>`:''}<ul class="list">${Object.entries(grp).map(([k,v])=>`<li><span class="n">${k}<small>${v.map(x=>x.m.slice(2).replace('-','.')).join(', ')}</small></span><span class="r"><b>상환 ${Math.round(v[0].rep)} · 투자 ${Math.round(v[0].inv)}</b><small>첫 달 기준</small></span></li>`).join('')}</ul>
-     <div class="scroll"><table class="fc plan"><thead><tr><th>달</th><th>종류</th><th>남는 돈</th><th>목돈</th><th>마통 상환</th><th>투자</th><th>마이너스 통장${lim?`<small class="thsub">(-${Math.round(lim).toLocaleString('ko-KR')})</small>`:''}</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${x.m.slice(2).replace('-','.')}</td><td>${x.kind.replace(' 달','')}</td><td class="${Math.round(x.A.surplus)<0?'odneg':''}">${x.A.surplus>=0?'+':''}${Math.round(x.A.surplus)}</td><td>${x.A.lump?'+'+Math.round(x.A.lump):''}</td><td>${x.rep?Math.round(x.rep):''}</td><td>${x.inv?Math.round(x.inv):x.paused>0.5?'<small>쉼</small>':''}</td><td class="${Math.round(x.debt)>0?'odneg':''}${lim&&x.debt>lim+0.5?' odover':''}">${Math.round(x.debt)>0?'-'+Math.round(x.debt).toLocaleString('ko-KR'):'0'}</td></tr>`).join('')}</tbody></table></div>${lim?`<p class="note">'마이너스 통장'은 그 달 말 마이너스 통장 잔고예요(빌려 쓴 만큼 −). 한도는 ${OD.list.filter(x=>!isNaN(x.limit)).map(x=>`${esc(x.name.replace(/\s*마통/,''))} ${Math.round(x.limit).toLocaleString('ko-KR')}`).join(' + ')} = ${Math.round(lim).toLocaleString('ko-KR')}만이에요. 굵게 표시한 달은 한도를 넘어요.</p>`:''}`})()}
+     <div class="scroll"><table class="fc plan"><thead><tr><th>달</th><th>종류</th><th>남는 돈</th><th>목돈</th><th>마통 상환</th><th>투자</th><th>계좌 총 잔고</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${x.m.slice(2).replace('-','.')}</td><td>${x.kind.replace(' 달','')}</td><td class="${Math.round(x.A.surplus)<0?'odneg':''}">${x.A.surplus>=0?'+':''}${Math.round(x.A.surplus)}</td><td>${x.A.lump?'+'+Math.round(x.A.lump):''}</td><td>${x.rep?Math.round(x.rep):''}</td><td>${x.inv?Math.round(x.inv):x.paused>0.5?'<small>쉼</small>':''}</td><td class="${Math.round(x.debt)>0?'odneg':''}${lim&&x.debt>lim+0.5?' odover':''}">${Math.round(x.debt)>0?'−'+Math.round(x.debt).toLocaleString('ko-KR'):'0'}</td></tr>`).join('')}</tbody></table></div>${lim?`<p class="note">'계좌 총 잔고'는 그 달 말 통장 잔고를 모두 더한 값이에요(마통에서 빌려 쓴 만큼 −). 남는 돈은 그달에 바로 투자로 옮기는 걸로 쳐서, 마통을 다 갚은 뒤에는 0이에요. 마통 한도는 ${OD.list.filter(x=>!isNaN(x.limit)).map(x=>`${esc(x.name.replace(/\s*마통/,''))} ${Math.round(x.limit).toLocaleString('ko-KR')}`).join(' + ')} = ${Math.round(lim).toLocaleString('ko-KR')}만이에요. 굵게 표시한 달은 한도를 넘어요.</p>`:''}`})()}
    <p class="note">남는 돈 = 수입 − 생활비(항목별 1년 평균) − 대출·할부·관리비·보험${n.slack?` − 여유 ${man(n.slack)}`:''} + 목돈. 남으면 마통 규칙대로 갚고 나머지를 적립, 모자라면 마통이 늘어나요(한도가 차면 주식모으기를 쉬고, 그래도 모자라면 투자금에서 꺼내 써요).</p>
+   </details>
    <p class="note">적립 계산 탭에서 고쳐요. 모자라는 달은 마통이 늘어나는 걸로(한도가 차면 주식모으기를 쉬고, 그래도 모자라면 투자금에서 꺼내는 걸로), 목돈(성과급 등)은 마통부터 갚는 걸로 계산해요.</p></section>`}
   box.innerHTML=h;
 }
