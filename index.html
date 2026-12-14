@@ -109,12 +109,13 @@
  <p class="note">월 적립액 <b>전부</b>를 이평선 전략대로 샀을 때와 전부 QQQ만 샀을 때를 따로 계산해 비교해요. 지금 하고 있는 적립에 전략을 더한 결과가 아니에요.</p>
  <div class="ctl">
   <label>적립 시작<input id="st" type="month" min="1999-02"></label>
+  <label>적립 주기<select id="cyc"><option value="d">매일(거래일마다)</option><option value="m">매달 첫 거래일</option></select></label>
   <label>월 적립액(만원)<input id="amt" type="number" inputmode="numeric" min="1" step="10" value="100" style="width:120px"></label>
   <label class="tog"><input id="tax" type="checkbox"> 양도세 반영</label>
  </div>
  <div class="figs" id="figs"></div>
 <h2>계좌 평가액: 전략 vs QQQ만</h2>
-<p class="note">매달 첫 거래일 종가에 적립, 세금·수수료·환율 변동 없음. 그래프를 누르거나 옆으로 밀면 그날 값이 보여요.</p>
+<p class="note">위에서 고른 적립 주기대로 그날 종가에 적립(기본은 매일), 세금·수수료·환율 변동 없음. 그래프를 누르거나 옆으로 밀면 그날 값이 보여요.</p>
 <div class="leg"><span><i class="ln" style="background:var(--q);height:4px"></i>이평선 전략(전액)</span><span><i class="ln" style="background:var(--mut)"></i>QQQ만</span><span><i class="ln dash"></i>넣은 원금</span><span><i style="background:color-mix(in srgb,var(--q) 26%,transparent)"></i>앞선 만큼</span></div>
 <div class="chart" id="c2"><svg id="s2"></svg><div class="tip" id="t2"></div></div>
 
