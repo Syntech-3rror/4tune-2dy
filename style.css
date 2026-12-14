@@ -453,3 +453,6 @@ nav.bottom a[aria-current=page]{color:var(--ink);background:color-mix(in srgb,va
 .cd-pri li.cd-done b{color:var(--mut)}.cd-pri li.cd-done .cd-pn{color:var(--ok,#00a888)}
 body.noconn #csub{display:none}
 .leg i.ln.dash{background:repeating-linear-gradient(90deg,var(--mut) 0 5px,transparent 5px 8px)}
+.ln-sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 12px}.ln-sum>div{background:var(--fill);border-radius:12px;padding:10px 12px}.ln-sum span{display:block;font-size:12.5px;color:var(--mut)}.ln-sum b{display:block;font-size:19px;color:var(--q);margin:2px 0}.ln-sum .no b{color:var(--ink)}.ln-sum small{font-size:12px;color:var(--mut)}.ln-sum p{grid-column:1/-1;margin:0;font-size:12px;color:var(--mut)}
+.ln-ul .ln-sv{color:var(--ink);font-size:14px}.ln-ul .ln-sv b{font-size:15px}.ln-ul .ln-sv.ok b{color:var(--q)}
+.ln-sum.one{grid-template-columns:1fr}

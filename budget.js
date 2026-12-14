@@ -623,15 +623,27 @@ function renderCardTab(){const box=$('ctab');if(!box)return;
   // ④ 대출별 우대금리 조건
   const loans=[...new Set(LR.map(x=>x.loan))];
   const sal=k=>fixed().filter(f=>/급여/.test(f.name)&&f.kind==='이체').reduce((a,f)=>a+f.amt,0)*k;
-  h+=`<div data-cg="loan"><h2>대출별 우대금리 조건</h2>`+loans.map(L=>`<section class="card ln"><h3>${esc(L)}</h3><ul class="ln-ul">`+LR.filter(x=>x.loan===L).map(x=>{
+  // 감면 금액 = 잔액 × 감면 %p ÷ 12. 잔액: 탭의 '잔액' 칸 → 마통이면 '마통' 탭 사용액 → 대출 이름의 금액(예: '2억 8,500만', 한도는 빼고)
+  const LT=sheet('대출 우대조건'),bc=LT?col(LT,/잔액/):-1,MT=sheet('마통');
+  const loanBal=L=>{if(bc>=0)for(const r of LT.rows)if(String(r[col(LT,/대출/)]||'').trim()===L&&num(r[bc])>0)return num(r[bc]);
+    if(/마통|마이너스/.test(L)&&MT){const n=col(MT,/이름/),u=col(MT,/사용/);for(const r of MT.rows){const w=String(r[n]||'').trim().split(/\s/)[0];if(w&&L.includes(w)&&!isNaN(num(r[u])))return num(r[u])*1e4}}
+    const m=L.replace(/한도\s*[\d억,\s]*만/g,'').match(/(?:(\d+)\s*억)?\s*([\d,]+)\s*만/);return m?((+m[1]||0)*1e4+(+m[2].replace(/,/g,'')||0))*1e4:0};
+  const won=v=>{v=Math.round(v);return v>=1e4?(v/1e4).toFixed(v>=1e6?0:1).replace(/\.0$/,'')+'만':(Math.round(v/100)*100).toLocaleString('ko-KR')+'원'};
+  const loanItem=x=>{
     let val=null,ok=null,how='';
     if(/^카드:/.test(x.auto)){const t0=x.auto.slice(3).split(',').map(t=>t.trim()).filter(Boolean),toks=cardLink(t0),k=x.k,cc=C.find(c=>c.toks.some(t=>t0.includes(t)));
       val=all.filter(r=>r.date>=mStart(now,1-k)&&r.date<=mEnd(now,0)&&(cc?cardOwns(cc,r,CA):cardHit(toks,r.pay,r.ds))).reduce((a,r)=>a+r.amt,0);const ms=Array.from({length:k},(_,i)=>mN(now,1-k+i)+'월').join('+');
       if(isNaN(x.th))how=`${ms} ${krw(val)} (기준 금액 칸이 비어 있어요)`;else{ok=val>=x.th;how=`${ms} ${krw(val)} / ${krw(x.th)}${ok?'':` · ${krw(x.th-val)} 남음`} → ${mN(now,1)}월 금리`}}
     else if(/급여/.test(x.auto)){val=sal(x.k);if(isNaN(x.th))how=`예정 ${krw(val)} (고정지출 탭)`;else{ok=val>=x.th;how=`예정 ${krw(val)} / ${krw(x.th)} (고정지출 탭)`}}
     if(/^O$/i.test(x.st))ok=true;else if(/^X$/i.test(x.st))ok=false;else if(x.st&&!/^[OX]$/i.test(x.st))ok=null;
-    const tag=ok===true?'<span class="ln-t ok">충족</span>':ok===false?'<span class="ln-t no">미충족</span>':`<span class="ln-t mut">${esc(x.st||'확인 필요')}</span>`;
-    return `<li><div class="ln-h"><b>${esc(x.nm)}${!isNaN(x.cut)?` <small>−${x.cut}%p</small>`:''}</b>${x.nm==='-'?'':tag}</div><p>${esc(x.cond)}</p>${how?`<p class="ln-how">${how}</p>`:''}${x.memo?`<p class="ln-m">${esc(x.memo)}</p>`:''}</li>`}).join('')+`</ul></section>`).join('')
+    return {x,ok,how}};
+  h+=`<div data-cg="loan"><h2>대출별 우대금리 조건</h2>`+loans.map(L=>{const bal=loanBal(L),I=LR.filter(x=>x.loan===L).map(loanItem),mo=x=>bal&&!isNaN(x.cut)?bal*x.cut/100/12:0;
+    const got=I.filter(i=>i.ok===true),miss=I.filter(i=>i.ok===false),gm=got.reduce((a,i)=>a+mo(i.x),0),mm=miss.reduce((a,i)=>a+mo(i.x),0),gc=got.reduce((a,i)=>a+(isNaN(i.x.cut)?0:i.x.cut),0);
+    const sum=!I.some(i=>!isNaN(i.x.cut))?'':bal?`<div class="ln-sum${mm>0?"":" one"}"><div><span>지금 받는 감면</span><b>월 약 ${won(gm)}</b><small>연 약 ${won(gm*12)} · 금리 −${+gc.toFixed(2)}%p</small></div>${mm>0?`<div class="no"><span>못 받는 감면</span><b>월 약 ${won(mm)}</b><small>연 약 ${won(mm*12)} · 채우면 더 아껴요</small></div>`:''}<p>잔액 ${krw(bal)} 기준</p></div>`:`<p class="note">잔액을 몰라서 얼마 아끼는지는 계산 못 했어요. 시트 '대출 우대조건' 탭에 '잔액(원)' 칸을 채워 주세요.</p>`;
+    return `<section class="card ln"><h3>${esc(L)}</h3>${sum}<ul class="ln-ul">`+I.map(({x,ok,how})=>{
+    const tag=ok===true?'<span class="ln-t ok">충족</span>':ok===false?'<span class="ln-t no">미충족</span>':`<span class="ln-t mut">${esc(x.st||'확인 필요')}</span>`,m=mo(x);
+    const sv=m?`<p class="ln-sv${ok===true?' ok':''}">${ok===true?'':ok===false?'채우면 ':''}월 약 <b>${won(m)}</b> · 연 약 ${won(m*12)} ${ok===true?'아끼는 중':ok===false?'아껴요':'아낄 수 있어요'}</p>`:'';
+    return `<li><div class="ln-h"><b>${esc(x.nm)}${!isNaN(x.cut)?` <small>−${x.cut}%p</small>`:''}</b>${x.nm==='-'?'':tag}</div>${sv}<p>${esc(x.cond)}</p>${how?`<p class="ln-how">${how}</p>`:''}${x.memo?`<p class="ln-m">${esc(x.memo)}</p>`:''}</li>`}).join('')+`</ul></section>`}).join('')
    +`<p class="note">카드 실적은 뱅샐 지출 기록과 폰 결제 알림으로 계산해요. 무이자할부, 상품권처럼 카드사·은행이 빼는 결제는 여기서 못 빼요. 정확한 값은 은행 앱의 금리특약 조회로 확인해 주세요.</p></div>`;
   box.innerHTML=h;cardSub(CSUB)}
 // 카드 탭 하위 탭: 쓰는 순서 · 잔여 실적 · 사용처 · 대출 우대 (이 기기에 마지막 탭 기억)
