@@ -896,3 +896,16 @@ $('conn').onclick=()=>{if(connSt==='off'){location.hash='#settings';return}if(co
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)conn(connSt)});
 addEventListener('market',()=>{window.renderHold&&renderHold();try{window.renderMySim&&renderMySim()}catch(e){console.error(e)};window.renderHome&&renderHome()});
 }
+
+// 설정 > 앱 버전: 이 폰 버전(서비스 워커)과 서버의 최신 버전(sw.js) 비교, '새 버전 받기'로 바로 갱신
+const vNum=v=>{const m=String(v||'').match(/v(\d+)/);return m?+m[1]:0};
+function verCheck(){const cur=document.getElementById('ver-cur'),nw=document.getElementById('ver-new'),msg=document.getElementById('ver-msg');if(!cur)return;
+  const sw=navigator.serviceWorker;let C=0,N=0;const show=()=>{if(!C||!N)return;msg.textContent=C>=N?'최신 버전이에요.':`새 버전(v${N})이 있어요. '새 버전 받기'를 눌러 주세요.`;msg.classList.toggle('on',C<N)};
+  if(sw&&sw.controller){const f=e=>{if(e.data&&e.data.ver){C=vNum(e.data.ver);cur.textContent='v'+C;sw.removeEventListener('message',f);show()}};sw.addEventListener('message',f);sw.controller.postMessage('ver');setTimeout(()=>{if(!C)cur.textContent='알 수 없음'},3000)}else cur.textContent='알 수 없음';
+  fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{N=vNum((t.match(/const V='([^']+)'/)||[])[1]);nw.textContent=N?'v'+N:'알 수 없음';show()}).catch(()=>{nw.textContent='못 불러옴'})}
+async function verUpdate(){const b=document.getElementById('ver-up');b.disabled=true;b.textContent='받는 중…';
+  try{const r=await navigator.serviceWorker.getRegistration();if(r)await r.update();
+    const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}
+  location.reload()}
+if(document.getElementById('ver-up'))document.getElementById('ver-up').onclick=verUpdate;
+const _os=window.openSettings;window.openSettings=(...a)=>{const r=_os&&_os(...a);verCheck();return r};
