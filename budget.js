@@ -941,10 +941,10 @@ function render(){
       <p class="lt-eq">${FB?'예산':'예산 합계'} <b>${won(budget)}</b> − 사용한 금액 <b>${won(spent)}</b> = ${FB?'남은 돈':'남은 예산'} <b class="${left<0?'neg':''}">${won(left)}</b></p>
       ${FB?`<p class="uf-h">${tm} 예산 ${sg(FB.free)} = 들어오는 돈 − 고정비</p><ul>${FB.lines.map(l=>`<li><span>${esc(l[0])}</span><b class="${l[1]>0?'up':''}">${l[1]>0?'+':'−'}${krw(Math.abs(l[1]))}</b></li>`).join('')}</ul>
       <p class="note">${FB.recN?`할부·정기결제·고정비는 여기서 이미 빼서 '사용한 금액'에서도 빼요(${FB.recN}건 ${krw(FB.recSp)}).`:''}${FB.sepSp>0?` 세금 ${krw(FB.sepSp)}도 생활비와 따로 봐서 빼요.`:''} 수입·고정비는 시트 '적립 계산'·'고정지출' 탭, 주식모으기는 '주식모으기' 탭 기준.</p>`:''}
-      ${lr.length?`<p class="uf-h">분류별 예산과 ${tm} 쓴 돈</p>${FB?(Math.abs(bsum-FB.free)<1?`<p class="note">예산 ${sg(FB.free)}을 분류마다 그동안 쓴 비중대로 나눴어요. 할부·정기결제는 위에서 이미 뺐으니 표에도 안 넣어요.</p>`:`<p class="note">${FB.free>0?'시트 예산 탭에 나눌 비중이 없어서':'고정비를 빼면 남는 돈이 없어서'} 분류별 예산을 나누지 못했어요. 위 '남은 돈'이 이번 달 기준이에요.</p>`):''}<table class="lt-t"><thead><tr><th>분류</th><th>예산</th><th>쓴 돈</th><th>남은 돈</th></tr></thead><tbody>
+      ${lr.length?`<p class="uf-h">분류별 예산과 ${tm} 쓴 돈</p>${FB?(Math.abs(bsum-FB.free)<1?`<p class="note">예산 ${sg(FB.free)}을 시트 '예산' 탭에 정해 둔 분류별 금액 비중대로 나눴어요. 할부·정기결제는 위에서 이미 뺐으니 표에도 안 넣어요.</p>`:`<p class="note">${FB.free>0?'시트 예산 탭에 나눌 비중이 없어서':'고정비를 빼면 남는 돈이 없어서'} 분류별 예산을 나누지 못했어요. 위 '남은 돈'이 이번 달 기준이에요.</p>`):''}<table class="lt-t"><thead><tr><th>분류</th><th>예산</th><th>쓴 돈</th><th>남은 돈</th></tr></thead><tbody>
       ${lr.map(r=>`<tr><td>${esc(r.c)}</td><td>${r.b?krw(r.b):'–'}</td><td>${krw(r.u)}</td><td class="${r.l<0?'neg':''}">${r.b?sg(r.l):'–'}</td></tr>`).join('')}
       <tr class="sum"><td>합계</td><td>${krw(bsum)}</td><td>${krw(abT)}</td><td class="${bsum-abT<0?'neg':''}">${sg(bsum-abT)}</td></tr></tbody></table>
-      ${how?`<p class="note"><b>${FB?'비중 기준(과거 평균)':'예산 정한 방법'}</b> · ${esc(how)}</p>`:''}
+      ${how?`<p class="note"><b>예산 정한 방법</b> · ${esc(how)}</p>`:''}
       `:''}
     </details>`:'';
   const udOld=$('usedd'),udOpen=udOld?.open,udY=window.scrollY;const ldOpen=$('leftd')?.open;
