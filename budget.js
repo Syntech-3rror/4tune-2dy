@@ -89,8 +89,10 @@ function setNote(x,note){note=String(note||'').trim().slice(0,200);const e={ds:x
   render();window.renderSpendList&&renderSpendList()}
 // 시트 '자동 분류'(가게 키워드 → 분류, 예: 구독)와 '빼는 결제'(법인카드·회사 식대처럼 본인 돈이 아닌 결제)
 let EXC={n:0,amt:0};
-const kwMatch=(toks,v)=>{const n=rcNorm(v),raw=String(v||'').trim();return toks.some(t=>t[0]==='='?raw===t.slice(1).trim():(rcNorm(t).length>=2&&n.includes(rcNorm(t))))};
-const ruleHit=(r,x)=>(!r.memo.length||kwMatch(r.memo,x.memo))&&(!r.pay.length||kwMatch(r.pay,rcPay(x.pay).replace(/ · 알림$/,'')));
+// 키워드 끝에 '@2026-01~'(그 달부터)·'@~2026-11'(그 달까지)·'@2026-01~2026-06'을 붙이면 그 기간 결제에만 맞음
+const kwRange=t0=>{const m=String(t0).match(/^(.*?)\s*@\s*(\d{4}-\d{2})?\s*~\s*(\d{4}-\d{2})?\s*$/);return m&&(m[2]||m[3])?{t:m[1],f:m[2]||'',u:m[3]||''}:{t:t0,f:'',u:''}};
+const kwMatch=(toks,v,ds)=>{const n=rcNorm(v),raw=String(v||'').trim(),ym=ds?String(ds).slice(0,7):'';return toks.some(t0=>{const {t,f,u}=kwRange(t0);if((f||u)&&(!ym||f&&ym<f||u&&ym>u))return false;return t[0]==='='?raw===t.slice(1).trim():(rcNorm(t).length>=2&&n.includes(rcNorm(t)))})};
+const ruleHit=(r,x)=>(!r.memo.length||kwMatch(r.memo,x.memo,x.ds))&&(!r.pay.length||kwMatch(r.pay,rcPay(x.pay).replace(/ · 알림$/,''),x.ds));
 function autoRules(){const t=sheet('자동 분류');if(!t)return [];const k=col(t,/키워드/),f=col(t,/원래/),c=t.head.findIndex((h,i)=>i!==f&&/분류/.test(String(h))),p=col(t,/결제/),sp=v=>String(v||'').split(',').map(x=>x.trim()).filter(Boolean);
   // 선택 열 '원래 분류': 뱅샐 분류가 이 중 하나일 때만 바꿈(예: 쿠팡이 미분류일 때만)
   return t.rows.map(r=>({memo:sp(r[k]),cat:catN(String(r[c]||'').trim()),pay:p>=0?sp(r[p]):[],from:f>=0?sp(r[f]).map(catN):[]})).filter(r=>r.cat&&r.memo.length)}
