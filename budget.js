@@ -728,21 +728,31 @@ function renderCardTab(){const box=$('ctab');if(!box)return;
   const M3=calN(3,-1),kwHit=(k,x)=>/^분류:/.test(k)?x.cat===k.slice(3):/^결제:/.test(k)?rcPay(x.pay).includes(k.slice(3)):(rcNorm(k).length>=2&&rcNorm(x.memo).includes(rcNorm(k)));
   R.forEach(x=>{const rc=cardOf(x.rec),m=x.cond?met(x.cond):null;x.none=!!(rc&&rc.c.none);x.m=x.none?false:m;x.use=(x.none||m===false)&&x.alt?x.alt:x.rec;x.card=cardOf(x.use);x.avg=0});
   if(M3.length)for(const r of all){if(r.date<M3[0].s||r.date>M3[M3.length-1].e)continue;const a=CA.get(r),x=(a&&a.over&&R.find(x=>x.kw.some(k=>/^넘침:/.test(k)&&a.from.name.includes(k.slice(3).trim()))))||R.find(x=>x.kw.length&&x.kw.some(k=>!/^넘침:/.test(k)&&kwHit(k,r)));if(x)x.avg+=r.amt/M3.length}
-  // ① 카드 쓰는 순서: 시트 우선순위대로, 단 실적을 다 채운 카드는 아래로(해지 카드는 맨 아래).
-  // 2달 합산 카드(BLISS = IBK 금리)는 이번 달 쓴 돈이 다음 기간(이번 달+다음 달)에도 들어가므로, 다음 기간까지 채워야 '다 채움'
+  // ① 카드 쓰는 순서: 급한 카드부터 = 남은 실적 ÷ 남은 기간(하루에 써야 할 돈)이 큰 순.
+  // 이번 달 안에 채워야 하는 카드(월 실적)는 이달 말까지, 2달 합산 카드(BLISS = IBK 금리)는 이번 기간을 채웠으면 다음 기간 끝(다음 달 말)까지로 나눔.
+  // 실적 조건 없는 카드(쿠팡 와우처럼 쓸 곳이 정해진 카드) → 아직 없는 카드 → 다 채운 카드(✓) → 해지 카드 순으로 아래
   const done=({c,s})=>!!c.mon&&!c.none&&!c.closing&&!s.need&&!(c.k>1&&s.nneed);
-  const rank=x=>x.c.closing?2:done(x)?1:0;
-  const pr=S.slice().sort((a,b)=>rank(a)-rank(b)||a.c.pri-b.c.pri);
-  const act=pr.filter(x=>!rank(x)&&!x.c.none),top=act.length?Math.max(1,act[0].c.pri):1;
-  const head=act.filter(x=>x.c.pri<=top).map(x=>esc(x.c.name.replace(/\s*\(.*?\)/,''))).join(' · ');
-    let h=`<div data-cg="order"><h2>카드 쓰는 순서</h2><section class="card cd-pri">${head?`<p class="cd-lead">지금은 <b>${head}</b>부터</p>`:''}<ol>`+pr.map(({c,s})=>{
-    let st='';if(c.mon){if(c.k>1){st=s.need?`${s.label} 실적 ${krw(s.need)} 남음 · ${mN(now,0)}/${mEnd(now,0).getDate()}까지`:(s.nneed?`${s.label}은 채웠어요(${mN(now,1)}월 혜택 확정). 그런데 ${mN(now,2)}월 혜택은 ${s.nlabel} 합산이라 ${krw(s.nneed)} 더 써야 해요 · 이번 달에 쓴 돈도 들어가요`:`${s.nlabel}까지 이미 채웠어요 · 이제 다른 카드 먼저`)}
-      else st=s.need?`이번 달 ${krw(s.need)} 남음`:'이번 달 채웠어요 · 이제 다른 카드 먼저'}
+  const nxD=mEnd(now,1).getDate();
+  const urg=({c,s})=>{if(!c.mon||c.none||c.closing)return null;if(s.need)return {need:s.need,days:left,end:mEnd(now,0)};if(c.k>1&&s.nneed)return {need:s.nneed,days:left+nxD,end:mEnd(now,1)};return null};
+  S.forEach(x=>{x.u=urg(x);if(x.u)x.u.day=x.u.need/x.u.days});
+  const rank=x=>x.c.closing?4:done(x)?3:x.c.none?2:x.u?0:1;
+  const pr=S.slice().sort((a,b)=>rank(a)-rank(b)||(rank(a)===0?b.u.day-a.u.day:0)||a.c.pri-b.c.pri);
+  const dayW=v=>{v=Math.round(v);return v>=9950?(v/1e4).toFixed(1).replace(/\.0$/,'')+'만':(Math.round(v/100)*100).toLocaleString('ko-KR')+'원'};
+  const md=d=>`${d.getMonth()+1}/${d.getDate()}`,nmS=c=>esc(c.name.replace(/\s*\(.*?\)/,''));
+  const act=pr.filter(x=>rank(x)===0),fix=pr.filter(x=>rank(x)===1);
+  const head=act.length?nmS(act[0].c):fix.length?nmS(fix[0].c):'';
+  const why=act.map(x=>`${nmS(x.c)} ${md(x.u.end)}까지 ${krw(x.u.need)} · 하루 ${dayW(x.u.day)}`).join('<br>');
+  let no=0;
+    let h=`<div data-cg="order"><h2>카드 쓰는 순서</h2><section class="card cd-pri">${head?`<p class="cd-lead">지금은 <b>${head}</b>부터${why?`<small class="cd-why">${why}</small>`:''}</p>`:''}<ol>`+pr.map(x=>{const {c,s}=x;
+    let st='';if(c.mon){if(c.k>1){st=s.need?`${s.label} 실적 ${krw(s.need)} 남음 · ${mN(now,0)}/${mEnd(now,0).getDate()}까지`:(s.nneed?`${s.label}은 채웠어요(${mN(now,1)}월 혜택 확정). ${mN(now,2)}월 혜택은 ${s.nlabel} 합산이라 ${krw(s.nneed)} 더 써야 해요 · 이번 달에 쓴 돈도 들어가지만 ${mN(now,1)}월 말까지 나눠 채워도 돼요`:`${s.nlabel}까지 이미 채웠어요 · 이제 다른 카드 먼저`)}
+      else st=s.need?`이번 달 ${krw(s.need)} 남음 · 이달 안에 채워야 해요`:'이번 달 채웠어요 · 이제 다른 카드 먼저'}
+    if(x.u)st+=` · 하루 ${dayW(x.u.day)}씩`;
     if(!c.mon&&c.cap>0&&!c.none&&!c.closing)st=s.thisM<c.cap?`이번 달 ${krw(s.thisM)} / ${krw(c.cap)} · ${krw(c.cap-s.thisM)} 더 쓰면 적립 한도`:'이번 달 적립 한도까지 다 썼어요';
     if(c.none)st='';
     const mine=R.filter(x=>c.none?cardOf(x.rec)?.c===c:x.card?.c===c),gs=[...new Set(mine.map(x=>x.g))],av=mine.reduce((a,x)=>a+x.avg,0);
     const plc=gs.length?`<small class="cd-pl">${c.none?'만들면 쓸 곳':'쓸 곳'}: ${esc(gs.join(' · '))}${av>=5e3?` · 최근 3달 월 약 ${krw(av)}`:''}</small>`:'';
-    return `<li class="${done({c,s})?'cd-done':''}"><span class="cd-pn">${done({c,s})?'✓':c.pri<9?c.pri:'–'}</span><div><b>${esc(c.none||c.closing?cardShort(c.name):c.name)}</b>${c.none?'<span class="cd-b mut">아직 없음</span>':''}${c.closing?`<span class="cd-b mut">${c.closing}</span>`:''}<small>${esc(c.when||'')}</small>${c.none?'<small class="cd-st">카드를 만들면 사용 금액이 자동으로 잡혀요. 그 전엔 대안 카드로</small>':''}${plc}${st?`<small class="cd-st${(c.k>1?s.need||s.nneed:s.need)?' on':''}">${st}</small>`:''}</div></li>`}).join('')+`</ol><p class="note">이번 달 실적을 다 채운 카드는 ✓ 표시와 함께 아래로 내려가요. 2달 합산 카드는 다음 기간까지 채워야 내려가요.</p></section></div>`;
+    const r=rank(x),pn=r===3?'✓':r<=1?++no:'–';
+    return `<li class="${done({c,s})?'cd-done':''}"><span class="cd-pn">${pn}</span><div><b>${esc(c.none||c.closing?cardShort(c.name):c.name)}</b>${c.none?'<span class="cd-b mut">아직 없음</span>':''}${c.closing?`<span class="cd-b mut">${c.closing}</span>`:''}${!c.mon&&!c.none&&!c.closing?'<span class="cd-b mut">쓸 곳 정해짐</span>':''}<small>${esc(c.when||'')}</small>${c.none?'<small class="cd-st">카드를 만들면 사용 금액이 자동으로 잡혀요. 그 전엔 대안 카드로</small>':''}${plc}${st?`<small class="cd-st${x.u?' on':''}">${st}</small>`:''}</div></li>`}).join('')+`</ol><p class="note">채워야 할 실적을 남은 기간으로 나눠 하루에 써야 할 돈이 큰 카드부터 보여 줘요. 이번 달 안에 채워야 하는 카드는 이달 말까지, 2달 합산 카드는 이번 기간을 채웠으면 다음 달 말까지로 나눠요. 쿠팡처럼 쓸 곳이 정해진 카드는 그 결제에만 쓰고, 다 채운 카드는 ✓ 표시와 함께 아래로 가요.</p></section></div>`;
   // 대출 우대 계산(②·④에서 씀)
   const loans=[...new Set(LR.map(x=>x.loan))];
   const sal=k=>fixed().filter(f=>/급여/.test(f.name)&&f.kind==='이체').reduce((a,f)=>a+f.amt,0)*k;

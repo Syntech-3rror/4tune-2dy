@@ -313,6 +313,7 @@ input,select{border:0;background:var(--fill);border-radius:12px}
 /* 카드 탭 */
 #ctab h2:first-child{margin-top:4px}
 .cd-pri .cd-lead{margin:0 0 10px;font-size:15px}.cd-pri .cd-lead b{color:var(--q)}
+.cd-pri .cd-why{display:block;font-size:13px;color:var(--mut);margin-top:4px;line-height:1.5}
 .cd-pri ol{list-style:none;margin:0;padding:0}.cd-pri li{display:flex;gap:12px;padding:11px 0;border-top:1px solid var(--line)}.cd-pri li:first-child{border-top:0}
 .cd-pn{flex:none;width:26px;height:26px;border-radius:9px;background:var(--fill);display:grid;place-items:center;font-weight:700;font-size:13px}
 .cd-pri li b{font-size:15px}.cd-pri li small{display:block;font-size:13px;color:var(--mut);margin-top:2px;line-height:1.45}.cd-pri .cd-st.on{color:var(--q);font-weight:600}
