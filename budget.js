@@ -740,6 +740,10 @@ function renderCardTab(){const box=$('ctab');if(!box)return;
   const dayW=v=>{v=Math.round(v);return v>=9950?(v/1e4).toFixed(1).replace(/\.0$/,'')+'만':(Math.round(v/100)*100).toLocaleString('ko-KR')+'원'};
   const md=d=>`${d.getMonth()+1}/${d.getDate()}`,nmS=c=>esc(c.name.replace(/\s*\(.*?\)/,''));
   const act=pr.filter(x=>rank(x)===0),fix=pr.filter(x=>rank(x)===1);
+  // 사용처 화면: 이달 안에 채워야 하는 가장 급한 월 실적 카드(U)가 있으면, 나중에 채워도 되는 카드(2달 합산 카드가 다음 기간만 남았거나 다 채운 카드)로 가던 곳을 채울 때까지 U로 안내
+  const U=act.find(x=>x.c.k===1&&x.u.end.getMonth()===now.getMonth())||null;
+  const flex=x=>!!x&&x!==U&&!!x.c.mon&&!x.c.none&&!x.c.closing&&(!x.u||x.u.end.getMonth()!==now.getMonth());
+  R.forEach(x=>{x.now=U&&flex(x.card)?U:null});
   const head=act.length?nmS(act[0].c):fix.length?nmS(fix[0].c):'';
   const why=act.map(x=>`${nmS(x.c)} ${md(x.u.end)}까지 ${krw(x.u.need)} · 하루 ${dayW(x.u.day)}`).join('<br>');
   let no=0;
@@ -807,10 +811,11 @@ function renderCardTab(){const box=$('ctab');if(!box)return;
   // ③ 사용처별 추천(시트 '사용처 추천'). 조건 칸의 카드가 지난달 실적을 채웠으면 추천, 아니면 '못 채웠으면' 칸
   h+='<div data-cg="place">';if(!R.length)h+='<p class="note">시트에 \'사용처 추천\' 탭이 없어요.</p>';
   if(R.length){const grp=[...new Set(R.map(x=>x.g))];
-    h+=`<h2>사용처별 추천</h2>`+grp.map((g,gi)=>`<details class="card pl"${gi<2?' open':''}><summary>${esc(g)} <small>${R.filter(x=>x.g===g).length}곳</small></summary><ul class="pl-ul">`+R.filter(x=>x.g===g).map(x=>{
+    h+=`<h2>사용처별 추천</h2>${U&&R.some(x=>x.now)?`<p class="note cd-top">이번 달은 <b>${nmS(U.c)}</b> ${krw(U.u.need)}을 먼저 채워요(${md(U.u.end)}까지, 하루 ${dayW(U.u.day)}). ${[...new Set(R.filter(x=>x.now).map(x=>nmS(x.card.c)))].join('·')}로 내던 곳도 채울 때까지 ${nmS(U.c)}로 내고, 다 채우면 원래 카드로 돌아가요.</p>`:''}`+grp.map((g,gi)=>`<details class="card pl"${gi<2?' open':''}><summary>${esc(g)} <small>${R.filter(x=>x.g===g).length}곳</small></summary><ul class="pl-ul">`+R.filter(x=>x.g===g).map(x=>{
       const m=x.m,use=x.use;
       const why=x.none?`<span class="ln-t no">${esc(cardShort(cardOf(x.rec).c.name))} 아직 없음 → 대안</span>`:m===true?`<span class="ln-t ok">${esc(x.cond)} 지난달 실적 ✓</span>`:m===false?`<span class="ln-t no">${esc(x.cond)} 실적 미달 → 대안</span>`:'';
-      return `<li><div class="pl-h"><b>${esc(x.place)}</b>${why}</div><p class="pl-use">${esc(use)}${x.avg>=5e3?` <small>· 최근 3달 월 약 ${krw(x.avg)}</small>`:''}</p>${x.app?`<p class="pl-app">＋ ${esc(x.app)}</p>`:''}${x.why?`<p class="ln-m">${esc(x.why)}</p>`:''}</li>`}).join('')+`</ul></details>`).join('')
+      const nw=x.now?`<span class="ln-t">이달 ${esc(cardShort(U.c.name))} 먼저</span>`:'';
+      return `<li><div class="pl-h"><b>${esc(x.place)}</b>${why}${nw}</div><p class="pl-use">${x.now?`${esc(cardShort(U.c.name))} <small>${krw(U.u.need)} 채울 때까지, 그다음은 ${esc(use)}</small>`:esc(use)}${x.avg>=5e3?` <small>· 최근 3달 월 약 ${krw(x.avg)}</small>`:''}</p>${x.app?`<p class="pl-app">＋ ${esc(x.app)}</p>`:''}${x.why?`<p class="ln-m">${esc(x.why)}</p>`:''}</li>`}).join('')+`</ul></details>`).join('')
      +(placeNote?`<p class="note">${esc(placeNote)}</p>`:'')}
   h+='</div>';
   // ④ 대출별 우대금리 조건
