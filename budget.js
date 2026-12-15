@@ -111,7 +111,9 @@ function spendRows(){if(SR.d===data&&SR.v===rcVer&&SR.rows)return SR.rows;
 // 할부는 결제한 달에 전액(사용자 12/15). 뱅샐은 할부를 매달 회차로 적는데, 회차마다 처음 결제 시각(분까지)이 그대로 찍힘
 // → 같은 가게·같은 금액·같은 시각·같은 결제수단이 달마다 한 번씩 이어지면 할부로 보고, 첫 회차(=결제한 날)에 회차 합을 넣고 나머지 회차는 뺌.
 // 아직 끝나지 않은 할부는 지금까지 나온 회차 합(새 회차가 오면 결제한 달 금액이 늘어남). 통신·구독은 제외. 카드값 추정은 회차 그대로(billRows)
-function instMerge(rows){const g={},ym=x=>x.ds.slice(0,7),mi=s=>{const [y,m]=s.split('-').map(Number);return y*12+m};
+// 할부 탭으로 아직 안 나온 회차까지 미리 넣은 금액(합계 점검에서 더함)
+let INST={extra:0,n:0};
+function instMerge(rows){INST={extra:0,n:0};const g={},ym=x=>x.ds.slice(0,7),mi=s=>{const [y,m]=s.split('-').map(Number);return y*12+m};
   for(const x of rows){if(x.live||!x.time||!(x.amt>=1e4)||/구독|주거\/통신/.test(x.cat))continue;const k=[rcNorm(x.memo),x.amt,x.time,rcPay(x.pay).replace(/\s*\(.*?\)\s*$/,'')].join('|');(g[k]=g[k]||[]).push(x)}
   const drop=new Set(),rep=new Map(),IT=(()=>{const t=sheet('할부');if(!t)return [];const ki=col(t,/가게|키워드/),ai=col(t,/금액/),mi=col(t,/개월/);return t.rows.map(r=>({k:rcNorm(r[ki]),per:num(r[ai]),m:num(r[mi])})).filter(x=>x.k&&x.m>0)})();
   // 시트 '할부' 탭(가게 키워드·회당 금액·개월): 개월을 알면 결제한 달에 회당×개월 전액(첫 회차 하나만 있어도)
@@ -119,6 +121,7 @@ function instMerge(rows){const g={},ym=x=>x.ds.slice(0,7),mi=s=>{const [y,m]=s.s
     if(new Set(M).size!==S.length||M.some((m,i)=>i&&m-M[i-1]!==1))continue;const d0=S[0].date.getDate(),dim=x=>new Date(x.date.getFullYear(),x.date.getMonth()+1,0).getDate();if(S.some(x=>x.date.getDate()!==Math.min(d0,dim(x))))continue; // 회차는 결제한 날짜(일)와 같음(그 달에 없는 날이면 말일)
     const f=S[0],per=f.amt,cur=new Date(),cm=cur.getFullYear()*12+cur.getMonth()+1;
     // 첫 회차는 복사본으로 바꿈(원래 줄은 카드값 추정용 billRows에 회차 그대로 남김). amt0=회당 금액이라 메모·분류 바꾸기 키가 원래 줄과 같음
+    if(T){const ex=per*T.m-S.reduce((a,x)=>a+x.amt,0);if(Math.abs(ex)>=1){INST.extra+=ex;INST.n++}}
     rep.set(f,{...f,amt:T?per*T.m:S.reduce((a,x)=>a+x.amt,0),amt0:f.amt0??per,inst:{n:S.length,per,m:T?T.m:0,last:S[S.length-1].ds,on:T?S.length<T.m:cm-M[M.length-1]<=1}});for(const x of S.slice(1))drop.add(x)}
   return rep.size?rows.filter(x=>!drop.has(x)).map(x=>rep.get(x)||x):rows}
 const billRows=()=>{spendRows();return SR.raw||SR.rows};
@@ -935,7 +938,7 @@ function checks(){const out=[],now=new Date(),t0=new Date(now.getFullYear(),now.
   if(N&&O){const di=N.head.findIndex(h=>/빚|대출/.test(String(h)));if(di>0){const debt=-num(N.last[di]);if(!isNaN(debt)&&debt+1<O.used)add('warn','순자산의 빚이 마통 사용액보다 작아요',`순자산 ${man(debt)} vs 마통 탭 ${man(O.used)}.`)}}
   // 8) 승인 취소: 마이너스 건이 원래 결제와 짝지어 빠졌는지, 합계가 그대로인지
   {const raw=rawSpend(),rs=raw.reduce((a,x)=>a+x.amt,0),ns=all.reduce((a,x)=>a+x.amt,0),first=raw.reduce((a,x)=>!a||x.ds<a?x.ds:a,'');
-   if(Math.abs(rs-EXC.amt+VOID.dupAmt-ns)>=1)add('warn','취소 정리 후 합계가 안 맞아요',`원래 ${krw(rs-EXC.amt)} + 중복 환불 ${krw(VOID.dupAmt)} ≠ 정리 후 ${krw(ns)}. 알려 주세요.`);
+   if(Math.abs(rs-EXC.amt+VOID.dupAmt+INST.extra-ns)>=1)add('warn','취소 정리 후 합계가 안 맞아요',`원래 ${krw(rs-EXC.amt)} + 중복 환불 ${krw(VOID.dupAmt)}${INST.extra?` + 할부 남은 회차 ${krw(INST.extra)}`:''} ≠ 정리 후 ${krw(ns)}. 알려 주세요.`);
    if(VOID.dup)add('info',`같은 환불이 두 번 찍힌 ${VOID.dup}건(${krw(VOID.dupAmt)})은 한 번만 쳤어요`,`페이 줄과 카드 줄에 같은 환불이 같이 들어온 경우예요. 승인 후 취소된 ${VOID.pairs}쌍은 내역에서 뺐어요.`);
    const L=VOID.left.filter(x=>first&&(pd(x.ds)-pd(first))/864e5>45),la=L.reduce((a,x)=>a-x.amt,0);
    if(L.length)add('info',`원래 결제를 못 찾은 취소·환불 ${L.length}건(${krw(la)})`,`${L.slice(0,4).map(x=>`${+x.ds.slice(5,7)}/${+x.ds.slice(8)} ${x.memo||x.cat} −${krw(-x.amt)}`).join(' · ')}${L.length>4?' 외':''}. 합계에선 빼고 있어요. 원래 결제가 다른 카드·다른 이름으로 잡혔을 수 있어요.`);
