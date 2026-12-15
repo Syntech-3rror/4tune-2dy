@@ -811,7 +811,7 @@ function renderCardTab(){const box=$('ctab');if(!box)return;
   // ③ 사용처별 추천(시트 '사용처 추천'). 조건 칸의 카드가 지난달 실적을 채웠으면 추천, 아니면 '못 채웠으면' 칸
   h+='<div data-cg="place">';if(!R.length)h+='<p class="note">시트에 \'사용처 추천\' 탭이 없어요.</p>';
   if(R.length){const grp=[...new Set(R.map(x=>x.g))];
-    h+=`<h2>사용처별 추천</h2>${U&&R.some(x=>x.now)?`<p class="note cd-top">이번 달은 <b>${nmS(U.c)}</b> ${krw(U.u.need)}을 먼저 채워요(${md(U.u.end)}까지, 하루 ${dayW(U.u.day)}). ${[...new Set(R.filter(x=>x.now).map(x=>nmS(x.card.c)))].join('·')}로 내던 곳도 채울 때까지 ${nmS(U.c)}로 내고, 다 채우면 원래 카드로 돌아가요.</p>`:''}`+grp.map((g,gi)=>`<details class="card pl"${gi<2?' open':''}><summary>${esc(g)} <small>${R.filter(x=>x.g===g).length}곳</small></summary><ul class="pl-ul">`+R.filter(x=>x.g===g).map(x=>{
+    h+=`<h2>사용처별 추천</h2>${U&&R.some(x=>x.now)?`<p class="note cd-top">이번 달은 <b>${nmS(U.c)}</b> ${krw(U.u.need)}을 먼저 채워요(${md(U.u.end)}까지, 하루 ${dayW(U.u.day)}). ${[...new Set(R.filter(x=>x.now).map(x=>nmS(x.card.c)))].join('·')}로 내던 곳도 채울 때까지 ${(n=>{const ch=n.charCodeAt(n.length-1)-0xAC00,j=ch>=0&&ch<11172?ch%28:0;return n+(j&&j!==8?'으로':'로')})(nmS(U.c))} 내고, 다 채우면 원래 카드로 돌아가요.</p>`:''}`+grp.map((g,gi)=>`<details class="card pl"${gi<2?' open':''}><summary>${esc(g)} <small>${R.filter(x=>x.g===g).length}곳</small></summary><ul class="pl-ul">`+R.filter(x=>x.g===g).map(x=>{
       const m=x.m,use=x.use;
       const why=x.none?`<span class="ln-t no">${esc(cardShort(cardOf(x.rec).c.name))} 아직 없음 → 대안</span>`:m===true?`<span class="ln-t ok">${esc(x.cond)} 지난달 실적 ✓</span>`:m===false?`<span class="ln-t no">${esc(x.cond)} 실적 미달 → 대안</span>`:'';
       const nw=x.now?`<span class="ln-t">이달 ${esc(cardShort(U.c.name))} 먼저</span>`:'';
