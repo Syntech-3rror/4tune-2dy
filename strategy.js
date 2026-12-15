@@ -620,7 +620,7 @@ function renderBuy(){
    <p class="note">${P.C?`월 적립액 ${manTxt(P.C)}원은 가계부 시트 '적립 계산' 탭에서 자동 계산돼요.`:'이번 달은 적립 가능액이 0원이에요(가계부 시트 \'적립 계산\' 탭). 남는 돈이 생기면 자동으로 늘어나요.'}</p>
    <details><summary class="note">나누는 규칙</summary><ul class="nowl">
     <li>마통을 쓰는 동안: 갚는 순서 1번부터. 그 마통 금리가 ${HURDLE}% 이상이거나 금리가 더 낮은 마통이 따로 있으면 적립액 전부를 갚고, 가장 낮은 금리 마통만 남으면 절반 갚고 절반 투자해요. 추가 매수는 마통을 다 갚을 때까지 쉬어요. 레버리지 ETF는 −50% 이상 빠질 수 있어서, 빚을 내 사는 셈이 되는 걸 줄이려는 거예요.</li><li>성과급·상금 같은 목돈은 마통부터 갚아요. 마통 숫자는 시트 '마통' 탭에서 읽어요.</li>
-    <li>기본(마통 없을 때): 월 적립액 전부를 200·1000일선 신호 종목(QQQ, QLD, TQQQ 중 하나)으로, 매 거래일 월 적립액×12÷252씩 나눠 사요(주식모으기). 종목은 전날 종가로 매일 정해요.</li><li>마통 갚기는 매달 첫 거래일에 한 번, 아래 추가분은 신호가 있는 동안 달마다 한 번 목돈으로 사요.</li>
+    <li>기본(마통 없을 때): 월 적립액 전부를 200·1000일선 신호 종목(QQQ, QLD, TQQQ 중 하나)으로, 매 거래일 월 적립액×12÷252씩 나눠 사요. 종목은 전날 종가로 매일 정해요. 월 적립액은 주식모으기 금액을 이미 뺀 남는 돈이라, 모으기와 겹치지 않고 그 위에 더 사는 몫이에요.</li><li>마통 갚기는 매달 첫 거래일에 한 번, 아래 추가분은 신호가 있는 동안 달마다 한 번 목돈으로 사요.</li>
     <li>QLD 주봉이 120주선 아래면 적립액의 50%, 200주선 아래면 100%를 QLD로 더 사요.</li>
     <li>하락장 5지표가 SPY·QQQ 중 한쪽이라도 3개 이상이면 50%, 4개 이상이면 100%를 신호 종목으로 더 사요.</li>
     <li>추가분은 비상금·마통 여유가 있을 때만. 주 수는 전날 종가와 환율로 계산한 대략값이에요(소수점 매수가 안 되면 내림).</li></ul></details>`;
@@ -643,7 +643,7 @@ function todayPlan(){
   let acts=[];
   if(isDay){
     if(today>=first1)P.R.forEach(x=>acts.push({key:'base-'+x.id,sym:x.sym,man:x.man,why:x.why+' (이번 달 한 번)',loan:x.loan}));
-    const m=P.L.find(x=>x.id==='ma');if(m)acts.push({key:'day-'+today,sym:m.sym,man:m.man*DAYK,why:`200·1000일선 매일 적립 (월 ${manTxt(m.man)}원×12÷252)`,daily:true});
+    const m=P.L.find(x=>x.id==='ma');if(m)acts.push({key:'day-'+today,sym:m.sym,man:m.man*DAYK,why:`200·1000일선 매일 적립 · 주식모으기 말고 더 (월 ${manTxt(m.man)}원×12÷252)`,daily:true});
   }
   P.L.filter(x=>x.id!=='ma').forEach(x=>acts.push({key:x.id==='qw'?'qw':'dip',sym:x.sym,man:x.man,why:x.why+' (신호 있는 동안 이번 달 한 번)'}));
   acts=acts.filter(a=>!done[a.key]).map(a=>Object.assign(a,{sh:a.loan?null:sh(a.sym,a.man),price:q[a.sym]?q[a.sym].price:0}));
