@@ -186,10 +186,13 @@ window.renderSpendList=()=>{const box=$('slist');if(!box||$('tab-spend').hidden)
   if(!data){box.innerHTML='<p class="note">설정(⚙)에서 구글시트를 연결하면 보여요.</p>';return}
   const all=spendRows().slice().sort((a,b)=>b.date-a.date||(b.time||'').localeCompare(a.time||'')||b.row-a.row),months=[...new Set(all.map(x=>x.ds.slice(0,7)))];
   const cats=allCats();
-  $('sl-m').innerHTML=`<option value="">전체 기간</option>`+months.map(m=>`<option value="${m}" ${SL.m===m?'selected':''}>${m.slice(0,4)}년 ${+m.slice(5)}월</option>`).join('');
+  const yrs=[...new Set(months.map(m=>m.slice(0,4)))];
+  $('sl-m').innerHTML=`<option value="">전체 기간</option><option value="1y" ${SL.m==='1y'?'selected':''}>최근 1년</option>`+yrs.map(y=>`<option value="y${y}" ${SL.m==='y'+y?'selected':''}>${y}년 전체</option>`).join('')+months.map(m=>`<option value="${m}" ${SL.m===m?'selected':''}>${m.slice(0,4)}년 ${+m.slice(5)}월</option>`).join('');
   $('sl-c').innerHTML=`<option value="">전체 분류</option>`+cats.map(c=>`<option ${SL.cat===c?'selected':''}>${esc(c)}</option>`).join('');
   const q=SL.q.trim().toLowerCase();
-  const L=all.filter(x=>(!SL.m||x.ds.startsWith(SL.m))&&(!SL.cat||x.cat===SL.cat)&&(!q||(String(x.memo)+' '+x.pay+' '+x.cat+' '+(x.note||'')).toLowerCase().includes(q)));
+  const T1=new Date(),y1=`${T1.getFullYear()-1}-${String(T1.getMonth()+1).padStart(2,'0')}-${String(T1.getDate()).padStart(2,'0')}`; // 최근 1년 = 1년 전 다음 날부터
+  const inM=x=>!SL.m||(SL.m==='1y'?x.ds>y1:SL.m[0]==='y'?x.ds.startsWith(SL.m.slice(1)):x.ds.startsWith(SL.m));
+  const L=all.filter(x=>inM(x)&&(!SL.cat||x.cat===SL.cat)&&(!q||(String(x.memo)+' '+x.pay+' '+x.cat+' '+(x.note||'')).toLowerCase().includes(q)));
   const tot=L.reduce((a,x)=>a+x.amt,0),rc=all.filter(x=>x.recat).length,pend=rcLocal().length;
   const filt=SL.m||SL.cat||q,refund=L.filter(x=>x.amt<0).reduce((a,x)=>a+x.amt,0);
   $('sl-sum').innerHTML=`${filt?'찾은 내역 ':''}<b>${L.length.toLocaleString('ko-KR')}건</b> · 합계 <b>${won(tot)}</b>${refund?` (환불 ${won(-refund)} 뺀 금액)`:''}${rc?` · 분류 바꾼 내역 ${rc}건`:''}${pend?`<small>바꾼 분류 ${pend}건은 아직 이 기기에만 있어요. Apps Script 새 버전이 배포되면 시트에도 저장돼요.</small>`:''}`;
@@ -211,8 +214,13 @@ function rawSpend(){const b=bankRows(),last=b.reduce((a,x)=>x.ds>a?x.ds:a,''),t=
   return b.concat(L)}
 // 결제 시각: 'HH:MM' 글자, 시트가 시간으로 바꾼 0~1 숫자(Apps Script가 화면값으로 보내면 '0.4625' 글자), '…T11:06…' 모두 받음. 없으면 ''
 const hmOf=v=>{if(v==null||v==='')return '';if(typeof v==='string'&&v.trim()!==''&&isFinite(+v)&&+v>=0&&+v<1)v=+v;if(typeof v==='number'){if(v<0||v>=1)return '';const m=Math.min(1439,Math.floor(v*1440+.01));return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}const x=/(?:^|T|\s)(\d{1,2}):(\d{2})/.exec(String(v).replace(/^'/,''));if(!x||+x[1]>=24||+x[2]>=60)return '';let h=+x[1];const sv=String(v);if(h<12&&/오후|PM/i.test(sv))h+=12;else if(h===12&&/오전|AM/i.test(sv))h=0;return String(h).padStart(2,'0')+':'+x[2]};
-function bankRows(){const t=sheet('지출');if(!t)return [];const di=col(t,/날짜/),ci=col(t,/분류/),ai=col(t,/금액/),mi=col(t,/메모/),pi=col(t,/결제/),ti=col(t,/시간|시각/);
-  return t.rows.map((r,i)=>({row:i+2,date:pd(r[di]),ds:String(r[di]).slice(0,10),cat:catN(String(r[ci]||'기타')),amt:num(r[ai]),memo:r[mi]??'',pay:r[pi]??'',time:ti>=0?hmOf(r[ti]):''})).filter(x=>x.date&&!isNaN(x.amt))}
+// 지출 탭(뱅샐 최근 1년) + '지난 지출' 탭(1년 넘은 예전 내역, 갱신 때 지우지 않고 쌓음). 지난 지출은 지출 탭 첫 날보다 앞선 줄만 써서 겹치지 않게 함
+function tabRows(t,base){if(!t)return [];const di=col(t,/날짜/),ci=col(t,/분류/),ai=col(t,/금액/),mi=col(t,/메모/),pi=col(t,/결제/),ti=col(t,/시간|시각/);
+  return t.rows.map((r,i)=>({row:base+i,date:pd(r[di]),ds:String(r[di]).slice(0,10),cat:catN(String(r[ci]||'기타')),amt:num(r[ai]),memo:r[mi]??'',pay:r[pi]??'',time:ti>=0?hmOf(r[ti]):''})).filter(x=>x.date&&!isNaN(x.amt))}
+const BK={};
+function bankRows(){if(BK.d===data&&BK.rows)return BK.rows.map(x=>({...x}));const b=tabRows(sheet('지출'),2),old=tabRows(sheet('지난 지출'),-1e6);
+  const first=b.reduce((a,x)=>!a||x.ds<a?x.ds:a,''),o=first?old.filter(x=>x.ds<first):old,oldLast=o.reduce((a,x)=>x.ds>a?x.ds:a,'');
+  BK.d=data;BK.rows=b.concat(o);BK.gap=oldLast&&first?Math.round((pd(first)-pd(oldLast))/864e5):0;BK.oldLast=oldLast;BK.first=first;return BK.rows.map(x=>({...x}))}
 function budgets(){const t=sheet('예산');if(!t)return [];const ci=col(t,/분류/),ai=col(t,/예산/);return t.rows.map(r=>({cat:catN(String(r[ci])),amt:num(r[ai])})).filter(x=>x.cat&&!isNaN(x.amt))}
 // 고정지출 탭. 선택 열: 기준월(명세서)=금액이 몇 월 청구분인지, 자동 추정='카드:키워드'(지출 탭으로 청구액 추정), 기록 키워드=지출 탭에도 찍히는 고정비(이중 계산 방지), 더하기(원)=지출 탭에 안 찍히는 할부 등
 function fixed(){const t=sheet('고정지출');if(!t)return [];const ni=col(t,/이름/),di=col(t,/일\)?$/),ai=col(t,/금액/),ki=col(t,/구분/),ci=col(t,/계좌/),mi=col(t,/기준월/),ui=col(t,/자동/),wi=col(t,/기록 키워드/),pi=col(t,/더하기/),xi=col(t,/확인 키워드/);
@@ -674,7 +682,7 @@ function anRank(D){const g={};for(const x of D.sp){const k=anNorm(x.memo)||x.cat
 function cardRows(){const t=sheet('카드 실적');if(!t)return [];const n=col(t,/카드/),p=col(t,/결제/),m=col(t,/기준 금액|월 목표/),k=col(t,/합산/),y=col(t,/연 목표/),o=col(t,/혜택|메모/),q=col(t,/우선/),w=col(t,/이럴/),v=col(t,/원\/월/),cp=col(t,/월 한도/),ov=col(t,/넘으면/);
   return t.rows.map(r=>({name:String(r[n]||'').trim(),toks:String(r[p]||'').split(',').map(x=>x.trim()).filter(Boolean),mon:num(r[m])||0,k:Math.max(1,num(r[k])||1),yr:num(r[y])||0,memo:o>=0?String(r[o]||''):'',pri:q>=0?(num(r[q])||9):9,when:w>=0?String(r[w]||''):'',val:v>=0?(num(r[v])||0):0,cap:cp>=0?(num(r[cp])||0):0,over:ov>=0?String(r[ov]||'').trim():''})).filter(x=>x.name&&x.toks.length).map((x,_,A)=>cardOwn(x,A))}
 // 이름에 '아직 없음'이 있는 카드: 기록에 그 카드 결제수단이 처음 나타나면 알아서 연결(다른 카드 줄에 안 걸리는 같은 브랜드 신용카드 이름이 하나뿐일 때)하고 '아직 없음'을 뗌
-function cardOwn(c,A){if(/해지/.test(c.name))return {...c,closing:/해지\s*됨|해지함/.test(c.name)?'해지됨':'해지 예정',mon:0,yr:0,val:0,pri:99};if(!/아직\s*없음/.test(c.name))return c;const XR=exclRules(),pays=[...new Set(rawSpend().filter(x=>!XR.some(r=>ruleHit(r,x))).map(x=>rcPay(x.pay).replace(/ · 알림$/,'').trim()).filter(Boolean))];
+function cardOwn(c,A){if(/해지/.test(c.name))return {...c,closing:/해지\s*됨|해지함/.test(c.name)?'해지됨':'해지 예정',mon:0,yr:0,val:0,pri:99};if(!/아직\s*없음/.test(c.name))return c;const XR=exclRules(),c6=(()=>{const d=new Date();d.setMonth(d.getMonth()-6);return d.toISOString().slice(0,10)})(),pays=[...new Set(rawSpend().filter(x=>x.ds>=c6&&!XR.some(r=>ruleHit(r,x))).map(x=>rcPay(x.pay).replace(/ · 알림$/,'').trim()).filter(Boolean))];
   const brand=c.name.split(/\s/)[0].replace(/카드$/,''),hit=pays.filter(p=>cardHit(c.toks,p));
   const fresh0=brand.length>=2?pays.filter(p=>p.includes(brand)&&!hit.includes(p)&&!/체크|통장|계좌|은행|예금|이체|송금|페이|머니|포인트|대출/.test(p)&&!A.some(o=>o!==c&&cardHit(o.toks,p))):[],fresh=fresh0.length===1?fresh0:[];
   const linked=hit.concat(fresh);if(!linked.length)return {...c,none:true};
@@ -897,6 +905,7 @@ function checks(){const out=[],now=new Date(),t0=new Date(now.getFullYear(),now.
     if(f.stale)add('warn',`${when}: ${+f.asOf.slice(5)}월 금액 그대로예요`,`시트 고정지출 탭 ${krw(f.amt)}. ${f.auto?'뱅샐 기록이 이용 기간 끝까지 없거나 지난 명세서와 많이 달라서 추정하지 않았어요. ':''}이번 명세서 금액과 기준월(${ymOf(f.date)})을 넣어 주세요.`);
     else if(f.src==='추정')add('info',`${when}: 명세서 전이라 추정 ${krw(f.amt)}`,`${md(f.est.from)}~${md(f.est.to)} 카드 기록 합${f.plus?` + ${krw(f.plus)}`:''}. 명세서가 나오면 시트에 금액과 기준월(${ymOf(f.date)})을 넣어 주세요.`);
     else if(f.src==='명세서'&&f.est){const d=f.amt-f.est.amt;if(Math.abs(d)>=Math.max(5e4,f.amt*.1))add('info',`${when}: 명세서와 기록이 ${krw(Math.abs(d))} 달라요`,`명세서 ${krw(f.amt)} vs 기록 합 ${krw(f.est.amt)}(${md(f.est.from)}~${md(f.est.to)}). ${d<0?'선결제·취소·다음 달로 넘어간 결제':'할부·연회비·뱅샐에 빠진 결제'} 때문일 수 있어요.`)}}
+  bankRows();if(BK.gap>3)add('warn',`지난 지출 탭과 지출 탭 사이 ${BK.gap-1}일이 비어요`,`지난 지출은 ${BK.oldLast}까지, 지출 탭은 ${BK.first}부터예요. 뱅샐 갱신 때 지출 탭에서 지운 1년 넘은 줄을 지난 지출 탭 맨 위에 옮겨 주세요.`);
   // 3) 카드별 기록 공백(평소 자주 쓰던 카드가 최근 기록이 없음)
   const L=lastB?pd(lastB):null;if(L)for(const c of cardRows()){const r=bank.filter(x=>cardHit(c.toks,x.pay,x.ds));if(r.length<10)continue;const last=r.reduce((a,x)=>x.ds>a?x.ds:a,'');const gap=Math.round((L-pd(last))/864e5);
     const n60=r.filter(x=>(L-x.date)/864e5<=60).length,ds=[...new Set(r.map(x=>x.ds))].sort();let mg=0;for(let i=1;i<ds.length;i++)mg=Math.max(mg,(pd(ds[i])-pd(ds[i-1]))/864e5);if(gap>=7&&gap>mg*1.5&&n60>=15)add('warn',`${c.name} 기록이 ${+last.slice(5,7)}/${+last.slice(8)} 뒤로 없어요`,`최근 60일 ${n60}건 쓰던 카드인데 ${gap}일째 비어 있어요. 뱅샐에서 이 카드 연결이 끊겼는지 확인해 주세요. 카드 실적·쓴 돈이 적게 나와요.`)}
@@ -1009,7 +1018,7 @@ function render(){
     $('bmonthly').innerHTML=`<div class="leg">${ys.map((y,k)=>`<span><i style="background:var(${cs[k%3]})"></i>${esc(y)}</span>`).join('')}</div><div class="chart" id="mc"></div>${auto?`<p class="note">흐린 막대는 시트에 숫자가 없어 앱이 지출 탭으로 계산한 달이에요(카드값 보정 전): ${M.rows.map((r,i)=>ser.some(s=>s.a[i])?esc(String(r[0])):'').filter(Boolean).join(', ')}. 시트에 숫자를 넣으면 그 숫자로 바뀌어요.</p>`:''}`;
     bars($('mc'),M.rows.map(r=>String(r[0])),ser)}
   else $('bmonthly').innerHTML='';
-  const known=['할부','내역 메모','자동 분류','빼는 결제','사용처 추천','_메모','대출 우대조건','분류 변경','카드 실적','알림 지출','보유 기록','주식모으기','_월별 계획','예산','지출','고정지출','목표','순자산','월별 생활비','보유','마통','금리특약','계좌','적립 계산','연말정산','입출금','휴일'];
+  const known=['할부','내역 메모','자동 분류','빼는 결제','사용처 추천','_메모','대출 우대조건','분류 변경','카드 실적','알림 지출','보유 기록','주식모으기','_월별 계획','예산','지출','고정지출','목표','순자산','월별 생활비','보유','마통','금리특약','계좌','적립 계산','연말정산','입출금','휴일','지난 지출'];
   $('bextra').innerHTML=(data.sheets||[]).filter(s=>!known.includes(s.name)).map(s=>{const v=(s.values||[]).filter(r=>r.some(c=>c!==''));if(!v.length)return '';
     return `<h2>${esc(s.name)}</h2><div class="scroll"><table><thead><tr>${v[0].map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${v.slice(1).map(r=>`<tr>${v[0].map((_,i)=>`<td>${i&&!isNaN(num(r[i]))?num(r[i]).toLocaleString('ko-KR'):esc(r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}).join('');
   window.renderHome&&renderHome();window.renderHold&&renderHold();try{window.renderSell&&renderSell()}catch(e){}
