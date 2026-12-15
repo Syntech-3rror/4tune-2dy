@@ -371,6 +371,7 @@ function strategies(){
   const Q=D.qldw;if(Q){const z=QZ[Q.zone];L.push({id:'qw',name:'QLD 주봉 120·200주선',pos:z[0],cls:z[2],why:`QLD $${Q.close.toFixed(2)}, 120주선 대비 ${g(Q.close,Q.ma120)}, 200주선 대비 ${g(Q.close,Q.ma200)}`})}
   if(D.dips)['SPY','QQQ'].forEach(t=>{if(!D.dips[t])return;const c=dipChecks(t),n=c.filter(x=>x[3]).length;
     L.push({id:t,name:DIPN[t],pos:n>=3?`강한 매수 신호 (${n}/5)`:n>=1?`일부 충족 (${n}/5)`:'신호 없음 (0/5)',cls:n>=3?'--l3':n>=1?'--l2':'--mut',why:c.filter(x=>x[3]).map(x=>x[0]).join(', ')||'충족한 지표 없음'})});
+  const Z=D.qz;if(Z){const q=QZZ[Z.zone]||QZZ.mid;L.push({id:'qz',name:'QQQ 200일선 Z-Score',pos:`${q[0]} (Z ${Z.z.toFixed(2)})`,cls:q[1],why:`QQQ $${Z.price.toFixed(2)}, 200일선 대비 ${g(Z.price,Z.ma)} (10년 평균 ${Z.mean>0?'+':''}${Z.mean}%)`})}
   const M=D.mvrv;if(M){const z=BZ[M.zone]||BZ.mid;L.push({id:'btc',name:'비트코인 MVRV Z-Score',pos:`${z[0]} (Z ${M.z.toFixed(2)})`,cls:z[1],why:`BTC $${Math.round(M.price).toLocaleString('en-US')}, 실현가격 $${Math.round(M.real).toLocaleString('en-US')} 대비 ${((M.price/M.real-1)*100).toFixed(1)}%`})}
   return L;
 }
@@ -394,8 +395,8 @@ window.invGo=(sub,sel)=>{if(sel){SEL=sel;localStorage.setItem('strat.sel',sel)}S
 document.querySelectorAll('#isub a').forEach(a=>a.onclick=e=>{e.preventDefault();setSub(a.dataset.it,true)});
 setSub(SUB);
 function showSel(scroll){
-  ['ma','qw','SPY','QQQ','btc'].forEach(id=>{const p=$('p-'+id);if(p)p.hidden=id!==SEL});
-  if(SEL==='ma')draw();else if(SEL==='qw')drawQW();else if(SEL==='btc')drawBTC();else drawDip(SEL);
+  ['ma','qw','SPY','QQQ','qz','btc'].forEach(id=>{const p=$('p-'+id);if(p)p.hidden=id!==SEL});
+  if(SEL==='ma')draw();else if(SEL==='qw')drawQW();else if(SEL==='btc')drawBTC();else if(SEL==='qz')drawQZ();else drawDip(SEL);
 }
 function drawDip(t){
   const box=$('p-'+t);if(!box||!D.dips||!D.dips[t])return;const X=D.dips[t],c=dipChecks(t),n=c.filter(x=>x[3]).length;
@@ -449,6 +450,74 @@ function drawDip(t){
    hover($(id+'c-'+t),svg,$(id+'t-'+t),W,m,xs,i=>`${S[i][0]}<br><b>${fmt(V[i])}</b>${zs[i]==='B'?' · 기준 충족':''}`)};
   sub('r',3,0,100,30,v=>(+v).toFixed(0));
   const mn=Math.min(X.dd_th*1.3,...S.map(r=>r[4]));sub('x',4,Math.floor(mn/5)*5,0,X.dd_th,v=>(+v).toFixed(0)+'%');
+}
+
+// ── QQQ 200일선 Z-Score (구간 색칠형, MVRV와 같은 모양) ──
+// 이격도 = ln(종가 ÷ 200일선), Z = (오늘 이격도 − 최근 10년 평균) ÷ 최근 10년 표준편차. QLD·TQQQ도 QQQ 값으로 봄
+// 구간(1990~2026 백테스트로 정함 2026-12-15): Z ≤ −2 저평가, Z ≤ −2.5 강한 저평가, Z ≥ 2 과열(매도 신호 아님)
+const QZZ={low2:['강한 저평가','--l3'],low:['저평가','--l2'],mid:['보통','--mut'],hot:['과열','--warn']};
+const QZ_PER={'1년':1,'3년':3,'10년':10,'전체':99};
+function drawQZ(){
+  const Z=D&&D.qz,box=$('p-qz');if(!Z||!box)return;
+  const [T1,T2,TH]=Z.th||[-2,-2.5,2],mi=t=>String(t).replace(/-/g,'−'),zt=v=>mi((+v).toFixed(v%1?1:0)),zf=v=>mi((+v).toFixed(2)),usd=v=>'$'+(+v).toFixed(2),pc=(a,b)=>{const v=(a/b-1)*100;return (v>0?'+':'')+v.toFixed(1)+'%'};
+  const q=QZZ[Z.zone]||QZZ.mid,at=p=>`약 <b>${usd(p)}</b>(${mi(pc(p,Z.price))})`;
+  const warn=`평소(아무 날이나 산 경우) 1년 뒤 오른 비율이 84%(평균 +19%)라, 이 구간이 더 자주 오르는 건 아니에요. 오를 때 더 크게 올랐을 뿐이고, 들어온 뒤 몇 달은 더 내린 적이 많아요.`;
+  const lines=Z.zone==='low2'?[`Z ${zf(Z.z)}로 ${zt(T2)} 이하예요. QQQ가 200일선 아래로 평소(최근 10년)보다 훨씬 많이 내려가 있어요. 1990년 이후 처음 이 구간에 들어가 1년이 지난 8번 중 6번은 올랐어요(평균 +35%).`,warn+` 2000년(닷컴)·2022년처럼 1년 뒤에도 더 내린 적이 있어서 한 번에 사기보다 나눠 사는 구간으로 보세요.`]
+   :Z.zone==='low'?[`Z ${zf(Z.z)}로 ${zt(T1)} 이하라 <b>저평가</b>(많이 내린) 구간이에요. 1990년 이후 처음 들어가 1년이 지난 8번 중 6번은 올랐어요(평균 +24%).`,warn,`강한 저평가(Z ${zt(T2)})는 지금 기준 ${at(Z.p_low2)}부터예요.`]
+   :Z.zone==='hot'?[`Z ${zf(Z.z)}로 ${zt(TH)} 이상이라 200일선보다 평소보다 많이 올라 있어요.`,`과거엔 이 구간에서도 1년 뒤 오른 경우가 많아서(7번 중 6번, 평균 +31%) <b>매도 신호는 아니에요</b>. 몰아서 사지 말자는 정도로 보세요.`]
+   :[`저평가(Z ${zt(T1)})는 지금 기준 ${at(Z.p_low)}, 강한 저평가(Z ${zt(T2)})는 ${at(Z.p_low2)}부터예요.`,`과열(Z ${zt(TH)})은 ${at(Z.p_hot)}부터예요. 날마다 200일선이 움직여서 이 가격도 조금씩 바뀌어요.`];
+  box.innerHTML=`<h2 class="sph">QQQ 200일선 Z-Score</h2><section class="card">
+   <div class="pick"><span>지금</span><b style="background:var(${q[1]})">${q[0]}</b><small>${Z.date} 종가 기준 · Z ${zf(Z.z)} · QQQ ${usd(Z.price)} · 200일선 ${usd(Z.ma)} (${mi(pc(Z.price,Z.ma))})</small></div>
+   <ul class="nowl">${lines.filter(Boolean).map(t=>`<li>${t}</li>`).join('')}</ul>
+   <div class="chips per" id="qzper" role="tablist" aria-label="기간"></div>
+   <h3 class="note">200일선 이격도 Z-Score · ${zt(T1)} 아래 저평가, ${zt(T2)} 아래 강한 저평가, ${zt(TH)} 위 과열</h3>
+   <div class="leg"><span><i class="ln" style="background:var(--warn)"></i>과열</span><span><i class="ln" style="background:var(--ink)"></i>보통</span><span><i class="ln" style="background:var(--l2)"></i>저평가</span><span><i class="ln" style="background:var(--l3)"></i>강한 저평가</span></div>
+   <p class="zbadge" id="qzb"></p>
+   <div class="chart" id="qzc"><svg id="qzs"></svg><div class="tip" id="qzt"></div></div>
+   <h3 class="note">QQQ 가격과 200일선 · 세로축 로그 눈금</h3>
+   <div class="chart" id="qpc"><svg id="qps"></svg><div class="tip" id="qpt"></div></div>
+   <p class="note">QLD·TQQQ는 QQQ를 2배·3배로 따라가서 같은 Z로 봐요. 비트코인 MVRV처럼 '보유자 평균 매수가'를 쓸 수 없는 주식에선, 가격이 200일선에서 평소보다 얼마나 멀리 떨어졌는지로 싸고 비싼 정도를 봐요. 가격이 200일선 아래로 내려간 만큼 주황으로 칠하고, 가격선 색이 그날 구간이에요.</p>
+   <p class="note">계산: 이격도 = 종가 ÷ 200일선(로그). Z = (오늘 이격도 − 최근 10년 평균) ÷ 최근 10년 표준편차. 지금 10년 평균 이격도는 ${Z.mean>0?'+':''}${Z.mean}%, 표준편차는 ${Z.sd}%p예요. QQQ 상장(1999) 전은 나스닥100 지수를 이어 붙였어요. 매일 아침 7시에 갱신해요.</p>
+   <p class="note">기준을 정한 근거(1990~2026, 처음 들어간 날 기준, 1년 지난 것만): Z ${zt(T1)} 아래 8번은 1년 뒤 6번 오름(평균 +24%), ${zt(T2)} 아래 8번도 6번 오름(평균 +35%). 같은 하락장들이 겹쳐 세어진 거라 표본이 적어요. 더 깊은 Z −3 아래는 4번 중 1번만 올라서(평균 −5%) '낮을수록 좋다'도 아니에요. 아무 날이나 산 경우는 1년 뒤 84% 오름(평균 +19%)이에요.</p>
+   <p class="note">근래 바닥(일별 Z): 2018-12 −2.9, 2020-03 −4.2, 2022-06 −4.9, 2025-04 −2.7. 2년 넘은 구간 그래프는 주마다 한 점(그 주 가장 멀리 간 날)이에요. Z ${zt(TH)} 위로 간 7번은 1년 뒤 6번 올라(평균 +31%) 과열은 '팔 때'가 아니에요. 2000년·2008년·2022년엔 저평가에 들어간 뒤 몇 달 더 내렸어요. 과거 패턴일 뿐이에요.</p>
+   <p class="note">저평가·강한 저평가에 들어가는 날 알림이 가요. 한 번 알린 뒤엔 Z가 −1.5 위로 올라와야 다시 알려요.</p>
+   <details><summary class="note">구간이 바뀐 기록</summary><table><tbody>${Z.changes.slice().reverse().map(c=>`<tr><td>${c[0]}</td><td>${(QZZ[c[1]]||QZZ.mid)[0]}</td><td>Z ${zf(c[2])}</td></tr>`).join('')}</tbody></table><p class="note">2년 넘은 기록은 주 단위예요.</p></details></section>`;
+  perChips($('qzper'),QZ_PER,'qz.per','3년',drawQZ);
+  const cut=perCut(Z.series[Z.series.length-1][0],QZ_PER[perGet('qz.per',QZ_PER,'3년')]),S=Z.series.filter(r=>r[0]>=cut);
+  const cI=css('--ink'),c2=css('--l2'),c3=css('--l3'),cW=css('--warn'),cM=css('--mut'),cC=css('--bg');
+  const zn=r=>r[3]<=T2?'L2':r[3]<=T1?'L':r[3]>=TH?'H':'M',zc={H:cW,M:cI,L:c2,L2:c3},zs=S.map(zn),nm={H:'과열',M:'보통',L:'저평가',L2:'강한 저평가'},cv={H:'--warn',M:'--mut',L:'--l2',L2:'--l3'};
+  const lr=S[S.length-1],zl=zs[zs.length-1];
+  {const svg=$('qzs'),W=svg.clientWidth||340,H=Math.max(220,Math.min(300,W*.55)),m={l:36,r:46,t:10,b:24};svg.setAttribute('height',H);
+   const V=S.map(r=>r[3]),lo=Math.min(T2-.8,Math.floor(Math.min(...V))),hi=Math.max(TH+.8,Math.ceil(Math.max(...V)));
+   const fy=v=>H-m.b-(v-lo)/(hi-lo)*(H-m.t-m.b);const ys=[0,T1,T2,TH].concat(niceTicks(lo,hi,4).filter(v=>Number.isInteger(v)&&v&&[T1,T2,TH].every(t=>Math.abs(v-t)>.6)));
+   const fx=axes(svg,W,H,m,S[0][0],lr[0],fy(T2)-fy(T1)<13?ys.filter(v=>v!==T2):ys,fy,zt);const xs=S.map(r=>fx(r[0])),YV=V.map(fy),xe=xs[xs.length-1],bw=W-m.l-m.r;
+   let g=`<rect x="${m.l}" y="${m.t}" width="${bw}" height="${fy(TH)-m.t}" fill="${cW}" fill-opacity=".1"/><rect x="${m.l}" y="${fy(T1)}" width="${bw}" height="${fy(T2)-fy(T1)}" fill="${c2}" fill-opacity=".1"/><rect x="${m.l}" y="${fy(T2)}" width="${bw}" height="${H-m.b-fy(T2)}" fill="${c3}" fill-opacity=".1"/>`;
+   g+=areaBetween(xs,V.map(v=>fy(Math.max(v,TH))),xs.map(()=>fy(TH)),cW,.28)+areaBetween(xs,xs.map(()=>fy(T1)),V.map(v=>fy(Math.max(Math.min(v,T1),T2))),c2,.3)+areaBetween(xs,xs.map(()=>fy(T2)),V.map(v=>fy(Math.min(v,T2))),c3,.3);
+   [[TH,cW,.9],[0,cM,.5],[T1,c2,.9],[T2,c3,.9]].forEach(([t,c,o])=>{g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${fy(t)}" y2="${fy(t)}" stroke="${c}" stroke-dasharray="4 3" stroke-opacity="${o}"/>`});
+   g+=segLine(xs,YV,zs,zc,1.9);
+   const tag=(y,t,c)=>`<text x="${m.l+6}" y="${y}" style="fill:${c};font-size:11.5px;font-weight:800;paint-order:stroke;stroke:${cC};stroke-width:3px;stroke-linejoin:round">${t}</text>`;
+   g+=tag(fy(TH)-5,`과열 (${zt(TH)} 이상)`,cW)+tag(H-m.b-6,`강한 저평가 (${zt(T2)} 이하)`,c3)+(fy(T2)-fy(T1)>=16?tag(fy(T1)+13,`저평가 (${zt(T1)})`,c2):'');
+   zBadge($('qzb'),cv[zl],`지금 ${nm[zl]}`,`Z ${zf(lr[3])} · ${zl==='L2'?zt(T2)+' 아래':zl==='L'?zt(T1)+'~'+zt(T2):zl==='H'?zt(TH)+' 위':'저평가 '+zt(T1)+'까지 '+(lr[3]-T1).toFixed(2)}`);
+   g+=`<circle cx="${xe}" cy="${fy(lr[3])}" r="3.5" fill="${zc[zl]}"/>`+endLbl([[zf(lr[3]),fy(lr[3]),zc[zl],800]],xe,H-m.b);
+   svg.insertAdjacentHTML('beforeend',g);
+   const dot=el(svg,'circle',{r:4,stroke:cC,'stroke-width':1.5,visibility:'hidden'});
+   hover($('qzc'),svg,$('qzt'),W,m,xs,i=>{const r=S[i];dot.setAttribute('cx',xs[i]);dot.setAttribute('cy',YV[i]);dot.setAttribute('fill',zc[zs[i]]);dot.setAttribute('visibility','visible');
+     return `${r[0]}<br>Z <b>${zf(r[3])}</b> · <b style="color:${zc[zs[i]]}">${nm[zs[i]]}</b><br>QQQ <b>${usd(r[1])}</b><br>200일선 <b>${usd(r[2])}</b> (${pc(r[1],r[2])})`});
+   const h0=$('qzc')._hide;$('qzc')._hide=()=>{h0();dot.setAttribute('visibility','hidden')}}
+  // 가격 그래프(로그): 200일선 회색, 가격이 그 아래면 사이를 주황으로, 가격선 색 = 그날 구간
+  {const svg=$('qps'),W=svg.clientWidth||340,H=Math.max(200,Math.min(280,W*.5)),m={l:52,r:46,t:10,b:24};svg.setAttribute('height',H);
+   const vals=S.flatMap(r=>[r[1],r[2]]),lo=Math.min(...vals)*.95,hi=Math.max(...vals)*1.05,Lg=Math.log;
+   const fy=v=>H-m.b-(Lg(v)-Lg(lo))/(Lg(hi)-Lg(lo))*(H-m.t-m.b);
+   const cand=[];for(let e=0;e<=4;e++)[1,1.5,2,3,5,7].forEach(k=>cand.push(k*Math.pow(10,e)));let ys=cand.filter(v=>v>=lo&&v<=hi);if(ys.length<3)ys=niceTicks(lo,hi,4).filter(v=>v>0);while(ys.length>5)ys=ys.filter((v,i)=>i%2===0);
+   const fx=axes(svg,W,H,m,S[0][0],lr[0],ys,fy,v=>'$'+v);const xs=S.map(r=>fx(r[0])),Y1=S.map(r=>fy(r[1])),Y2=S.map(r=>fy(r[2])),xe=xs[xs.length-1];
+   let g=areaBetween(xs,Y2,Y1.map((y,i)=>Math.max(y,Y2[i])),c2,.22);
+   g+=`<path d="${pathOf(xs.map((x,i)=>[x,Y2[i]]))}" fill="none" stroke="${cM}" stroke-width="1.4"/>`+segLine(xs,Y1,zs,zc,2.1);
+   g+=`<circle cx="${xe}" cy="${Y1[Y1.length-1]}" r="3.5" fill="${zc[zl]}"/>`+endLbl([['$'+Math.round(lr[1]),Y1[Y1.length-1],zc[zl],800],['200일',Y2[Y2.length-1],cM]],xe,H-m.b);
+   svg.insertAdjacentHTML('beforeend',g);
+   const dot=el(svg,'circle',{r:4,stroke:cC,'stroke-width':1.5,visibility:'hidden'});
+   hover($('qpc'),svg,$('qpt'),W,m,xs,i=>{const r=S[i];dot.setAttribute('cx',xs[i]);dot.setAttribute('cy',Y1[i]);dot.setAttribute('fill',zc[zs[i]]);dot.setAttribute('visibility','visible');
+     return `${r[0]}<br>QQQ <b>${usd(r[1])}</b><br>200일선 <b>${usd(r[2])}</b> (${mi(pc(r[1],r[2]))})<br>Z ${zf(r[3])} · <b style="color:${zc[zs[i]]}">${nm[zs[i]]}</b>`});
+   const h0=$('qpc')._hide;$('qpc')._hide=()=>{h0();dot.setAttribute('visibility','hidden')}}
 }
 
 // ── 비트코인 MVRV Z-Score (구간 색칠형) ──

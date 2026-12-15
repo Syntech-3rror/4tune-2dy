@@ -192,6 +192,71 @@ def btc_mvrv():
             "max": max(a[3] for a in ser), "series": ser, "changes": hist[-20:]}
 
 
+QZ_TH = (-2.0, -2.5, 2.0)  # 저평가, 강한 저평가, 과열 (QQQ 200일선 Z, 1990~2026 백테스트로 정함 2026-12-15)
+QZ_WIN = 2520  # 평균·표준편차를 구하는 기간: 최근 10년(거래일)
+QZ_REARM = -1.5  # 저평가 알림을 보낸 뒤 Z가 이 위로 올라와야 다음 알림
+
+
+def qqq_z(days, px):
+    """QQQ 200일선 이격도 Z-Score: 이격도 = ln(종가 ÷ 200일선), Z = (오늘 이격도 − 최근 10년 평균) ÷ 최근 10년 표준편차.
+    QQQ 상장 전은 ^NDX를 이어 붙인 값. 1995년부터 담되 최근 400일은 매일, 그 전은 주마다 한 점. 열: [날짜, 종가, 200일선, Z]"""
+    import datetime as _dt
+    import math
+    n, s, out, buf, s1, s2 = len(px), 0.0, [], [], 0.0, 0.0
+    for i in range(n):
+        s += px[i]
+        if i >= 200:
+            s -= px[i - 200]
+        if i < 199:
+            continue
+        m = s / 200
+        dv = math.log(px[i] / m)
+        buf.append(dv)
+        s1 += dv
+        s2 += dv * dv
+        if len(buf) > QZ_WIN:
+            x = buf.pop(0)
+            s1 -= x
+            s2 -= x * x
+        k = len(buf)
+        if k < 500:
+            continue
+        mu = s1 / k
+        sd = max(s2 / k - mu * mu, 1e-12) ** 0.5
+        out.append((days[i], px[i], m, (dv - mu) / sd, mu, sd))
+    s = [a for a in out if a[0] >= "1995-01-01"]
+    cut = s[-400][0]
+    wk = lambda d: _dt.date.fromisoformat(d).isocalendar()[:2]
+    lo, lo2, hot = QZ_TH
+    zn = lambda z: "low2" if z <= lo2 else ("low" if z <= lo else ("hot" if z >= hot else "mid"))
+    # 400일 전까지는 주마다 한 점: 바닥·꼭대기가 빠지지 않게 그 주에서 |Z|가 가장 큰 날
+    pts, wbuf = [], []
+    for a in s:
+        if a[0] >= cut:
+            if wbuf:
+                pts.append(max(wbuf, key=lambda x: abs(x[3])))
+                wbuf = []
+            pts.append(a)
+        else:
+            if wbuf and wk(wbuf[-1][0]) != wk(a[0]):
+                pts.append(max(wbuf, key=lambda x: abs(x[3])))
+                wbuf = []
+            wbuf.append(a)
+    ser = [[a[0], round(a[1], 2), round(a[2], 2), round(a[3], 2)] for a in pts]
+    hist, cur = [], None
+    for a in pts:
+        z = zn(round(a[3], 2))
+        if z != cur:
+            hist.append([a[0], z, round(a[3], 2)])
+            cur = z
+    a = s[-1]
+    cur = zn(round(a[3], 2))
+    at = lambda t: round(a[2] * math.exp(a[4] + t * a[5]), 2)  # 오늘 200일선·평균·표준편차로 Z가 t가 되는 가격(대략)
+    return {"date": a[0], "price": round(a[1], 2), "ma": round(a[2], 2), "z": round(a[3], 2), "zone": cur, "th": list(QZ_TH),
+            "mean": round(math.exp(a[4]) * 100 - 100, 1), "sd": round(a[5] * 100, 1),
+            "p_low": at(lo), "p_low2": at(lo2), "p_hot": at(hot), "series": ser, "changes": hist[-20:]}
+
+
 def zone(r):
     return "Q" if r[1] >= r[2] else ("L2" if r[1] >= r[3] else "L3")
 
@@ -281,6 +346,11 @@ def main(path):
         except Exception:  # noqa: BLE001
             mvrv = None
     try:
+        qz = qqq_z(days, px)
+    except Exception as e:  # noqa: BLE001
+        print(f"QQQ Z 실패: {e}", file=sys.stderr)
+        qz = None
+    try:
         prev = json.load(open(path))["meta"]
     except Exception:  # noqa: BLE001
         prev = {}
@@ -313,6 +383,19 @@ def main(path):
             mvrv["zone"] == "low" or (mvrv["zone"] in ("s1", "s2") and rank.index(mvrv["zone"]) > rank.index(pz))):
         todo = {"s1": " 1차 분할 매도를 검토할 때예요.", "s2": " 2차 분할 매도를 검토할 때예요.", "low": " 지난 사이클에선 바닥 근처였어요."}[mvrv["zone"]]
         alert.append(f"비트코인 MVRV Z가 {bn[pz]} → {bn[mvrv['zone']]}으로 바뀌었어요 ({mvrv['date']} Z {mvrv['z']:.2f}, BTC ${mvrv['price']:,}, 실현가격 ${mvrv['real']:,}).{todo}")
+    # QQQ 200일선 Z: 저평가·강한 저평가로 내려갈 때만 알림(과열은 매도 신호가 아니라서 알림 안 함)
+    # 경계를 오르내려도 한 번 내려간 동안엔 구간마다 한 번만: Z가 QZ_REARM 위로 올라와야 다시 알림
+    qn = {"low": f"저평가(Z {QZ_TH[0]:g} 이하)", "low2": f"강한 저평가(Z {QZ_TH[1]:g} 이하)", "mid": "보통", "hot": f"과열(Z {QZ_TH[2]:g} 이상)"}
+    qr = ["low2", "low", "mid", "hot"]
+    pq, qa = prev.get("qz_zone"), prev.get("qz_alerted")
+    if qz:
+        if qz["z"] > QZ_REARM:
+            qa = None
+        elif pq in qn and qz["zone"] in ("low", "low2") and (qa is None or qr.index(qz["zone"]) < qr.index(qa)):
+            alert.append(f"QQQ 200일선 Z-Score가 {qn[qz['zone']]} 구간에 들어왔어요 ({qz['date']} Z {qz['z']:.2f}, QQQ ${qz['price']:.2f}, 200일선 ${qz['ma']:.2f}). 많이 내린 구간이라 나눠 사기 좋은 때지만, 들어온 뒤 더 내린 적도 많아요(2000·2008·2022년).")
+            qa = qz["zone"]
+        elif qz["zone"] in ("low", "low2") and pq not in qn:
+            qa = qz["zone"]  # 첫 실행: 지금 구간은 알린 것으로
     if alert:
         with open("signal_alert.md", "w") as f:
             f.write("\n\n".join(alert) + "\n\n앱: https://syntech-3rror.github.io/4tune-2dy/#invest\n")
@@ -321,10 +404,12 @@ def main(path):
                  "drag2": DRAG2, "drag3": DRAG3, "last": rows[-1][0],
                  "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                  "signal": signal, "ath": ath, "ath_date": ath_d, "near_ath": near_ath, "qldw_zone": qw["zone"] if qw else prev.get("qldw_zone"),
-                 "btc_zone": mvrv["zone"] if mvrv else prev.get("btc_zone")},
+                 "btc_zone": mvrv["zone"] if mvrv else prev.get("btc_zone"),
+                 "qz_zone": qz["zone"] if qz else prev.get("qz_zone"), "qz_alerted": qa if qz else prev.get("qz_alerted")},
         "qldw": qw,
         "dips": dips,
         "mvrv": mvrv,
+        "qz": qz,
         "quotes": quotes,
         "hist": hist,
         "changes": changes[-40:],
