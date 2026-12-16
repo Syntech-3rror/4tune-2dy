@@ -11,7 +11,7 @@
 4. 권한 허용 뒤 나오는 **웹 앱 URL**(`https://script.google.com/macros/s/…/exec`)을 복사해요.
 
 ```js
-// 가계부 (QQQ 앱 연결) 시트를 4tune-2dy 앱으로 보내는 웹 앱. 시트는 읽기만 해요.
+// 가계부 (QQQ 앱 연결) 시트를 차곡 앱으로 보내는 웹 앱. 시트는 읽기만 해요.
 const KEY = '여기에-긴-비밀-문자열';
 const SHEET_ID = '가계부-시트-ID(주소의 /d/ 와 /edit 사이)';
 
@@ -38,7 +38,7 @@ function test() { Logger.log(doGet({ parameter: { key: KEY } }).getContent().sli
 ```
 
 ## 2. 앱에 연결
-앱 오른쪽 위 **설정(⚙) → 구글시트 연결**에 웹 앱 URL과 KEY를 넣고 **저장하고 연결 확인**. 또는 `https://syntech-3rror.github.io/4tune-2dy/#budget?u=<URL 인코딩한 웹 앱 URL>&k=<KEY>` 링크를 한 번 열면 자동으로 저장돼요(# 뒤는 서버로 전송되지 않음). 둘 다 그 기기 브라우저에만 저장돼요.
+앱 오른쪽 위 **설정(⚙) → 구글시트 연결**에 웹 앱 URL과 KEY를 넣고 **저장하고 연결 확인**. 또는 `https://syntech-3rror.github.io/ch4-9ok/#budget?u=<URL 인코딩한 웹 앱 URL>&k=<KEY>` 링크를 한 번 열면 자동으로 저장돼요(# 뒤는 서버로 전송되지 않음). 둘 다 그 기기 브라우저에만 저장돼요.
 
 ## 앱에서 시트에 쓰기(doPost)
 읽기(doGet)만 있어도 앱은 동작해요. 아래를 붙이면 앱에서 바꾼 분류와 내역 메모가 시트에도 저장돼 다른 기기에서도 보여요. 붙이기 전에는 그 기기에만 저장돼요.

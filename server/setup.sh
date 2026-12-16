@@ -3,7 +3,7 @@
 # 쓰는 법: SHEET_URL=... SHEET_KEY=... bash setup.sh
 set -euo pipefail
 D=~/.config/chagok; mkdir -p "$D" ~/chagok; chmod 700 "$D"
-curl -fsSL https://raw.githubusercontent.com/Syntech-3rror/4tune-2dy/main/server/toss_sync.py -o ~/chagok/toss_sync.py
+curl -fsSL https://raw.githubusercontent.com/Syntech-3rror/ch4-9ok/main/server/toss_sync.py -o ~/chagok/toss_sync.py
 if [ ! -f "$D/toss.env" ]; then
   read -rp "토스 Client Id: " CID; read -rsp "토스 Client Secret(입력이 안 보여요): " CSEC; echo
   umask 077

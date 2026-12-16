@@ -9,7 +9,7 @@ import sys
 import time
 import urllib.request
 
-UA = {"User-Agent": "Mozilla/5.0 (compatible; 4tune-2dy/1.0)"}
+UA = {"User-Agent": "Mozilla/5.0 (compatible; ch4-9ok/1.0)"}
 DRAG2, DRAG3 = 0.0323, 0.0505
 START = "1999-01-01"
 
@@ -398,7 +398,7 @@ def main(path):
             qa = qz["zone"]  # 첫 실행: 지금 구간은 알린 것으로
     if alert:
         with open("signal_alert.md", "w") as f:
-            f.write("\n\n".join(alert) + "\n\n앱: https://syntech-3rror.github.io/4tune-2dy/#invest\n")
+            f.write("\n\n".join(alert) + "\n\n앱: https://syntech-3rror.github.io/ch4-9ok/#invest\n")
     data = {
         "meta": {"qld_real_from": qld_from, "tqqq_real_from": tqqq_from, "qqq_real_from": qqq_from,
                  "drag2": DRAG2, "drag3": DRAG3, "last": rows[-1][0],
