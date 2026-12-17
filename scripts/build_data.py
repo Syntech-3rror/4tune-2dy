@@ -92,7 +92,18 @@ def qld_weekly(daily):
             cur = z
         ser.append([w[i][0], round(c, 3), round(m120, 3), round(m200, 3)])
     d, c, m120, m200 = ser[-1]
-    return {"date": d, "close": c, "ma120": m120, "ma200": m200, "zone": cur, "series": ser[-260:], "changes": hist[-20:]}
+    # 확정 주봉: 마지막 봉의 주가 끝났으면(뉴욕 기준 그 주 금요일 장 마감 뒤) 마지막 봉, 아니면 그 전 주 봉.
+    # 진행 중인 주의 일봉 하나가 120주선 아래로 잠깐 내려가도 '오늘 살 것' 추가분이 뜨지 않게 앱은 이 값으로 판단한다.
+    from zoneinfo import ZoneInfo
+    now = _dt.datetime.now(ZoneInfo("America/New_York"))
+    ld = _dt.date.fromisoformat(d)
+    fri = ld + _dt.timedelta(days=4 - ld.weekday())
+    done = now.date() > fri or (now.date() == fri and now.hour >= 17)
+    cd, cc, c120, c200 = ser[-1] if done else ser[-2]
+    cz = "above" if cc >= c120 else ("between" if cc >= c200 else "below")
+    conf = {"date": cd, "close": cc, "ma120": c120, "ma200": c200, "zone": cz}
+    return {"date": d, "close": c, "ma120": m120, "ma200": m200, "zone": cur, "done": done, "conf": conf,
+            "series": ser[-260:], "changes": hist[-20:]}
 
 
 def rsi_series(c, n=14):

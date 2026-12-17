@@ -684,7 +684,8 @@ function buyPlan(){
     rule=`마통 ${Math.round(O.used).toLocaleString('ko-KR')}만 쓰는 중이라 추가 매수는 쉬어요.`}
   if(inv>0)L.push({id:'ma',sym:S.name,man:inv,why:'200·1000일선 기본 적립'});
   if(!debt.length){
-    const Q=D.qldw;if(Q&&Q.zone!=='above')L.push({id:'qw',sym:'QLD',man:C*(Q.zone==='below'?1:.5),why:Q.zone==='below'?'QLD 주봉 200주선 아래 추가':'QLD 주봉 120주선 아래 추가'});
+    // 추가분은 확정 주봉(끝난 주의 금요일 종가)으로만 판단: 진행 중인 주 일봉이 잠깐 120주선 밑으로 가도 안 띄움
+    const Q=D.qldw,QC=Q&&(Q.conf||Q);if(QC&&QC.zone!=='above')L.push({id:'qw',sym:'QLD',man:C*(QC.zone==='below'?1:.5),why:(QC.zone==='below'?'QLD 주봉 200주선 아래 추가':'QLD 주봉 120주선 아래 추가')+(Q.conf?` (${QC.date} 확정 주봉)`:'')});
     if(D.dips){const n=Math.max(...['SPY','QQQ'].filter(t=>D.dips[t]).map(t=>dipChecks(t).filter(x=>x[3]).length));
       if(n>=3){const k=n>=4?1:.5;L.push({id:'dip',sym:S.name,man:C*k,why:`하락장 지표 ${n}/5 추가`})}}}
   const by={};L.forEach(x=>{by[x.sym]=(by[x.sym]||0)+x.man});
@@ -703,7 +704,7 @@ function renderBuy(){
    <details><summary class="note">나누는 규칙</summary><ul class="nowl">
     <li>마통을 쓰는 동안: 갚는 순서 1번부터. 그 마통 금리가 ${HURDLE}% 이상이거나 금리가 더 낮은 마통이 따로 있으면 적립액 전부를 갚고, 가장 낮은 금리 마통만 남으면 절반 갚고 절반 투자해요. 추가 매수는 마통을 다 갚을 때까지 쉬어요. 레버리지 ETF는 −50% 이상 빠질 수 있어서, 빚을 내 사는 셈이 되는 걸 줄이려는 거예요.</li><li>성과급·상금 같은 목돈은 마통부터 갚아요. 마통 숫자는 시트 '마통' 탭에서 읽어요.</li>
     <li>기본(마통 없을 때): 월 적립액 전부를 200·1000일선 신호 종목(QQQ, QLD, TQQQ 중 하나)으로, 매 거래일 월 적립액×12÷252씩 나눠 사요. 종목은 전날 종가로 매일 정해요. 월 적립액은 주식모으기 금액을 이미 뺀 남는 돈이라, 모으기와 겹치지 않고 그 위에 더 사는 몫이에요.</li><li>마통 갚기는 매달 첫 거래일에 한 번, 아래 추가분은 신호가 있는 동안 달마다 한 번 목돈으로 사요.</li>
-    <li>QLD 주봉이 120주선 아래면 적립액의 50%, 200주선 아래면 100%를 QLD로 더 사요.</li>
+    <li>QLD 주봉이 120주선 아래면 적립액의 50%, 200주선 아래면 100%를 QLD로 더 사요. 주봉은 끝난 주의 금요일 종가로 판단해요(이번 주 중간 값으로는 안 띄워요).</li>
     <li>하락장 5지표가 SPY·QQQ 중 한쪽이라도 3개 이상이면 50%, 4개 이상이면 100%를 신호 종목으로 더 사요.</li>
     <li>추가분은 비상금·마통 여유가 있을 때만. 주 수는 전날 종가와 환율로 계산한 대략값이에요(소수점 매수가 안 되면 내림).</li></ul></details>`;
   if($('bamt'))$('bamt').onchange=()=>{let c={};try{c=JSON.parse(localStorage.getItem('retire')||'{}')}catch(e){}c.save=+$('bamt').value||100;localStorage.setItem('retire',JSON.stringify(c));renderTable();renderBuy();window.renderHome&&renderHome()};
@@ -725,7 +726,7 @@ function todayPlan(){
   let acts=[];
   if(isDay){
     if(today>=first1)P.R.forEach(x=>acts.push({key:'base-'+x.id,sym:x.sym,man:x.man,why:x.why+' (이번 달 한 번)',loan:x.loan}));
-    const m=P.L.find(x=>x.id==='ma');if(m)acts.push({key:'day-'+today,sym:m.sym,man:m.man*DAYK,why:`200·1000일선 매일 적립 · 주식모으기 말고 더 (월 ${manTxt(m.man)}원×12÷252)`,daily:true});
+    const m=P.L.find(x=>x.id==='ma');if(m)acts.push({key:'day-'+today,sym:m.sym,man:m.man*DAYK,why:`오늘 몫 · 매일 적립이라 거래일마다 떠요 · 주식모으기 말고 더 (월 ${manTxt(m.man)}원×12÷252)`,daily:true});
   }
   P.L.filter(x=>x.id!=='ma').forEach(x=>acts.push({key:x.id==='qw'?'qw':'dip',sym:x.sym,man:x.man,why:x.why+' (신호 있는 동안 이번 달 한 번)'}));
   acts=acts.filter(a=>!done[a.key]).map(a=>Object.assign(a,{sh:a.loan?null:sh(a.sym,a.man),price:q[a.sym]?q[a.sym].price:0}));
