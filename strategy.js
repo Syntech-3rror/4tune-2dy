@@ -539,6 +539,9 @@ function zsAll(){return (D.qz?['QQQ']:[]).concat(Object.keys(D.zs||{}))}
 const zsZone=(z,th)=>{const [lo,lo2,hot]=th||[-2,-2.5,2];return z<=lo2?'low2':z<=lo?'low':z>=hot?'hot':'mid'};
 // 오늘 종가가 p가 되면 Z가 t가 되는 가격(오늘 값이 200일선에도 들어가는 것까지 넣은 정확한 값)
 const zsPriceAt=(Z,newDay,t)=>{const tl=Z.tail||[],base=newDay?tl.slice(1):tl.slice(0,-1);if(base.length!==199)return NaN;const s=base.reduce((a,x)=>a+x,0),e=Math.exp(Z.mu+t*Z.sdl);return s*e/(200-e)};
+// 가격이 찍힌 시각(뉴욕)으로 프리·정규장·애프터 구분(웹앱 state는 '오늘' 거래시간 기준이라 전날 애프터를 '마감'으로 줌)
+function zsSess(L){if(!L.time||/업비트/.test(L.state||''))return L.state||'';try{const p=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date(L.time)),m=+p.find(x=>x.type==='hour').value*60+ +p.find(x=>x.type==='minute').value;
+  return m<570?'프리마켓 가격':m<960?(L.state==='장중'?'장중':'정규장 가격'):'애프터마켓 가격'}catch(e){return L.state||''}}
 function zsLive(k){const Z=zsObj(k),L=(window.ZLIVE||{})[zsYsym(k)];if(!Z||!L||!(L.price>0)||!Z.tail||Z.tail.length<200||!(Z.sdl>0))return null;
   const newDay=L.date>Z.date;if(L.date<Z.date)return null;
   const arr=(newDay?Z.tail.slice(1):Z.tail.slice(0,-1)).concat(L.price),ma=arr.reduce((a,x)=>a+x,0)/200,z=(Math.log(L.price/ma)-Z.mu)/Z.sdl;
@@ -579,7 +582,7 @@ function drawZS(){
    ${others.length?`<p class="note">${held?'안 가진 종목':'가계부 시트를 불러오면 가진 종목만 위에 나와요'}</p><div class="chips" id="zssel2" role="tablist" aria-label="다른 종목">${others.map(s=>chip(s,0)).join('')}</div>`:''}
    <section class="card">
    <div class="pick"><span>종가</span><b style="background:var(${q[1]})">${q[0]}</b><small>${Z.date} ${k==='BTC'?'(UTC 일봉, 아침 7시 값)':'종가'} 기준 · Z ${zf(Z.z)} · ${nm} ${usd(Z.price)} · 200일선 ${usd(Z.ma)} (${pc(Z.price,Z.ma)})</small></div>
-   <div class="pick"><span>현재가</span>${Lv?`<b style="background:var(${ql[1]})">${ql[0]}</b><small>${ago} ${Lv.state||''} · Z ${zf(Lv.z)} · ${nm} ${usd(Lv.price)} · 200일선 ${usd(Lv.ma)} (${pc(Lv.price,Lv.ma)})</small>`:`<small>${k==='BTC'?(ZL_BTC?'업비트 시세를 못 받았어요.':'현재가를 받는 중…'):ZL_ERR||(ZL_DONE?'이 종목 현재가를 못 받았어요(다음 1분 뒤 다시 받아요).':'현재가를 받는 중…')}</small>`}</div>
+   <div class="pick"><span>현재가</span>${Lv?`<b style="background:var(${ql[1]})">${ql[0]}</b><small>${ago} ${zsSess(Lv)} · Z ${zf(Lv.z)} · ${nm} ${usd(Lv.price)} · 200일선 ${usd(Lv.ma)} (${pc(Lv.price,Lv.ma)})</small>`:`<small>${k==='BTC'?(ZL_BTC?'업비트 시세를 못 받았어요.':'현재가를 받는 중…'):ZL_ERR||(ZL_DONE?'이 종목 현재가를 못 받았어요(다음 1분 뒤 다시 받아요).':'현재가를 받는 중…')}</small>`}</div>
    <h3 class="note">이 Z가 되는 가격 · 날마다 200일선이 움직여서 조금씩 바뀌어요</h3>
    <div class="scroll"><table class="sig"><thead><tr><th>구간</th><th>종가 기준</th><th>현재가 기준</th></tr></thead><tbody>
     ${row('저평가',T1,'--l2',Z.p_low)}${row('강한 저평가',T2,'--l3',Z.p_low2)}${row('과열',TH,'--warn',Z.p_hot)}</tbody></table></div>
