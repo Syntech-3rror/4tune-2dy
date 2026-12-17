@@ -547,7 +547,9 @@ function zsLive(k){const Z=zsObj(k),L=(window.ZLIVE||{})[zsYsym(k)];if(!Z||!L||!
 // 앱이 화면에 떠 있는 동안 1분마다 다시 받음. 받은 값은 Z 탭 현재가, 보유 평가액(budget.js live)에 같이 씀
 window.ZLIVE=window.ZLIVE||{};let ZL_AT=0,ZL_ERR='',ZL_DONE=false,ZL_BTC=false,ZL_NOQ=false;
 function zsFetchLive(force){if(!D||(!force&&Date.now()-ZL_AT<55e3))return;ZL_AT=Date.now();
-  fetch('https://api.upbit.com/v1/ticker?markets=KRW-BTC,USDT-BTC',{cache:'no-store'}).then(r=>r.json()).then(j=>{(j||[]).forEach(x=>{if(!(x&&x.trade_price>0))return;const t=new Date(x.trade_timestamp);
+  // 업비트는 순간 요청이 몰리면 429를 줌(앱 열 때 보유 평가액용 요청과 겹침) → 실패하면 3초 뒤 한 번 더
+  const up=n=>fetch('https://api.upbit.com/v1/ticker?markets=KRW-BTC,USDT-BTC',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).catch(e=>{if(n)throw e;return new Promise(ok=>setTimeout(ok,3000)).then(()=>up(1))});
+  up(0).then(j=>{(j||[]).forEach(x=>{if(!(x&&x.trade_price>0))return;const t=new Date(x.trade_timestamp);
     if(x.market==='KRW-BTC'){window.UPBIT=window.UPBIT||{};window.UPBIT.BTC=x.trade_price}
     else window.ZLIVE['BTC-USD']={price:x.trade_price,date:t.toISOString().slice(0,10),time:t.toISOString(),state:'실시간(업비트 USDT)'}})}).catch(()=>{}).finally(()=>{ZL_BTC=true;zsRedraw()});
   if(ZL_NOQ)return;
