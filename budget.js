@@ -1,4 +1,4 @@
-// 가계부: 사용자의 비공개 구글시트(Apps Script 웹앱)를 이 기기에서만 읽는다(쓰기 없음). 지출은 뱅크샐러드 내보내기 + 폰 결제 알림('알림 지출' 탭)으로 시트에 채운다.
+// 가계부: 사용자의 비공개 구글시트(Apps Script 웹앱)를 이 기기에서만 읽는다(쓰기 없음). 지출은 뱅크샐러드 내보내기 + 카드 승인 메일(Apps Script가 지메일을 읽어 '알림 지출' 탭에 적음)으로 시트에 채운다.
 // 연결 주소·키·받아 둔 데이터는 이 기기 localStorage에만 있다. 공개 저장소에는 가계부 숫자가 없다.
 {
 const $=id=>document.getElementById(id);
@@ -204,17 +204,17 @@ window.renderSpendList=()=>{const box=$('slist');if(!box||$('tab-spend').hidden)
   let h='',cur='',shown=L.slice(0,SL.n);const W='일월화수목금토';
   const dayTot={};for(const x of L)dayTot[x.ds]=(dayTot[x.ds]||0)+x.amt;
   for(const x of shown){if(x.ds!==cur){if(cur)h+='</ul>';cur=x.ds;h+=`<div class="sl-d"><b>${x.date.getMonth()+1}월 ${x.date.getDate()}일 (${W[x.date.getDay()]})</b><span>${krw(dayTot[cur])}</span></div><ul class="sl-ul">`}
-    h+=`<li data-i="${shown.indexOf(x)}"><span class="n">${esc(x.memo||x.cat)}<small>${x.time?`<span class="sl-tm">${x.time}</span> · `:''}<i class="sl-cat${x.recat?' rcd':''}">${esc(x.cat)}</i>${x.pay?' · '+esc(rcPay(x.pay)):''}${x.live?' · 알림':''}${x.partCut?` · 부분 취소 −${krw(x.partCut)} 반영`:''}${instTag(x)}</small>${x.note?`<small class="sl-note">${esc(x.note)}</small>`:''}</span><b class="${x.amt<0?'up':''}">${won(x.amt)}</b><span class="sl-go">›</span></li>`}
+    h+=`<li data-i="${shown.indexOf(x)}"><span class="n">${esc(x.memo||x.cat)}<small>${x.time?`<span class="sl-tm">${x.time}</span> · `:''}<i class="sl-cat${x.recat?' rcd':''}">${esc(x.cat)}</i>${x.pay?' · '+esc(rcPay(x.pay)):''}${x.live?(x.mail?' · 메일':' · 알림'):''}${x.partCut?` · 부분 취소 −${krw(x.partCut)} 반영`:''}${instTag(x)}</small>${x.note?`<small class="sl-note">${esc(x.note)}</small>`:''}</span><b class="${x.amt<0?'up':''}">${won(x.amt)}</b><span class="sl-go">›</span></li>`}
   if(cur)h+='</ul>';
   box.innerHTML=(EXC.n||VOID.pairs?`<p class="note">${EXC.n?`법인카드·회사 식대 ${EXC.n}건(${krw(EXC.amt)})은 본인 돈이 아니라 뺐어요(시트 '빼는 결제' 탭). `:''}${VOID.pairs?`승인 후 취소된 ${VOID.pairs}쌍도 뺐어요.`:''}</p>`:'')+(h||'<p class="note">맞는 내역이 없어요.</p>')+(L.length>SL.n?`<button class="btn ghost sl-more" id="sl-more">더 보기 (${(L.length-SL.n).toLocaleString('ko-KR')}건 남음)</button>`:'');
   box.querySelectorAll('li[data-i]').forEach(li=>li.onclick=()=>openRecat(shown[+li.dataset.i]));
   if($('sl-more'))$('sl-more').onclick=()=>{SL.n+=300;renderSpendList()}};
 window.openSpend=()=>{if(!loaded){loaded=true;load()}renderSpendList()};
-// 뱅샐(지출 탭) + 폰 알림(알림 지출 탭). 알림은 뱅샐 마지막 날짜 이후 것만, 마지막 날은 같은 금액이 없을 때만 더함
+// 뱅샐(지출 탭) + 카드 승인 메일·폰 알림(알림 지출 탭, 출처 'mail…'이면 '메일'로 표시). 알림은 뱅샐 마지막 날짜 이후 것만, 마지막 날은 같은 금액이 없을 때만 더함
 function rawSpend(){const b=bankRows(),last=b.reduce((a,x)=>x.ds>a?x.ds:a,''),t=sheet('알림 지출');if(!t)return b;
-  const di=col(t,/날짜/),ci=col(t,/분류/),ai=col(t,/금액/),mi=col(t,/메모/),pi=col(t,/결제/),ti=col(t,/시각/);
+  const di=col(t,/날짜/),ci=col(t,/분류/),ai=col(t,/금액/),mi=col(t,/메모/),pi=col(t,/결제/),ti=col(t,/시각/),si=col(t,/출처/);
   const lastAmt=b.filter(x=>x.ds===last).map(x=>x.amt);
-  const L=t.rows.map((r,i)=>({row:1e6+i,date:pd(r[di]),ds:String(r[di]).slice(0,10),cat:catN(String(r[ci]||'미분류')),amt:num(r[ai]),memo:r[mi]??'',pay:(r[pi]?r[pi]+' · ':'')+'알림',live:true,time:ti>=0?hmOf(r[ti]):''}))
+  const L=t.rows.map((r,i)=>({row:1e6+i,date:pd(r[di]),ds:String(r[di]).slice(0,10),cat:catN(String(r[ci]||'미분류')),amt:num(r[ai]),memo:r[mi]??'',pay:(r[pi]?r[pi]+' · ':'')+'알림',live:true,mail:si>=0&&/^mail/i.test(String(r[si]||'')),time:ti>=0?hmOf(r[ti]):''}))
     .filter(x=>x.date&&!isNaN(x.amt)&&x.ds>=last).filter(x=>{if(x.ds>last)return true;const k=lastAmt.indexOf(x.amt);if(k<0)return true;lastAmt.splice(k,1);return false});
   return b.concat(L)}
 // 결제 시각: 'HH:MM' 글자, 시트가 시간으로 바꾼 0~1 숫자(Apps Script가 화면값으로 보내면 '0.4625' 글자), '…T11:06…' 모두 받음. 없으면 ''
