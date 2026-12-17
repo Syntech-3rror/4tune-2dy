@@ -372,6 +372,8 @@ function strategies(){
   if(D.dips)['SPY','QQQ'].forEach(t=>{if(!D.dips[t])return;const c=dipChecks(t),n=c.filter(x=>x[3]).length;
     L.push({id:t,name:DIPN[t],pos:n>=3?`강한 매수 신호 (${n}/5)`:n>=1?`일부 충족 (${n}/5)`:'신호 없음 (0/5)',cls:n>=3?'--l3':n>=1?'--l2':'--mut',why:c.filter(x=>x[3]).map(x=>x[0]).join(', ')||'충족한 지표 없음'})});
   const Z=D.qz;if(Z){const q=QZZ[Z.zone]||QZZ.mid;L.push({id:'qz',name:'QQQ 200일선 Z-Score',pos:`${q[0]} (Z ${Z.z.toFixed(2)})`,cls:q[1],why:`QQQ $${Z.price.toFixed(2)}, 200일선 대비 ${g(Z.price,Z.ma)} (10년 평균 ${Z.mean>0?'+':''}${Z.mean}%)`})}
+  if(D.zs||D.qz){const H=zsHeld(),ks=(H&&H.length?H:zsAll()).filter(k=>zsObj(k)),lo=ks.slice().sort((a,b)=>zsObj(a).z-zsObj(b).z)[0];
+    if(lo){const o=zsObj(lo),q=QZZ[o.zone]||QZZ.mid;L.push({id:'zs',name:'보유 종목 Z-Score',pos:`${lo} ${q[0]} (Z ${o.z.toFixed(2)})`,cls:q[1],why:ks.map(k=>`${k} ${zsObj(k).z.toFixed(2)}`).join(' · ')+(H&&H.length?'':H?' (가진 종목 중 해당 없음, 전체 종목)':' (가계부 시트 불러오기 전이라 전체 종목)')})}}
   const M=D.mvrv;if(M){const z=BZ[M.zone]||BZ.mid;L.push({id:'btc',name:'비트코인 MVRV Z-Score',pos:`${z[0]} (Z ${M.z.toFixed(2)})`,cls:z[1],why:`BTC $${Math.round(M.price).toLocaleString('en-US')}, 실현가격 $${Math.round(M.real).toLocaleString('en-US')} 대비 ${((M.price/M.real-1)*100).toFixed(1)}%`})}
   return L;
 }
@@ -395,8 +397,8 @@ window.invGo=(sub,sel)=>{if(sel){SEL=sel;localStorage.setItem('strat.sel',sel)}S
 document.querySelectorAll('#isub a').forEach(a=>a.onclick=e=>{e.preventDefault();setSub(a.dataset.it,true)});
 setSub(SUB);
 function showSel(scroll){
-  ['ma','qw','SPY','QQQ','qz','btc'].forEach(id=>{const p=$('p-'+id);if(p)p.hidden=id!==SEL});
-  if(SEL==='ma')draw();else if(SEL==='qw')drawQW();else if(SEL==='btc')drawBTC();else if(SEL==='qz')drawQZ();else drawDip(SEL);
+  ['ma','qw','SPY','QQQ','qz','zs','btc'].forEach(id=>{const p=$('p-'+id);if(p)p.hidden=id!==SEL});
+  if(SEL==='ma')draw();else if(SEL==='qw')drawQW();else if(SEL==='btc')drawBTC();else if(SEL==='qz')drawQZ();else if(SEL==='zs')drawZS();else drawDip(SEL);
 }
 function drawDip(t){
   const box=$('p-'+t);if(!box||!D.dips||!D.dips[t])return;const X=D.dips[t],c=dipChecks(t),n=c.filter(x=>x[3]).length;
@@ -484,10 +486,15 @@ function drawQZ(){
    <details><summary class="note">구간이 바뀐 기록</summary><table><tbody>${Z.changes.slice().reverse().map(c=>`<tr><td>${c[0]}</td><td>${(QZZ[c[1]]||QZZ.mid)[0]}</td><td>Z ${zf(c[2])}</td></tr>`).join('')}</tbody></table><p class="note">2년 넘은 기록은 주 단위예요.</p></details></section>`;
   perChips($('qzper'),QZ_PER,'qz.per','3년',drawQZ);
   const cut=perCut(Z.series[Z.series.length-1][0],QZ_PER[perGet('qz.per',QZ_PER,'3년')]),S=Z.series.filter(r=>r[0]>=cut);
+  zCharts(S,T1,T2,TH,'qz','qp','QQQ');
+}
+// Z 그래프 두 개(Z 구간 색칠 + 가격·200일선 로그) 공통: QQQ Z와 보유 종목 Z가 같이 씀. A·B = 요소 id 앞부분, LB = 종목 이름
+function zCharts(S,T1,T2,TH,A,B,LB){
+  const mi=t=>String(t).replace(/-/g,'−'),zt=v=>mi((+v).toFixed(v%1?1:0)),zf=v=>mi((+v).toFixed(2)),usd=v=>'$'+(+v).toFixed(2),pc=(a,b)=>{const v=(a/b-1)*100;return (v>0?'+':'')+v.toFixed(1)+'%'};
   const cI=css('--ink'),c2=css('--l2'),c3=css('--l3'),cW=css('--warn'),cM=css('--mut'),cC=css('--bg');
   const zn=r=>r[3]<=T2?'L2':r[3]<=T1?'L':r[3]>=TH?'H':'M',zc={H:cW,M:cI,L:c2,L2:c3},zs=S.map(zn),nm={H:'과열',M:'보통',L:'저평가',L2:'강한 저평가'},cv={H:'--warn',M:'--mut',L:'--l2',L2:'--l3'};
   const lr=S[S.length-1],zl=zs[zs.length-1];
-  {const svg=$('qzs'),W=svg.clientWidth||340,H=Math.max(220,Math.min(300,W*.55)),m={l:36,r:46,t:10,b:24};svg.setAttribute('height',H);
+  {const svg=$(A+'s'),W=svg.clientWidth||340,H=Math.max(220,Math.min(300,W*.55)),m={l:36,r:46,t:10,b:24};svg.setAttribute('height',H);
    const V=S.map(r=>r[3]),lo=Math.min(T2-.8,Math.floor(Math.min(...V))),hi=Math.max(TH+.8,Math.ceil(Math.max(...V)));
    const fy=v=>H-m.b-(v-lo)/(hi-lo)*(H-m.t-m.b);const ys=[0,T1,T2,TH].concat(niceTicks(lo,hi,4).filter(v=>Number.isInteger(v)&&v&&[T1,T2,TH].every(t=>Math.abs(v-t)>.6)));
    const fx=axes(svg,W,H,m,S[0][0],lr[0],fy(T2)-fy(T1)<13?ys.filter(v=>v!==T2):ys,fy,zt);const xs=S.map(r=>fx(r[0])),YV=V.map(fy),xe=xs[xs.length-1],bw=W-m.l-m.r;
@@ -497,27 +504,100 @@ function drawQZ(){
    g+=segLine(xs,YV,zs,zc,1.9);
    const tag=(y,t,c)=>`<text x="${m.l+6}" y="${y}" style="fill:${c};font-size:11.5px;font-weight:800;paint-order:stroke;stroke:${cC};stroke-width:3px;stroke-linejoin:round">${t}</text>`;
    g+=tag(fy(TH)-5,`과열 (${zt(TH)} 이상)`,cW)+tag(H-m.b-6,`강한 저평가 (${zt(T2)} 이하)`,c3)+(fy(T2)-fy(T1)>=16?tag(fy(T1)+13,`저평가 (${zt(T1)})`,c2):'');
-   zBadge($('qzb'),cv[zl],`지금 ${nm[zl]}`,`Z ${zf(lr[3])} · ${zl==='L2'?zt(T2)+' 아래':zl==='L'?zt(T1)+'~'+zt(T2):zl==='H'?zt(TH)+' 위':'저평가 '+zt(T1)+'까지 '+(lr[3]-T1).toFixed(2)}`);
+   zBadge($(A+'b'),cv[zl],`지금 ${nm[zl]}`,`Z ${zf(lr[3])} · ${zl==='L2'?zt(T2)+' 아래':zl==='L'?zt(T1)+'~'+zt(T2):zl==='H'?zt(TH)+' 위':'저평가 '+zt(T1)+'까지 '+(lr[3]-T1).toFixed(2)}`);
    g+=`<circle cx="${xe}" cy="${fy(lr[3])}" r="3.5" fill="${zc[zl]}"/>`+endLbl([[zf(lr[3]),fy(lr[3]),zc[zl],800]],xe,H-m.b);
    svg.insertAdjacentHTML('beforeend',g);
    const dot=el(svg,'circle',{r:4,stroke:cC,'stroke-width':1.5,visibility:'hidden'});
-   hover($('qzc'),svg,$('qzt'),W,m,xs,i=>{const r=S[i];dot.setAttribute('cx',xs[i]);dot.setAttribute('cy',YV[i]);dot.setAttribute('fill',zc[zs[i]]);dot.setAttribute('visibility','visible');
-     return `${r[0]}<br>Z <b>${zf(r[3])}</b> · <b style="color:${zc[zs[i]]}">${nm[zs[i]]}</b><br>QQQ <b>${usd(r[1])}</b><br>200일선 <b>${usd(r[2])}</b> (${pc(r[1],r[2])})`});
-   const h0=$('qzc')._hide;$('qzc')._hide=()=>{h0();dot.setAttribute('visibility','hidden')}}
+   hover($(A+'c'),svg,$(A+'t'),W,m,xs,i=>{const r=S[i];dot.setAttribute('cx',xs[i]);dot.setAttribute('cy',YV[i]);dot.setAttribute('fill',zc[zs[i]]);dot.setAttribute('visibility','visible');
+     return `${r[0]}<br>Z <b>${zf(r[3])}</b> · <b style="color:${zc[zs[i]]}">${nm[zs[i]]}</b><br>${LB} <b>${usd(r[1])}</b><br>200일선 <b>${usd(r[2])}</b> (${pc(r[1],r[2])})`});
+   const h0=$(A+'c')._hide;$(A+'c')._hide=()=>{h0();dot.setAttribute('visibility','hidden')}}
   // 가격 그래프(로그): 200일선 회색, 가격이 그 아래면 사이를 주황으로, 가격선 색 = 그날 구간
-  {const svg=$('qps'),W=svg.clientWidth||340,H=Math.max(200,Math.min(280,W*.5)),m={l:52,r:46,t:10,b:24};svg.setAttribute('height',H);
+  {const svg=$(B+'s'),W=svg.clientWidth||340,H=Math.max(200,Math.min(280,W*.5)),m={l:52,r:46,t:10,b:24};svg.setAttribute('height',H);
    const vals=S.flatMap(r=>[r[1],r[2]]),lo=Math.min(...vals)*.95,hi=Math.max(...vals)*1.05,Lg=Math.log;
    const fy=v=>H-m.b-(Lg(v)-Lg(lo))/(Lg(hi)-Lg(lo))*(H-m.t-m.b);
    const cand=[];for(let e=0;e<=4;e++)[1,1.5,2,3,5,7].forEach(k=>cand.push(k*Math.pow(10,e)));let ys=cand.filter(v=>v>=lo&&v<=hi);if(ys.length<3)ys=niceTicks(lo,hi,4).filter(v=>v>0);while(ys.length>5)ys=ys.filter((v,i)=>i%2===0);
    const fx=axes(svg,W,H,m,S[0][0],lr[0],ys,fy,v=>'$'+v);const xs=S.map(r=>fx(r[0])),Y1=S.map(r=>fy(r[1])),Y2=S.map(r=>fy(r[2])),xe=xs[xs.length-1];
    let g=areaBetween(xs,Y2,Y1.map((y,i)=>Math.max(y,Y2[i])),c2,.22);
    g+=`<path d="${pathOf(xs.map((x,i)=>[x,Y2[i]]))}" fill="none" stroke="${cM}" stroke-width="1.4"/>`+segLine(xs,Y1,zs,zc,2.1);
-   g+=`<circle cx="${xe}" cy="${Y1[Y1.length-1]}" r="3.5" fill="${zc[zl]}"/>`+endLbl([['$'+Math.round(lr[1]),Y1[Y1.length-1],zc[zl],800],['200일',Y2[Y2.length-1],cM]],xe,H-m.b);
+   g+=`<circle cx="${xe}" cy="${Y1[Y1.length-1]}" r="3.5" fill="${zc[zl]}"/>`+endLbl([[lr[1]>=1e4?'$'+(lr[1]/1e3).toFixed(1)+'k':'$'+Math.round(lr[1]),Y1[Y1.length-1],zc[zl],800],['200일',Y2[Y2.length-1],cM]],xe,H-m.b);
    svg.insertAdjacentHTML('beforeend',g);
    const dot=el(svg,'circle',{r:4,stroke:cC,'stroke-width':1.5,visibility:'hidden'});
-   hover($('qpc'),svg,$('qpt'),W,m,xs,i=>{const r=S[i];dot.setAttribute('cx',xs[i]);dot.setAttribute('cy',Y1[i]);dot.setAttribute('fill',zc[zs[i]]);dot.setAttribute('visibility','visible');
-     return `${r[0]}<br>QQQ <b>${usd(r[1])}</b><br>200일선 <b>${usd(r[2])}</b> (${mi(pc(r[1],r[2]))})<br>Z ${zf(r[3])} · <b style="color:${zc[zs[i]]}">${nm[zs[i]]}</b>`});
-   const h0=$('qpc')._hide;$('qpc')._hide=()=>{h0();dot.setAttribute('visibility','hidden')}}
+   hover($(B+'c'),svg,$(B+'t'),W,m,xs,i=>{const r=S[i];dot.setAttribute('cx',xs[i]);dot.setAttribute('cy',Y1[i]);dot.setAttribute('fill',zc[zs[i]]);dot.setAttribute('visibility','visible');
+     return `${r[0]}<br>${LB} <b>${usd(r[1])}</b><br>200일선 <b>${usd(r[2])}</b> (${mi(pc(r[1],r[2]))})<br>Z ${zf(r[3])} · <b style="color:${zc[zs[i]]}">${nm[zs[i]]}</b>`});
+   const h0=$(B+'c')._hide;$(B+'c')._hide=()=>{h0();dot.setAttribute('visibility','hidden')}}
+}
+
+// ── 보유 종목 200일선 Z-Score: '보유' 탭 종목을 골라 봄(계산·구간은 QQQ Z와 같음) ──
+// data.json zs = 공개 티커별 종가 기준 Z(매일 아침 Actions). 수량·금액은 공개 저장소에 없고, 어느 종목을 가졌는지는 이 기기에서 시트로만 고름
+// 현재가 기준 Z: 오늘(또는 장중) 가격 하나로 200일선만 다시 구하고, 10년 평균·표준편차는 어제 값 그대로 씀
+const ZS_PER={'1년':1,'3년':3,'10년':10,'전체':99};
+const zsObj=k=>k==='QQQ'?D.qz:(D.zs||{})[k];
+const zsYsym=k=>k==='QQQ'?'QQQ':(zsObj(k)||{}).sym||k;
+function zsHeld(){const H=window.holdings&&window.holdings();if(!H)return null;const v={};
+  H.items.forEach(x=>{if(x.sym!=='CASH'&&zsObj(x.sym))v[x.sym]=(v[x.sym]||0)+x.v});return Object.keys(v).sort((a,b)=>v[b]-v[a])}
+function zsAll(){return (D.qz?['QQQ']:[]).concat(Object.keys(D.zs||{}))}
+const zsZone=(z,th)=>{const [lo,lo2,hot]=th||[-2,-2.5,2];return z<=lo2?'low2':z<=lo?'low':z>=hot?'hot':'mid'};
+// 오늘 종가가 p가 되면 Z가 t가 되는 가격(오늘 값이 200일선에도 들어가는 것까지 넣은 정확한 값)
+const zsPriceAt=(Z,newDay,t)=>{const tl=Z.tail||[],base=newDay?tl.slice(1):tl.slice(0,-1);if(base.length!==199)return NaN;const s=base.reduce((a,x)=>a+x,0),e=Math.exp(Z.mu+t*Z.sdl);return s*e/(200-e)};
+function zsLive(k){const Z=zsObj(k),L=(window.ZLIVE||{})[zsYsym(k)];if(!Z||!L||!(L.price>0)||!Z.tail||Z.tail.length<200||!(Z.sdl>0))return null;
+  const newDay=L.date>Z.date;if(L.date<Z.date)return null;
+  const arr=(newDay?Z.tail.slice(1):Z.tail.slice(0,-1)).concat(L.price),ma=arr.reduce((a,x)=>a+x,0)/200,z=(Math.log(L.price/ma)-Z.mu)/Z.sdl;
+  return {price:L.price,ma,z,zone:zsZone(z,Z.th),newDay,state:L.state,time:L.time,at:t=>zsPriceAt(Z,newDay,t)}}
+// 현재가 받기: 비트코인은 업비트 공개 시세(USDT-BTC ≈ 달러, KRW-BTC는 보유 평가액용), 주식은 가계부 시트 웹앱(Apps Script)이 야후에서 대신 받아 줌(브라우저에선 야후를 바로 못 읽음)
+// 앱이 화면에 떠 있는 동안 1분마다 다시 받음. 받은 값은 Z 탭 현재가, 보유 평가액(budget.js live)에 같이 씀
+window.ZLIVE=window.ZLIVE||{};let ZL_AT=0,ZL_ERR='',ZL_DONE=false,ZL_BTC=false,ZL_NOQ=false;
+function zsFetchLive(force){if(!D||(!force&&Date.now()-ZL_AT<55e3))return;ZL_AT=Date.now();
+  fetch('https://api.upbit.com/v1/ticker?markets=KRW-BTC,USDT-BTC',{cache:'no-store'}).then(r=>r.json()).then(j=>{(j||[]).forEach(x=>{if(!(x&&x.trade_price>0))return;const t=new Date(x.trade_timestamp);
+    if(x.market==='KRW-BTC'){window.UPBIT=window.UPBIT||{};window.UPBIT.BTC=x.trade_price}
+    else window.ZLIVE['BTC-USD']={price:x.trade_price,date:t.toISOString().slice(0,10),time:t.toISOString(),state:'실시간(업비트 USDT)'}})}).catch(()=>{}).finally(()=>{ZL_BTC=true;zsRedraw()});
+  if(ZL_NOQ)return;
+  const syms=zsAll().filter(k=>k!=='BTC').map(zsYsym);
+  if(typeof api!=='function'||!localStorage.getItem('budget.url')||!localStorage.getItem('budget.key')){ZL_ERR='가계부 시트 연결이 없어서 주식 현재가를 못 받아요.';ZL_DONE=true;return}
+  api({action:'quote',syms:syms.join(',')}).then(j=>{if(!j||!j.quotes){ZL_NOQ=true;ZL_ERR='가계부 시트 웹앱에 현재가 기능(quote)이 아직 없어요. Apps Script를 새 버전으로 배포하면 나와요.';return}
+    ZL_ERR='';Object.assign(window.ZLIVE,j.quotes)}).catch(e=>{ZL_ERR='현재가를 못 받았어요: '+e.message}).finally(()=>{ZL_DONE=true;zsRedraw()})}
+let ZL_PAINT=0;
+function zsRedraw(){if(!D)return;renderTable();if(SEL==='zs'&&SUB==='strat')drawZS();
+  // 보유 평가액·홈도 새 현재가로(너무 잦지 않게 20초에 한 번)
+  if(Date.now()-ZL_PAINT>20e3){ZL_PAINT=Date.now();try{window.renderHold&&window.renderHold();window.renderHome&&window.renderHome()}catch(e){console.error(e)}}}
+window.zsRedraw=zsRedraw;
+setInterval(()=>{if(document.visibilityState==='visible')zsFetchLive(false)},60e3);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')zsFetchLive(false)});
+function drawZS(){
+  const box=$('p-zs');if(!box||!D)return;const all=zsAll();if(!all.length){box.innerHTML='<h2 class="sph">보유 종목 Z-Score</h2><p class="note">시세 데이터가 아직 없어요.</p>';return}
+  zsFetchLive(false);
+  const held=zsHeld(),hs=held||[],others=all.filter(k=>!hs.includes(k));let k=localStorage.getItem('zs.sym');if(!all.includes(k))k=hs[0]||all[0];
+  const Z=zsObj(k),[T1,T2,TH]=Z.th||[-2,-2.5,2],mi=t=>String(t).replace(/-/g,'−'),zt=v=>mi((+v).toFixed(v%1?1:0)),zf=v=>mi((+v).toFixed(2));
+  const usd=v=>!(v>0)?'-':v>=1000?'$'+Math.round(v).toLocaleString('en-US'):'$'+(+v).toFixed(2),pc=(a,b)=>{const v=(a/b-1)*100;return isFinite(v)?mi((v>0?'+':'')+v.toFixed(1)+'%'):''};
+  const q=QZZ[Z.zone]||QZZ.mid,Lv=zsLive(k),ql=Lv?QZZ[Lv.zone]||QZZ.mid:null,nm=k==='BTC'?'비트코인':k;
+  const chip=(s,h)=>`<button class="chip" role="tab" data-k="${s}" aria-selected="${s===k}">${s==='BTC'?'BTC':s}${h?'':''}</button>`;
+  const ref=Lv?Lv.price:Z.price,row=(lb,t,cv,p0)=>{const p1=Lv?Lv.at(t):NaN;return `<tr><td><span class="tag" style="background:var(${cv})">${lb}</span> Z ${zt(t)}</td><td><b>${usd(p0)}</b><br><small>${pc(p0,Z.price)}</small></td><td>${Lv?`<b>${usd(p1)}</b><br><small>${pc(p1,Lv.price)}</small>`:'<small>-</small>'}</td></tr>`};
+  const short=Z.win<Z.win_full,ago=Lv&&Lv.time?new Date(Lv.time).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+  box.innerHTML=`<h2 class="sph">보유 종목 200일선 Z-Score</h2>
+   <div class="chips" id="zssel" role="tablist" aria-label="종목 고르기">${hs.map(s=>chip(s,1)).join('')}</div>
+   ${others.length?`<p class="note">${held?'안 가진 종목':'가계부 시트를 불러오면 가진 종목만 위에 나와요'}</p><div class="chips" id="zssel2" role="tablist" aria-label="다른 종목">${others.map(s=>chip(s,0)).join('')}</div>`:''}
+   <section class="card">
+   <div class="pick"><span>종가</span><b style="background:var(${q[1]})">${q[0]}</b><small>${Z.date} ${k==='BTC'?'(UTC 일봉, 아침 7시 값)':'종가'} 기준 · Z ${zf(Z.z)} · ${nm} ${usd(Z.price)} · 200일선 ${usd(Z.ma)} (${pc(Z.price,Z.ma)})</small></div>
+   <div class="pick"><span>현재가</span>${Lv?`<b style="background:var(${ql[1]})">${ql[0]}</b><small>${ago} ${Lv.state||''} · Z ${zf(Lv.z)} · ${nm} ${usd(Lv.price)} · 200일선 ${usd(Lv.ma)} (${pc(Lv.price,Lv.ma)})</small>`:`<small>${k==='BTC'?(ZL_BTC?'업비트 시세를 못 받았어요.':'현재가를 받는 중…'):ZL_ERR||(ZL_DONE?'이 종목 현재가를 못 받았어요(다음 1분 뒤 다시 받아요).':'현재가를 받는 중…')}</small>`}</div>
+   <h3 class="note">이 Z가 되는 가격 · 날마다 200일선이 움직여서 조금씩 바뀌어요</h3>
+   <div class="scroll"><table class="sig"><thead><tr><th>구간</th><th>종가 기준</th><th>현재가 기준</th></tr></thead><tbody>
+    ${row('저평가',T1,'--l2',Z.p_low)}${row('강한 저평가',T2,'--l3',Z.p_low2)}${row('과열',TH,'--warn',Z.p_hot)}</tbody></table></div>
+   <p class="note">% 는 그 기준 가격에서 얼마나 더 내리거나 올라야 하는지예요. 현재가 기준은 오늘 가격을 200일선에 넣어 다시 계산한 값이에요(10년 평균·표준편차는 어제 종가까지).</p>
+   ${short?`<p class="note"><b>상장 10년이 안 된 종목이라 10년 대신 약 ${Z.yrs}년(${Z.win}${k==='BTC'?'일':'거래일'})으로 평균·표준편차를 구했어요.</b> 기간이 짧을수록 '평소'가 덜 믿을 만해요.</p>`:''}
+   <div class="chips per" id="zsper" role="tablist" aria-label="기간"></div>
+   <h3 class="note">200일선 이격도 Z-Score · ${zt(T1)} 아래 저평가, ${zt(T2)} 아래 강한 저평가, ${zt(TH)} 위 과열</h3>
+   <div class="leg"><span><i class="ln" style="background:var(--warn)"></i>과열</span><span><i class="ln" style="background:var(--ink)"></i>보통</span><span><i class="ln" style="background:var(--l2)"></i>저평가</span><span><i class="ln" style="background:var(--l3)"></i>강한 저평가</span></div>
+   <p class="zbadge" id="hzb"></p>
+   <div class="chart" id="hzc"><svg id="hzs"></svg><div class="tip" id="hzt"></div></div>
+   <h3 class="note">${nm} 가격과 200일선 · 세로축 로그 눈금</h3>
+   <div class="chart" id="hpc"><svg id="hps"></svg><div class="tip" id="hpt"></div></div>
+   <p class="note">계산은 QQQ Z와 같아요: 이격도 = 종가 ÷ 200일선(로그), Z = (오늘 이격도 − 최근 10년 평균) ÷ 최근 10년 표준편차. ${nm}의 지금 10년 평균 이격도는 ${Z.mean>0?'+':''}${Z.mean}%, 표준편차는 ${Z.sd}%p예요. 그래프는 ${Z.z_from}부터예요.${k==='BTC'?' 비트코인은 주말도 거래해서 10년 = 3,650일로 셌어요. 비트코인 MVRV는 전략의 별도 탭에 있어요.':''}${k==='QQQ'?' QQQ 상장(1999) 전은 나스닥100 지수를 이어 붙였어요.':''}</p>
+   <p class="note">−2·−2.5·2 기준은 QQQ(1990~2026)로 정한 거라 이 종목에 딱 맞는지는 따로 확인하지 않았어요. 종목마다 자기 10년 표준편차로 나눠서 레버리지 ETF·개별 주식도 같은 눈금으로 볼 수 있지만, 레버리지·개별 주식은 저평가에 들어간 뒤 반토막이 더 나기도 해요. 과거 패턴일 뿐이에요.</p>
+   <p class="note">종가는 매일 아침 7시 갱신. 가진 종목은 이 기기에서 가계부 시트 '보유' 탭으로만 골라요(공개 저장소엔 티커만 있고 수량·금액은 없어요). 새로 산 종목이 안 보이면 티커 추가를 요청해 주세요.</p>
+   <details><summary class="note">구간이 바뀐 기록</summary><table><tbody>${Z.changes.slice().reverse().map(c=>`<tr><td>${c[0]}</td><td>${(QZZ[c[1]]||QZZ.mid)[0]}</td><td>Z ${zf(c[2])}</td></tr>`).join('')}</tbody></table><p class="note">2년 넘은 기록은 주 단위예요.</p></details></section>`;
+  box.querySelectorAll('#zssel button,#zssel2 button').forEach(b=>b.onclick=()=>{localStorage.setItem('zs.sym',b.dataset.k);drawZS()});
+  perChips($('zsper'),ZS_PER,'zs.per','3년',drawZS);
+  const cut=perCut(Z.series[Z.series.length-1][0],ZS_PER[perGet('zs.per',ZS_PER,'3년')]),S=Z.series.filter(r=>r[0]>=cut);
+  zCharts(S,T1,T2,TH,'hz','hp',nm);
 }
 
 // ── 비트코인 MVRV Z-Score (구간 색칠형) ──
@@ -658,7 +738,7 @@ $('st').onchange=run;$('amt').oninput=run;$('tax').onchange=run;$('cyc').onchang
 const ro=new ResizeObserver(()=>draw());['c1','c2','c3'].forEach(id=>ro.observe($(id)));
 new MutationObserver(()=>draw()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
-const gotData=j=>{D=j;window.MARKET=j;$('load')&&$('load').remove();$('st').max=j.meta.last.slice(0,7);status();run();renderTable();renderBuy();setSub(SUB);dispatchEvent(new Event('market'))};
+const gotData=j=>{D=j;window.MARKET=j;$('load')&&$('load').remove();$('st').max=j.meta.last.slice(0,7);status();run();renderTable();renderBuy();setSub(SUB);dispatchEvent(new Event('market'));zsFetchLive(false)};
 fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(gotData).catch(e=>{const l=$('load');if(l)l.textContent='데이터를 불러오지 못했어요: '+e.message});
 // 서비스 워커가 캐시로 먼저 열고, 뒤에서 받은 data.json이 바뀌었으면 알려 줌 → 다시 그림
 if(window.BroadcastChannel)new BroadcastChannel('chagok').onmessage=e=>{if(e.data&&e.data.type==='data')fetch('data.json').then(r=>r.json()).then(gotData).catch(()=>{})};

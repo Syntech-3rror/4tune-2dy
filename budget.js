@@ -344,7 +344,7 @@ function lastSnap(){const t=sheet('보유 기록');if(!t)return null;const d=col
   t.rows.forEach(r=>{if(api(r)&&day(r)===last[g(r)])hasApi[g(r)]=1});
   return t.rows.filter(r=>day(r)&&day(r)===last[g(r)]&&(!hasApi[g(r)]||api(r))).map(r=>({date:day(r),name:String(r[s]),sym:symOf(r[s]),acct:String(r[b]??''),cost:num(r[c]),val:num(r[v]),qty:qn>=0?num(r[qn]):NaN,api:api(r)})).filter(x=>!isNaN(x.val))}
 function holdings(){const t=sheet('보유'),S=lastSnap()||[];if(!t&&!S.length)return null;const q=window.MARKET?.quotes||{},fx=q['KRW=X']?.price||0,up=window.UPBIT||{};
-  const live=sym=>{if(COIN.test(sym)){if(up[sym])return up[sym];const c=q[sym+'-USD'];return c&&fx?c.price*fx*COIN_PREM:NaN}const c=q[sym];return c&&fx?c.price*fx:NaN};
+  const zl=window.ZLIVE||{},live=sym=>{if(COIN.test(sym)){if(window.UPBIT?.[sym])return window.UPBIT[sym];const c=q[sym+'-USD'];return c&&fx?c.price*fx*COIN_PREM:NaN}const L=zl[sym],c=L&&L.price>0&&L.time>(q[sym]?.time||'')?L:q[sym];return c&&fx?c.price*fx:NaN}; // 주식은 현재가(Z 탭과 같은 시세 받기)가 있으면 그 값
   const chgOf=sym=>(q[sym]||q[sym+'-USD'])?.chg??null;
   const bases=new Map(),key=(acct,sym)=>brk(acct)+'|'+sym,snapB=new Set(S.map(x=>brk(x.acct)));
   const acctsOf=sym=>{const a=S.filter(x=>x.sym===sym).map(x=>x.acct);if(t){const ni=col(t,/종목/),ai=col(t,/계좌/);t.rows.forEach(r=>{if(r[ni]&&symOf(r[ni])===sym)a.push(r[ai]??'')})}return a};
@@ -973,7 +973,7 @@ function render(){
   try{renderFaq()}catch(e){console.error(e)}
   try{renderTax()}catch(e){console.error(e)}
   try{renderChecks()}catch(e){console.error(e)}
-  try{window.renderDca&&renderDca();window.renderMySim&&renderMySim()}catch(e){console.error(e)}
+  try{window.renderDca&&renderDca();window.renderMySim&&renderMySim();window.zsRedraw&&zsRedraw()}catch(e){console.error(e)}
   const P=period(offset);$('plabel').textContent=P.label;$('pnext').disabled=offset>=0;
   const all=spendRows(),sp=all.filter(x=>x.date>=P.s&&x.date<=P.e).sort((a,b)=>b.date-a.date||b.row-a.row),bs=budgets();
   const FB=freeBudget(P,sp,all,offset),bsE=FB?catBudgets(FB.free,FB.rec,FB.pots):bs,spent=FB?FB.spent:sp.filter(x=>!sepCat(x.cat)).reduce((a,x)=>a+x.amt,0),budget=FB?FB.free:bs.filter(b=>!sepCat(b.cat)).reduce((a,x)=>a+x.amt,0);

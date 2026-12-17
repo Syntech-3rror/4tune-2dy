@@ -197,9 +197,10 @@ QZ_WIN = 2520  # 평균·표준편차를 구하는 기간: 최근 10년(거래�
 QZ_REARM = -1.5  # 저평가 알림을 보낸 뒤 Z가 이 위로 올라와야 다음 알림
 
 
-def qqq_z(days, px):
+def qqq_z(days, px, win=QZ_WIN, start="1995-01-01"):
     """QQQ 200일선 이격도 Z-Score: 이격도 = ln(종가 ÷ 200일선), Z = (오늘 이격도 − 최근 10년 평균) ÷ 최근 10년 표준편차.
-    QQQ 상장 전은 ^NDX를 이어 붙인 값. 1995년부터 담되 최근 400일은 매일, 그 전은 주마다 한 점. 열: [날짜, 종가, 200일선, Z]"""
+    QQQ 상장 전은 ^NDX를 이어 붙인 값. 1995년부터 담되 최근 400일은 매일, 그 전은 주마다 한 점. 열: [날짜, 종가, 200일선, Z]
+    보유 종목 Z(hold_z)도 같은 함수: win = 10년치 거래일 수(코인은 365일×10), start = 담기 시작할 날"""
     import datetime as _dt
     import math
     n, s, out, buf, s1, s2 = len(px), 0.0, [], [], 0.0, 0.0
@@ -214,7 +215,7 @@ def qqq_z(days, px):
         buf.append(dv)
         s1 += dv
         s2 += dv * dv
-        if len(buf) > QZ_WIN:
+        if len(buf) > win:
             x = buf.pop(0)
             s1 -= x
             s2 -= x * x
@@ -224,8 +225,8 @@ def qqq_z(days, px):
         mu = s1 / k
         sd = max(s2 / k - mu * mu, 1e-12) ** 0.5
         out.append((days[i], px[i], m, (dv - mu) / sd, mu, sd))
-    s = [a for a in out if a[0] >= "1995-01-01"]
-    cut = s[-400][0]
+    s = [a for a in out if a[0] >= start]
+    cut = s[-min(400, len(s))][0]
     wk = lambda d: _dt.date.fromisoformat(d).isocalendar()[:2]
     lo, lo2, hot = QZ_TH
     zn = lambda z: "low2" if z <= lo2 else ("low" if z <= lo else ("hot" if z >= hot else "mid"))
@@ -252,9 +253,39 @@ def qqq_z(days, px):
     a = s[-1]
     cur = zn(round(a[3], 2))
     at = lambda t: round(a[2] * math.exp(a[4] + t * a[5]), 2)  # 오늘 200일선·평균·표준편차로 Z가 t가 되는 가격(대략)
+    full = min(len(buf), win)  # 오늘 Z를 구한 기간(거래일). win보다 짧으면 상장 10년이 안 된 종목
     return {"date": a[0], "price": round(a[1], 2), "ma": round(a[2], 2), "z": round(a[3], 2), "zone": cur, "th": list(QZ_TH),
+            "z_from": s[0][0], "win": full, "win_full": win, "yrs": round(full / (win / 10), 1),
+            # 앱이 현재가로 오늘 Z를 다시 구할 때 씀: 최근 200일 종가, 로그 이격도 평균·표준편차(반올림 안 한 값)
+            "tail": [round(v, 4) for v in px[-200:]], "mu": round(a[4], 6), "sdl": round(a[5], 6),
             "mean": round(math.exp(a[4]) * 100 - 100, 1), "sd": round(a[5] * 100, 1),
             "p_low": at(lo), "p_low2": at(lo2), "p_hot": at(hot), "series": ser, "changes": hist[-20:]}
+
+
+# 보유 종목 200일선 Z: 앱이 '보유' 탭 종목 중 여기 있는 것만 골라 보여줌. 공개 저장소라 티커만 적고 수량·금액은 절대 안 넣음
+# 키 = 앱 종목 이름(budget.js symOf), 값 = (야후 티커, 10년치 거래일 수). QQQ는 위 qz(나스닥100 이어 붙인 값)를 그대로 씀
+HOLD_Z = {"VOO": ("VOO", 2520), "SPY": ("SPY", 2520), "NVDA": ("NVDA", 2520), "QLD": ("QLD", 2520),
+          "TQQQ": ("TQQQ", 2520), "SOXL": ("SOXL", 2520), "BTC": ("BTC-USD", 3650)}
+HOLD_Z_START = "2008-01-01"  # 그래프에 담는 시작(파일 크기 때문에). 계산은 상장일부터
+
+
+def hold_z(path):
+    try:
+        old = json.load(open(path)).get("zs") or {}
+    except Exception:  # noqa: BLE001
+        old = {}
+    out = {}
+    for k, (sym, win) in HOLD_Z.items():
+        try:
+            d, _ = fetch(sym)
+            ds = sorted(d)
+            out[k] = qqq_z(ds, [d[x][0] for x in ds], win, HOLD_Z_START)
+            out[k]["sym"] = sym
+        except Exception as e:  # noqa: BLE001  실패하면 지난 값 그대로 둠
+            print(f"{sym} Z 실패: {e}", file=sys.stderr)
+            if k in old:
+                out[k] = old[k]
+    return out
 
 
 def zone(r):
@@ -350,6 +381,7 @@ def main(path):
     except Exception as e:  # noqa: BLE001
         print(f"QQQ Z 실패: {e}", file=sys.stderr)
         qz = None
+    zs = hold_z(path)
     try:
         prev = json.load(open(path))["meta"]
     except Exception:  # noqa: BLE001
@@ -410,6 +442,7 @@ def main(path):
         "dips": dips,
         "mvrv": mvrv,
         "qz": qz,
+        "zs": zs,
         "quotes": quotes,
         "hist": hist,
         "changes": changes[-40:],
