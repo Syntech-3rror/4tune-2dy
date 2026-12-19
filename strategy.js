@@ -264,24 +264,24 @@ function status(){
 const QZ={above:['대기','120주선 위','--mut'],between:['매수 구간','120주선 아래','--l2'],below:['강한 매수 구간','200주선 아래','--l3']};
 window.qldWeekly=()=>D&&D.qldw;
 function drawQW(){
-  const Q=D&&D.qldw,box=$('qw');if(!Q||!box)return;
+  const Q=D&&D.qldw,box=$('qw');if(!Q||!box)return;const qr=pxCur()==='krw'?pxRate(false):0,qm=v=>pxFmt(v,qr);
   const g=(a,b)=>((a/b-1)*100).toFixed(1)+'%',z=QZ[Q.zone];
-  const lines=Q.zone==='above'?[`QLD가 <b>$${Q.ma120.toFixed(2)}</b>(${g(Q.ma120,Q.close)}) 아래로 주봉 마감하면 매수 구간이에요.`,`200주선 <b>$${Q.ma200.toFixed(2)}</b>(${g(Q.ma200,Q.close)}) 아래면 더 강한 매수 구간이에요.`]
-   :Q.zone==='between'?[`120주선 $${Q.ma120.toFixed(2)} 아래(${g(Q.close,Q.ma120)})라 매수 구간이에요.`,`200주선 <b>$${Q.ma200.toFixed(2)}</b>(${g(Q.ma200,Q.close)})까지 내려가면 더 강한 매수 구간이에요.`]
-   :[`200주선 $${Q.ma200.toFixed(2)}보다도 ${g(Q.close,Q.ma200)} 아래예요. 가장 강한 매수 구간이에요.`];
+  const lines=Q.zone==='above'?[`QLD가 <b>${qm(Q.ma120)}</b>(${g(Q.ma120,Q.close)}) 아래로 주봉 마감하면 매수 구간이에요.`,`200주선 <b>${qm(Q.ma200)}</b>(${g(Q.ma200,Q.close)}) 아래면 더 강한 매수 구간이에요.`]
+   :Q.zone==='between'?[`120주선 ${qm(Q.ma120)} 아래(${g(Q.close,Q.ma120)})라 매수 구간이에요.`,`200주선 <b>${qm(Q.ma200)}</b>(${g(Q.ma200,Q.close)})까지 내려가면 더 강한 매수 구간이에요.`]
+   :[`200주선 ${qm(Q.ma200)}보다도 ${g(Q.close,Q.ma200)} 아래예요. 가장 강한 매수 구간이에요.`];
   const nm={above:'대기',between:'매수',below:'강한 매수'};
   zsFetchLive(false);const QL=(window.ZLIVE||{}).QLD,Lp=QL&&QL.price>0&&QL.date>=Q.date?QL:null,lz=Lp?(Lp.price<Q.ma200?'below':Lp.price<Q.ma120?'between':'above'):Q.zone,lzz=QZ[lz];
   box.innerHTML=`${pxHero({nm:'QLD',L:Lp?{price:Lp.price,when:pxWhen(Lp)}:null,wait:ZL_ERR||(ZL_DONE?'현재가를 못 받았어요(1분 뒤 다시 받아요).':'현재가를 받는 중…'),
      close:Q.close,cd:Q.date.slice(5).replace('-','/')+' 주봉',tag:[lzz[0]+(Lp?' (잠정)':''),lzz[2]],zl:`120주선 대비 ${pxPc(Lp?Lp.price:Q.close,Q.ma120)}`,
      refs:[[Q.ma200,'200주선','--l3'],[Q.ma120,'120주선','--l2']],
-     foot:`주봉 종가 기준(${Q.date}, 이번 주는 금요일 종가로 확정) · ${z[0]} · 120주선 $${Q.ma120.toFixed(2)} · 200주선 $${Q.ma200.toFixed(2)}${Lp?' · 아래 설명은 주봉 종가 기준이에요':''}`})}
+     foot:`주봉 종가 기준(${Q.date}, 이번 주는 금요일 종가로 확정) · ${z[0]} · 120주선 ${qm(Q.ma120)} · 200주선 ${qm(Q.ma200)}${Lp?' · 아래 설명은 주봉 종가 기준이에요':''}`})}
    <ul class="nowl">${lines.map(t=>`<li>${t}</li>`).join('')}</ul>
    <div class="chips per" id="qwper" role="tablist" aria-label="기간"></div>
    <div class="leg"><span><i class="ln" style="background:var(--ink)"></i>대기</span><span><i class="ln" style="background:var(--l2)"></i>매수 구간</span><span><i class="ln" style="background:var(--l3)"></i>강한 매수 구간</span></div>
    <p class="zbadge" id="qwzb"></p>
    <div class="chart" id="qwc"><svg id="qws"></svg><div class="tip" id="qwt"></div></div>
    <p class="note">${pxCur()==='krw'?'가격은 지금 환율로 바꾼 원화예요. ':''}120주선과 200주선 사이 주황 띠는 매수 구간, 200주선 아래 보라는 강한 매수 구간이에요. 가격선 색이 그 주 구간. 세로축은 로그 눈금.</p>
-   <details><summary class="note">구간이 바뀐 기록</summary><table><tbody>${Q.changes.slice().reverse().map(c=>`<tr><td>${c[0]}</td><td>${nm[c[1]]}</td><td>$${(+c[2]).toFixed(2)}</td></tr>`).join('')}</tbody></table></details>`;
+   <details><summary class="note">구간이 바뀐 기록</summary><table><tbody>${Q.changes.slice().reverse().map(c=>`<tr><td>${c[0]}</td><td>${nm[c[1]]}</td><td>${qm((+c[2]))}</td></tr>`).join('')}</tbody></table></details>`;
   perChips($('qwper'),QW_PER,'qw.per','3년',drawQW);pxBind(box,drawQW);
   // 구간 색칠형: 120~200주선 사이 주황 띠(매수), 200주선 아래 보라(강한 매수), 가격선 색 = 그 주 구간
   const K=pxK(false),svg=$('qws'),W=svg.clientWidth||340,H=Math.max(240,Math.min(360,W*.6)),m={l:44,r:46,t:10,b:24};svg.setAttribute('height',H);
@@ -465,7 +465,7 @@ const QZZ={low2:['강한 저평가','--l3'],low:['저평가','--l2'],mid:['보�
 const QZ_PER={'1년':1,'3년':3,'10년':10,'전체':99};
 function drawQZ(){
   const Z=D&&D.qz,box=$('p-qz');if(!Z||!box)return;zsFetchLive(false);
-  const [T1,T2,TH]=Z.th||[-2,-2.5,2],mi=t=>String(t).replace(/-/g,'−'),zt=v=>mi((+v).toFixed(v%1?1:0)),zf=v=>mi((+v).toFixed(2)),usd=v=>'$'+(+v).toFixed(2),pc=(a,b)=>{const v=(a/b-1)*100;return (v>0?'+':'')+v.toFixed(1)+'%'};
+  const [T1,T2,TH]=Z.th||[-2,-2.5,2],mi=t=>String(t).replace(/-/g,'−'),zt=v=>mi((+v).toFixed(v%1?1:0)),zf=v=>mi((+v).toFixed(2)),usd=v=>pxFmt(v,pxCur()==='krw'?pxRate(false):0),pc=(a,b)=>{const v=(a/b-1)*100;return (v>0?'+':'')+v.toFixed(1)+'%'};
   const q=QZZ[Z.zone]||QZZ.mid,at=p=>`약 <b>${usd(p)}</b>(${mi(pc(p,Z.price))})`;
   const warn=`평소(아무 날이나 산 경우) 1년 뒤 오른 비율이 84%(평균 +19%)라, 이 구간이 더 자주 오르는 건 아니에요. 오를 때 더 크게 올랐을 뿐이고, 들어온 뒤 몇 달은 더 내린 적이 많아요.`;
   const lines=Z.zone==='low2'?[`Z ${zf(Z.z)}로 ${zt(T2)} 이하예요. QQQ가 200일선 아래로 평소(최근 10년)보다 훨씬 많이 내려가 있어요. 1990년 이후 처음 이 구간에 들어가 1년이 지난 8번 중 6번은 올랐어요(평균 +35%).`,warn+` 2000년(닷컴)·2022년처럼 1년 뒤에도 더 내린 적이 있어서 한 번에 사기보다 나눠 사는 구간으로 보세요.`]
@@ -497,7 +497,7 @@ function drawQZ(){
 }
 // Z 그래프 두 개(Z 구간 색칠 + 가격·200일선 로그) 공통: QQQ Z와 보유 종목 Z가 같이 씀. A·B = 요소 id 앞부분, LB = 종목 이름
 function zCharts(S,T1,T2,TH,A,B,LB){
-  const mi=t=>String(t).replace(/-/g,'−'),zt=v=>mi((+v).toFixed(v%1?1:0)),zf=v=>mi((+v).toFixed(2)),usd=v=>'$'+(+v).toFixed(2),pc=(a,b)=>{const v=(a/b-1)*100;return (v>0?'+':'')+v.toFixed(1)+'%'};
+  const mi=t=>String(t).replace(/-/g,'−'),zt=v=>mi((+v).toFixed(v%1?1:0)),zf=v=>mi((+v).toFixed(2)),usd=v=>pxFmt(v,pxCur()==='krw'?pxRate(LB==='비트코인'):0),pc=(a,b)=>{const v=(a/b-1)*100;return (v>0?'+':'')+v.toFixed(1)+'%'};
   const cI=css('--ink'),c2=css('--l2'),c3=css('--l3'),cW=css('--warn'),cM=css('--mut'),cC=css('--bg');
   const zn=r=>r[3]<=T2?'L2':r[3]<=T1?'L':r[3]>=TH?'H':'M',zc={H:cW,M:cI,L:c2,L2:c3},zs=S.map(zn),nm={H:'과열',M:'보통',L:'저평가',L2:'강한 저평가'},cv={H:'--warn',M:'--mut',L:'--l2',L2:'--l3'};
   const lr=S[S.length-1],zl=zs[zs.length-1];
@@ -605,7 +605,7 @@ function drawZS(){
   zsFetchLive(false);
   const held=zsHeld(),hs=held||[],others=all.filter(k=>!hs.includes(k));let k=localStorage.getItem('zs.sym');if(!all.includes(k))k=hs[0]||all[0];
   const Z=zsObj(k),[T1,T2,TH]=Z.th||[-2,-2.5,2],mi=t=>String(t).replace(/-/g,'−'),zt=v=>mi((+v).toFixed(v%1?1:0)),zf=v=>mi((+v).toFixed(2));
-  const usd=v=>!(v>0)?'-':v>=1000?'$'+Math.round(v).toLocaleString('en-US'):'$'+(+v).toFixed(2),pc=(a,b)=>{const v=(a/b-1)*100;return isFinite(v)?mi((v>0?'+':'')+v.toFixed(1)+'%'):''};
+  const usd=v=>pxFmt(v,pxCur()==='krw'?pxRate(k==='BTC'):0),pc=(a,b)=>{const v=(a/b-1)*100;return isFinite(v)?mi((v>0?'+':'')+v.toFixed(1)+'%'):''};
   const q=QZZ[Z.zone]||QZZ.mid,Lv=zsLive(k),ql=Lv?QZZ[Lv.zone]||QZZ.mid:null,nm=k==='BTC'?'비트코인':k;
   const chip=(s,h)=>`<button class="chip" role="tab" data-k="${s}" aria-selected="${s===k}">${s==='BTC'?'BTC':s}${h?'':''}</button>`;
   const cr=pxCur()==='krw'?pxRate(k==='BTC'):0,uc=v=>pxFmt(v,cr),ref=Lv?Lv.price:Z.price,row=(lb,t,cv,p0)=>{const p1=Lv?Lv.at(t):NaN;return `<tr><td><span class="tag" style="background:var(${cv})">${lb}</span> Z ${zt(t)}</td><td><b>${uc(p0)}</b><br><small>${pc(p0,Z.price)}</small></td><td>${Lv?`<b>${uc(p1)}</b><br><small>${pc(p1,Lv.price)}</small>`:'<small>-</small>'}</td></tr>`};
@@ -648,7 +648,7 @@ window.btcMvrv=()=>D&&D.mvrv;
 function drawBTC(){
   const M=D&&D.mvrv,box=$('p-btc');if(!M||!box)return;zsFetchLive(false);
   const [T1,T2]=M.sell||[2.5,3],zt=v=>(+v).toFixed(v%1?1:0);
-  const z=BZ[M.zone]||BZ.mid,usd=v=>'$'+Math.round(v).toLocaleString('en-US'),pc=(a,b)=>{const v=(a/b-1)*100;return (v>0?'+':'')+v.toFixed(1)+'%'};
+  const z=BZ[M.zone]||BZ.mid,usd=v=>pxFmt(v,pxCur()==='krw'?pxRate(true):0),pc=(a,b)=>{const v=(a/b-1)*100;return (v>0?'+':'')+v.toFixed(1)+'%'};
   const at=(p,t)=>p?`약 <b>${usd(p)}</b>(${pc(p,M.price)})`:'';
   const lines=M.zone==='low'?[`가격 ${usd(M.price)}이 실현가격 ${usd(M.real)}보다 ${Math.abs((M.price/M.real-1)*100).toFixed(1)}% 아래예요. 시장 전체가 평균적으로 손실인 구간이라, 지난 사이클에선 바닥 근처였어요.`,`실현가격 위로 올라가면 Z가 0을 넘어 '보통'으로 바뀌어요. ${M.p1?`1차 매도(Z ${zt(T1)})는 지금 기준 ${at(M.p1)}부터예요.`:''}`]
    :M.zone==='s1'?[`Z ${M.z.toFixed(2)}로 ${zt(T1)} 이상이라 <b>1차 분할 매도</b>를 검토할 구간이에요.`,M.p2?`Z ${zt(T2)}(2차 매도)는 지금 기준 ${at(M.p2)}예요.`:'']
@@ -669,7 +669,7 @@ function drawBTC(){
    <h3 class="note">BTC 가격과 실현가격 · 세로축 로그 눈금${pxCur()==='krw'?' · 원화는 지금 환율로 바꾼 값':''}</h3>
    <div class="chart" id="bpc"><svg id="bps"></svg><div class="tip" id="bpt"></div></div>
    <p class="note">실현가격은 모든 비트코인을 마지막으로 옮겨진 날 가격으로 매긴 평균 매입가예요. 가격이 실현가격 아래로 내려간 만큼 주황으로 칠해요(Z가 0 아래인 것과 같아요). 가격선 색이 그날 구간.</p>
-   <p class="note">매도 기준: 사이클마다 고점 Z가 10.7(2013) → 10.1(2017) → 7.2(2021) → 3.35(2024-12)로 낮아져서, 흔히 쓰는 '7 이상 과열' 대신 1차 ${zt(T1)}, 2차 ${zt(T2)}로 잡았어요. 처음 넘는 날 알림이 가요. 지난 사이클 가격 고점(2025-10 $123.5k)의 Z는 2.49였어요. 과거 패턴일 뿐 다음 사이클도 같다는 보장은 없어요.</p>
+   <p class="note">매도 기준: 사이클마다 고점 Z가 10.7(2013) → 10.1(2017) → 7.2(2021) → 3.35(2024-12)로 낮아져서, 흔히 쓰는 '7 이상 과열' 대신 1차 ${zt(T1)}, 2차 ${zt(T2)}로 잡았어요. 처음 넘는 날 알림이 가요. 지난 사이클 가격 고점(2025-10 ${usd(123500)})의 Z는 2.49였어요. 과거 패턴일 뿐 다음 사이클도 같다는 보장은 없어요.</p>
    <p class="note">Z = (시가총액 − 실현 시가총액) ÷ 그날까지 시가총액의 표준편차. Coin Metrics 무료 공개 API(시가총액·MVRV)로 매일 아침 7시에 직접 계산해요. 실현 시가총액 계산 방식이 조금 달라서 다른 사이트 값과 조금 다를 수 있어요.</p>
    <details><summary class="note">구간이 바뀐 기록</summary><table><tbody>${M.changes.slice().reverse().map(c=>`<tr><td>${c[0]}</td><td>${(BZ[c[1]]||BZ.mid)[0]}</td><td>Z ${(+c[2]).toFixed(2)}</td></tr>`).join('')}</tbody></table></details></section>`;
   perChips($('btcper'),BTC_PER,'btc.per','전체',drawBTC);pxBind(box,drawBTC);
