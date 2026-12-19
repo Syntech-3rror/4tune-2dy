@@ -646,7 +646,7 @@ main>.tab .subnav::before{left:calc(-1*var(--gx));right:calc(-1*var(--gx))}
 #tab-card #ctab h2+.note{margin-top:12px}
 
 /* 전략 화면 현재가 머리(시안 C) */
-.pxh{margin:2px 0 14px}.pxh small{display:block;color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}
+.pxh{margin:2px 0 16px;padding-bottom:14px;border-bottom:1px solid var(--line)}.pxh small{display:block;color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}
 .pxtop{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .curtg{display:inline-flex;background:var(--fill,var(--bg));border-radius:999px;padding:3px;flex:none}
 .curtg button{font:inherit;font-size:14px;font-weight:700;border:0;background:none;color:var(--mut);border-radius:999px;min-width:44px;min-height:34px;cursor:pointer}
@@ -655,7 +655,7 @@ main>.tab .subnav::before{left:calc(-1*var(--gx));right:calc(-1*var(--gx))}
 .pxbig.none{color:var(--mut)}
 .pxrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.pxrow small{display:inline}.pxrow em{font-style:normal;font-weight:700}
 .pxrow em.up{color:var(--up)}.pxrow em.dn{color:var(--dn)}
-.pxs{position:relative;height:96px;margin:10px 6px 2px}
+.pxs{position:relative;height:96px;margin:12px 0 4px;padding-top:0;border-top:1px solid var(--line)}
 .pxbar{position:absolute;left:0;right:0;top:44px;height:8px;border-radius:4px;background:var(--fill,var(--line))}
 .pxt{position:absolute;top:38px;width:2px;height:20px;transform:translateX(-1px)}
 .pxl{position:absolute;font-size:11.5px;line-height:1.25;color:var(--mut);transform:translateX(-50%);text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
