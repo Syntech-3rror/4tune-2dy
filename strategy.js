@@ -280,15 +280,15 @@ function drawQW(){
    <div class="leg"><span><i class="ln" style="background:var(--ink)"></i>대기</span><span><i class="ln" style="background:var(--l2)"></i>매수 구간</span><span><i class="ln" style="background:var(--l3)"></i>강한 매수 구간</span></div>
    <p class="zbadge" id="qwzb"></p>
    <div class="chart" id="qwc"><svg id="qws"></svg><div class="tip" id="qwt"></div></div>
-   <p class="note">120주선과 200주선 사이 주황 띠는 매수 구간, 200주선 아래 보라는 강한 매수 구간이에요. 가격선 색이 그 주 구간. 세로축은 로그 눈금.</p>
+   <p class="note">${pxCur()==='krw'?'가격은 지금 환율로 바꾼 원화예요. ':''}120주선과 200주선 사이 주황 띠는 매수 구간, 200주선 아래 보라는 강한 매수 구간이에요. 가격선 색이 그 주 구간. 세로축은 로그 눈금.</p>
    <details><summary class="note">구간이 바뀐 기록</summary><table><tbody>${Q.changes.slice().reverse().map(c=>`<tr><td>${c[0]}</td><td>${nm[c[1]]}</td><td>$${(+c[2]).toFixed(2)}</td></tr>`).join('')}</tbody></table></details>`;
   perChips($('qwper'),QW_PER,'qw.per','3년',drawQW);pxBind(box,drawQW);
   // 구간 색칠형: 120~200주선 사이 주황 띠(매수), 200주선 아래 보라(강한 매수), 가격선 색 = 그 주 구간
-  const svg=$('qws'),W=svg.clientWidth||340,H=Math.max(240,Math.min(360,W*.6)),m={l:44,r:46,t:10,b:24};svg.setAttribute('height',H);
+  const K=pxK(false),svg=$('qws'),W=svg.clientWidth||340,H=Math.max(240,Math.min(360,W*.6)),m={l:44,r:46,t:10,b:24};svg.setAttribute('height',H);
   const cut=perCut(Q.series[Q.series.length-1][0],QW_PER[perGet('qw.per',QW_PER,'3년')]);
-  const S=Q.series.filter(r=>r[0]>=cut),vals=S.flatMap(r=>[r[1],r[2],r[3]]),lo=Math.min(...vals)*.95,hi=Math.max(...vals)*1.04,L=Math.log;
-  const fy=v=>H-m.b-(L(v)-L(lo))/(L(hi)-L(lo))*(H-m.t-m.b);const ys=[10,20,30,40,50,70,100,150,200].filter(v=>v>=lo&&v<=hi);
-  const fx=axes(svg,W,H,m,S[0][0],S[S.length-1][0],ys.length>5?ys.filter((v,i)=>i%2===0):ys,fy,v=>'$'+v);const xs=S.map(r=>fx(r[0]));
+  const S=Q.series.filter(r=>r[0]>=cut).map(r=>[r[0],r[1]*K,r[2]*K,r[3]*K]),vals=S.flatMap(r=>[r[1],r[2],r[3]]),lo=Math.min(...vals)*.95,hi=Math.max(...vals)*1.04,L=Math.log;
+  const fy=v=>H-m.b-(L(v)-L(lo))/(L(hi)-L(lo))*(H-m.t-m.b);const ys=K>1?pxLogTicks(lo,hi):[10,20,30,40,50,70,100,150,200].filter(v=>v>=lo&&v<=hi);
+  const fx=axes(svg,W,H,m,S[0][0],S[S.length-1][0],ys.length>5?ys.filter((v,i)=>i%2===0):ys,fy,v=>pxAx(v,K));const xs=S.map(r=>fx(r[0]));
   const cI=css('--ink'),c2=css('--l2'),c3=css('--l3'),cM=css('--mut'),bot=H-m.b,Y=f=>S.map(r=>fy(f(r)));
   const zone=r=>r[1]>=r[2]?'A':(r[1]>=r[3]?'B':'C'),zc={A:cI,B:c2,C:c3};
   let gs=areaBetween(xs,Y(r=>Math.max(r[2],r[3])),Y(r=>r[3]),c2,.16)+areaBetween(xs,Y(r=>Math.min(r[2],r[3])),xs.map(()=>bot),c3,.13);
@@ -299,11 +299,11 @@ function drawQW(){
   const lr=S[S.length-1],xe=xs[xs.length-1];
   {const pc=(a,b)=>((a/b-1)*100>0?'+':'')+((a/b-1)*100).toFixed(1)+'%',zl=zone(lr);
    zBadge($('qwzb'),{A:'--mut',B:'--l2',C:'--l3'}[zl],`지금 ${{A:'대기',B:'매수 구간',C:'강한 매수 구간'}[zl]}`,zl==='A'?`120주선 위 ${pc(lr[1],lr[2])}`:zl==='B'?`120주선 아래 ${pc(lr[1],lr[2])} · 200주선 위 ${pc(lr[1],lr[3])}`:`200주선 아래 ${pc(lr[1],lr[3])}`)}
-  gs+=`<circle cx="${xe}" cy="${fy(lr[1])}" r="3.5" fill="${zc[zone(lr)]}"/>`+endLbl([[`$${Math.round(lr[1])}`,fy(lr[1]),zc[zone(lr)],800],['120주',fy(lr[2]),cM],['200주',fy(lr[3]),cM]],xe,bot);
+  gs+=`<circle cx="${xe}" cy="${fy(lr[1])}" r="3.5" fill="${zc[zone(lr)]}"/>`+endLbl([[K>1?pxAx(lr[1],K):`$${Math.round(lr[1])}`,fy(lr[1]),zc[zone(lr)],800],['120주',fy(lr[2]),cM],['200주',fy(lr[3]),cM]],xe,bot);
   svg.insertAdjacentHTML('beforeend',gs);
   const dot=el(svg,'circle',{r:4,stroke:css('--bg'),'stroke-width':1.5,visibility:'hidden'});
   hover($('qwc'),svg,$('qwt'),W,m,xs,i=>{const r=S[i];dot.setAttribute('cx',xs[i]);dot.setAttribute('cy',fy(r[1]));dot.setAttribute('fill',zc[zone(r)]);dot.setAttribute('visibility','visible');
-    return `${r[0]} 주<br>QLD <b>$${r[1].toFixed(2)}</b><br>120주선 <b>$${r[2].toFixed(2)}</b><br>200주선 <b>$${r[3].toFixed(2)}</b><br><b style="color:${zc[zone(r)]}">${{A:'대기',B:'매수 구간',C:'강한 매수 구간'}[zone(r)]}</b>`});
+    return `${r[0]} 주<br>QLD <b>${pxTip(r[1],K)}</b><br>120주선 <b>${pxTip(r[2],K)}</b><br>200주선 <b>${pxTip(r[3],K)}</b><br><b style="color:${zc[zone(r)]}">${{A:'대기',B:'매수 구간',C:'강한 매수 구간'}[zone(r)]}</b>`});
   const h0=$('qwc')._hide;$('qwc')._hide=()=>{h0();dot.setAttribute('visibility','hidden')};
 }
 // ── 구간 색칠형 공통 ──
@@ -483,7 +483,7 @@ function drawQZ(){
    <div class="leg"><span><i class="ln" style="background:var(--warn)"></i>과열</span><span><i class="ln" style="background:var(--ink)"></i>보통</span><span><i class="ln" style="background:var(--l2)"></i>저평가</span><span><i class="ln" style="background:var(--l3)"></i>강한 저평가</span></div>
    <p class="zbadge" id="qzb"></p>
    <div class="chart" id="qzc"><svg id="qzs"></svg><div class="tip" id="qzt"></div></div>
-   <h3 class="note">QQQ 가격과 200일선 · 세로축 로그 눈금</h3>
+   <h3 class="note">QQQ 가격과 200일선 · 세로축 로그 눈금${pxCur()==='krw'?' · 원화는 지금 환율로 바꾼 값':''}</h3>
    <div class="chart" id="qpc"><svg id="qps"></svg><div class="tip" id="qpt"></div></div>
    <p class="note">QLD·TQQQ는 QQQ를 2배·3배로 따라가서 같은 Z로 봐요. 비트코인 MVRV처럼 '보유자 평균 매수가'를 쓸 수 없는 주식에선, 가격이 200일선에서 평소보다 얼마나 멀리 떨어졌는지로 싸고 비싼 정도를 봐요. 가격이 200일선 아래로 내려간 만큼 주황으로 칠하고, 가격선 색이 그날 구간이에요.</p>
    <p class="note">계산: 이격도 = 종가 ÷ 200일선(로그). Z = (오늘 이격도 − 최근 10년 평균) ÷ 최근 10년 표준편차. 지금 10년 평균 이격도는 ${Z.mean>0?'+':''}${Z.mean}%, 표준편차는 ${Z.sd}%p예요. QQQ 상장(1999) 전은 나스닥100 지수를 이어 붙였어요. 매일 아침 7시에 갱신해요.</p>
@@ -519,18 +519,18 @@ function zCharts(S,T1,T2,TH,A,B,LB){
      return `${r[0]}<br>Z <b>${zf(r[3])}</b> · <b style="color:${zc[zs[i]]}">${nm[zs[i]]}</b><br>${LB} <b>${usd(r[1])}</b><br>200일선 <b>${usd(r[2])}</b> (${pc(r[1],r[2])})`});
    const h0=$(A+'c')._hide;$(A+'c')._hide=()=>{h0();dot.setAttribute('visibility','hidden')}}
   // 가격 그래프(로그): 200일선 회색, 가격이 그 아래면 사이를 주황으로, 가격선 색 = 그날 구간
-  {const svg=$(B+'s'),W=svg.clientWidth||340,H=Math.max(200,Math.min(280,W*.5)),m={l:52,r:46,t:10,b:24};svg.setAttribute('height',H);
-   const vals=S.flatMap(r=>[r[1],r[2]]),lo=Math.min(...vals)*.95,hi=Math.max(...vals)*1.05,Lg=Math.log;
+  {const K=pxK(LB==='비트코인'),SP=S.map(r=>[r[0],r[1]*K,r[2]*K,r[3]]),svg=$(B+'s'),W=svg.clientWidth||340,H=Math.max(200,Math.min(280,W*.5)),m={l:52,r:46,t:10,b:24};svg.setAttribute('height',H);
+   const vals=SP.flatMap(r=>[r[1],r[2]]),lo=Math.min(...vals)*.95,hi=Math.max(...vals)*1.05,Lg=Math.log;
    const fy=v=>H-m.b-(Lg(v)-Lg(lo))/(Lg(hi)-Lg(lo))*(H-m.t-m.b);
-   const cand=[];for(let e=0;e<=4;e++)[1,1.5,2,3,5,7].forEach(k=>cand.push(k*Math.pow(10,e)));let ys=cand.filter(v=>v>=lo&&v<=hi);if(ys.length<3)ys=niceTicks(lo,hi,4).filter(v=>v>0);while(ys.length>5)ys=ys.filter((v,i)=>i%2===0);
-   const fx=axes(svg,W,H,m,S[0][0],lr[0],ys,fy,v=>'$'+v);const xs=S.map(r=>fx(r[0])),Y1=S.map(r=>fy(r[1])),Y2=S.map(r=>fy(r[2])),xe=xs[xs.length-1];
+   const ys=pxLogTicks(lo,hi);
+   const fx=axes(svg,W,H,m,S[0][0],lr[0],ys,fy,v=>pxAx(v,K));const xs=S.map(r=>fx(r[0])),Y1=SP.map(r=>fy(r[1])),Y2=SP.map(r=>fy(r[2])),xe=xs[xs.length-1];
    let g=areaBetween(xs,Y2,Y1.map((y,i)=>Math.max(y,Y2[i])),c2,.22);
    g+=`<path d="${pathOf(xs.map((x,i)=>[x,Y2[i]]))}" fill="none" stroke="${cM}" stroke-width="1.4"/>`+segLine(xs,Y1,zs,zc,2.1);
-   g+=`<circle cx="${xe}" cy="${Y1[Y1.length-1]}" r="3.5" fill="${zc[zl]}"/>`+endLbl([[lr[1]>=1e4?'$'+(lr[1]/1e3).toFixed(1)+'k':'$'+Math.round(lr[1]),Y1[Y1.length-1],zc[zl],800],['200일',Y2[Y2.length-1],cM]],xe,H-m.b);
+   g+=`<circle cx="${xe}" cy="${Y1[Y1.length-1]}" r="3.5" fill="${zc[zl]}"/>`+endLbl([[K>1?pxAx(lr[1]*K,K):lr[1]>=1e4?'$'+(lr[1]/1e3).toFixed(1)+'k':'$'+Math.round(lr[1]),Y1[Y1.length-1],zc[zl],800],['200일',Y2[Y2.length-1],cM]],xe,H-m.b);
    svg.insertAdjacentHTML('beforeend',g);
    const dot=el(svg,'circle',{r:4,stroke:cC,'stroke-width':1.5,visibility:'hidden'});
-   hover($(B+'c'),svg,$(B+'t'),W,m,xs,i=>{const r=S[i];dot.setAttribute('cx',xs[i]);dot.setAttribute('cy',Y1[i]);dot.setAttribute('fill',zc[zs[i]]);dot.setAttribute('visibility','visible');
-     return `${r[0]}<br>${LB} <b>${usd(r[1])}</b><br>200일선 <b>${usd(r[2])}</b> (${mi(pc(r[1],r[2]))})<br>Z ${zf(r[3])} · <b style="color:${zc[zs[i]]}">${nm[zs[i]]}</b>`});
+   hover($(B+'c'),svg,$(B+'t'),W,m,xs,i=>{const r=SP[i];dot.setAttribute('cx',xs[i]);dot.setAttribute('cy',Y1[i]);dot.setAttribute('fill',zc[zs[i]]);dot.setAttribute('visibility','visible');
+     return `${r[0]}<br>${LB} <b>${pxTip(r[1],K)}</b><br>200일선 <b>${pxTip(r[2],K)}</b> (${mi(pc(r[1],r[2]))})<br>Z ${zf(r[3])} · <b style="color:${zc[zs[i]]}">${nm[zs[i]]}</b>`});
    const h0=$(B+'c')._hide;$(B+'c')._hide=()=>{h0();dot.setAttribute('visibility','hidden')}}
 }
 
@@ -585,7 +585,7 @@ function pxHero(o){const krw=pxCur()==='krw',r=krw?pxRate(o.btc):0,f=v=>pxFmt(v,
   const vs=o.refs.map(x=>x[0]).concat(P,o.close).filter(v=>v>0),lo=Math.log(Math.min(...vs)*.9),hi=Math.log(Math.max(...vs)*1.08),x=v=>((Math.log(v)-lo)/(hi-lo)*100).toFixed(2)+'%';
   const refs=o.refs.filter(q=>q[0]>0).sort((a,b)=>a[0]-b[0]),near=refs.reduce((b,q)=>!b||Math.abs(Math.log(q[0]/P))<Math.abs(Math.log(b[0]/P))?q:b,null);
   const ticks=refs.map((q,i)=>`<i class="pxt" style="left:${x(q[0])};background:var(${q[2]})"></i><span class="pxl ${i%2?'up':'dn'}" style="left:${x(q[0])}">${q[1]}<br>${f(q[0])}</span>`).join('');
-  return `<div class="pxh"><div class="pxtop"><small>${o.nm} ${o.L?'현재가 · '+o.L.when:o.cd}</small><span class="curtg" role="group" aria-label="통화"><button data-c="usd" aria-pressed="${!krw}">$</button><button data-c="krw" aria-pressed="${krw}">₩</button></span></div>
+  return `<div class="pxh"><div class="pxtop"><small>${o.nm} ${o.L?'현재가 · '+o.L.when:o.cd}</small><button class="curtg" aria-label="${krw?'원화로 보는 중, 누르면 달러로':'달러로 보는 중, 누르면 원화로'}"><span class="${krw?'':'on'}">$</span><span class="${krw?'on':''}">₩</span></button></div>
    <b class="pxbig${o.L?'':' none'}">${f(P)}</b>
    ${krw&&!(r>0)?'<small>환율이 아직 없어서 달러로 보여요.</small>':''}
    <div class="pxrow"><span class="tag" style="background:var(${o.tag[1]})">${o.tag[0]}</span><small>${o.L?`<em class="${P>=o.close?'up':'dn'}">${pxPc(P,o.close)}</em> ${o.cd} ${f(o.close)} 대비 · `:''}${o.zl}</small></div>
@@ -593,7 +593,12 @@ function pxHero(o){const krw=pxCur()==='krw',r=krw?pxRate(o.btc):0,f=v=>pxFmt(v,
    <div class="pxs"><i class="pxbar"></i>${ticks}${o.L?`<i class="pxc" style="left:${x(o.close)}"></i>`:''}<i class="pxd" style="left:${x(P)}"></i></div>
    <small>● ${o.L?'현재가 &nbsp;○ 종가':'종가'}${near?` · ${near[1]} ${f(near[0])}까지 ${pxPc(near[0],P)}`:''}${krw&&r>0?` · 환율 ${Math.round(r).toLocaleString('ko-KR')}원${o.btc?'(업비트)':''}`:''}</small>
    ${o.foot?`<small>${o.foot}</small>`:''}</div>`}
-function pxBind(box,redo){box.querySelectorAll('.curtg button').forEach(b=>b.onclick=()=>{localStorage.setItem('px.cur',b.dataset.c);redo()})}
+// 가격 그래프(로그) 원화 보기: px.cur가 krw면 가격 열에 지금 환율을 곱해 그림(모양은 같고 눈금·표시만 원화). 지난 날짜도 지금 환율로 바꾼 값
+function pxK(btc){if(pxCur()!=='krw')return 1;const r=pxRate(btc);return r>0?r:1}
+const pxAx=(v,k)=>k>1?(v>=1e8?(+(v/1e8).toFixed(v>=1e9?0:1))+'억':v>=1e4?Math.round(v/1e4).toLocaleString('ko-KR')+'만':Math.round(v).toLocaleString('ko-KR')+'원'):(v>=1e4?'$'+Math.round(v/1e3)+'k':'$'+v);
+const pxTip=(v,k)=>k>1?(v>=1e6?Math.round(v/1e4).toLocaleString('ko-KR')+'만원':Math.round(v).toLocaleString('ko-KR')+'원'):(v>=1000?'$'+Math.round(v).toLocaleString('en-US'):'$'+(+v).toFixed(2));
+function pxLogTicks(lo,hi){const c=[];for(let e=-1;e<=10;e++)(hi/lo>300?[1]:[1,1.5,2,3,5,7]).forEach(k=>c.push(+(k*Math.pow(10,e)).toPrecision(3)));let ys=c.filter(v=>v>=lo&&v<=hi);if(ys.length<3)ys=niceTicks(lo,hi,4).filter(v=>v>0);while(ys.length>5)ys=ys.filter((v,i)=>i%2===0);return ys}
+function pxBind(box,redo){box.querySelectorAll('.curtg').forEach(b=>b.onclick=()=>{localStorage.setItem('px.cur',pxCur()==='krw'?'usd':'krw');redo()})}
 const pxWhen=L=>{const t=L.time?new Date(L.time).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';return (zsSess(L)||'')+(t?' · '+t:'')};
 function drawZS(){
   const box=$('p-zs');if(!box||!D)return;const all=zsAll();if(!all.length){box.innerHTML='<h2 class="sph">보유 종목 Z-Score</h2><p class="note">시세 데이터가 아직 없어요.</p>';return}
@@ -623,7 +628,7 @@ function drawZS(){
    <div class="leg"><span><i class="ln" style="background:var(--warn)"></i>과열</span><span><i class="ln" style="background:var(--ink)"></i>보통</span><span><i class="ln" style="background:var(--l2)"></i>저평가</span><span><i class="ln" style="background:var(--l3)"></i>강한 저평가</span></div>
    <p class="zbadge" id="hzb"></p>
    <div class="chart" id="hzc"><svg id="hzs"></svg><div class="tip" id="hzt"></div></div>
-   <h3 class="note">${nm} 가격과 200일선 · 세로축 로그 눈금</h3>
+   <h3 class="note">${nm} 가격과 200일선 · 세로축 로그 눈금${pxCur()==='krw'?' · 원화는 지금 환율로 바꾼 값':''}</h3>
    <div class="chart" id="hpc"><svg id="hps"></svg><div class="tip" id="hpt"></div></div>
    <p class="note">계산은 QQQ Z와 같아요: 이격도 = 종가 ÷ 200일선(로그), Z = (오늘 이격도 − 최근 10년 평균) ÷ 최근 10년 표준편차. ${nm}의 지금 10년 평균 이격도는 ${Z.mean>0?'+':''}${Z.mean}%, 표준편차는 ${Z.sd}%p예요. 그래프는 ${Z.z_from}부터예요.${k==='BTC'?' 비트코인은 주말도 거래해서 10년 = 3,650일로 셌어요. 비트코인 MVRV는 전략의 별도 탭에 있어요.':''}${k==='QQQ'?' QQQ 상장(1999) 전은 나스닥100 지수를 이어 붙였어요.':''}</p>
    <p class="note">−2·−2.5·2 기준은 QQQ(1990~2026)로 정한 거라 이 종목에 딱 맞는지는 따로 확인하지 않았어요. 종목마다 자기 10년 표준편차로 나눠서 레버리지 ETF·개별 주식도 같은 눈금으로 볼 수 있지만, 레버리지·개별 주식은 저평가에 들어간 뒤 반토막이 더 나기도 해요. 과거 패턴일 뿐이에요.</p>
@@ -661,7 +666,7 @@ function drawBTC(){
    <div class="leg"><span><i class="ln" style="background:var(--up)"></i>매도 구간</span><span><i class="ln" style="background:var(--ink)"></i>보통</span><span><i class="ln" style="background:var(--l2)"></i>저평가 구간</span></div>
    <p class="zbadge" id="bzb"></p>
    <div class="chart" id="bzc"><svg id="bzs"></svg><div class="tip" id="bzt"></div></div>
-   <h3 class="note">BTC 가격과 실현가격 · 세로축 로그 눈금</h3>
+   <h3 class="note">BTC 가격과 실현가격 · 세로축 로그 눈금${pxCur()==='krw'?' · 원화는 지금 환율로 바꾼 값':''}</h3>
    <div class="chart" id="bpc"><svg id="bps"></svg><div class="tip" id="bpt"></div></div>
    <p class="note">실현가격은 모든 비트코인을 마지막으로 옮겨진 날 가격으로 매긴 평균 매입가예요. 가격이 실현가격 아래로 내려간 만큼 주황으로 칠해요(Z가 0 아래인 것과 같아요). 가격선 색이 그날 구간.</p>
    <p class="note">매도 기준: 사이클마다 고점 Z가 10.7(2013) → 10.1(2017) → 7.2(2021) → 3.35(2024-12)로 낮아져서, 흔히 쓰는 '7 이상 과열' 대신 1차 ${zt(T1)}, 2차 ${zt(T2)}로 잡았어요. 처음 넘는 날 알림이 가요. 지난 사이클 가격 고점(2025-10 $123.5k)의 Z는 2.49였어요. 과거 패턴일 뿐 다음 사이클도 같다는 보장은 없어요.</p>
@@ -690,19 +695,19 @@ function drawBTC(){
      return `${r[0]}<br>Z <b>${r[3].toFixed(2)}</b> · <b style="color:${zc[zs[i]]}">${nm[zs[i]]}</b><br>BTC <b>${usd(r[1])}</b><br>실현가격 <b>${usd(r[2])}</b>`});
    const h0=$('bzc')._hide;$('bzc')._hide=()=>{h0();dot.setAttribute('visibility','hidden')}}
   // 가격 그래프(로그): 실현가격 회색, 가격이 그 아래면 사이를 주황으로
-  {const svg=$('bps'),W=svg.clientWidth||340,H=Math.max(200,Math.min(280,W*.5)),m={l:52,r:46,t:10,b:24};svg.setAttribute('height',H);
-   const vals=S.flatMap(r=>[r[1],r[2]]),lo=Math.min(...vals)*.9,hi=Math.max(...vals)*1.1,L=Math.log;
+  {const K=pxK(true),SP=S.map(r=>[r[0],r[1]*K,r[2]*K,r[3]]),svg=$('bps'),W=svg.clientWidth||340,H=Math.max(200,Math.min(280,W*.5)),m={l:52,r:46,t:10,b:24};svg.setAttribute('height',H);
+   const vals=SP.flatMap(r=>[r[1],r[2]]),lo=Math.min(...vals)*.9,hi=Math.max(...vals)*1.1,L=Math.log;
    const fy=v=>H-m.b-(L(v)-L(lo))/(L(hi)-L(lo))*(H-m.t-m.b);
-   const cand=[];for(let e=-1;e<=6;e++)[1,2,5].forEach(k=>cand.push(k*Math.pow(10,e)));let ys=cand.filter(v=>v>=lo&&v<=hi);if(ys.length<2){ys=[];for(let e=-1;e<=6;e++)[1,1.5,2,3,5,7].forEach(k=>{const v=k*Math.pow(10,e);if(v>=lo&&v<=hi)ys.push(v)})}if(ys.length>5)ys=ys.filter(v=>/^1/.test(String(v)));while(ys.length>5)ys=ys.filter((v,i)=>i%2===0);
-   const kf=v=>v>=1e3?'$'+(+(v/1e3).toFixed(v>=1e4?0:1))+'k':'$'+v;
-   const fx=axes(svg,W,H,m,S[0][0],lr[0],ys,fy,kf);const xs=S.map(r=>fx(r[0])),Y1=S.map(r=>fy(r[1])),Y2=S.map(r=>fy(r[2])),xe=xs[xs.length-1];
+   let ys;if(K>1)ys=pxLogTicks(lo,hi);else{const cand=[];for(let e=-1;e<=6;e++)[1,2,5].forEach(k=>cand.push(k*Math.pow(10,e)));ys=cand.filter(v=>v>=lo&&v<=hi);if(ys.length<2){ys=[];for(let e=-1;e<=6;e++)[1,1.5,2,3,5,7].forEach(k=>{const v=k*Math.pow(10,e);if(v>=lo&&v<=hi)ys.push(v)})}if(ys.length>5)ys=ys.filter(v=>/^1/.test(String(v)));while(ys.length>5)ys=ys.filter((v,i)=>i%2===0);}
+   const kf=v=>K>1?pxAx(v,K):v>=1e3?'$'+(+(v/1e3).toFixed(v>=1e4?0:1))+'k':'$'+v;
+   const fx=axes(svg,W,H,m,S[0][0],lr[0],ys,fy,kf);const xs=S.map(r=>fx(r[0])),Y1=SP.map(r=>fy(r[1])),Y2=SP.map(r=>fy(r[2])),xe=xs[xs.length-1];
    let g=areaBetween(xs,Y2,Y1.map((y,i)=>Math.max(y,Y2[i])),c2,.25);
    g+=`<path d="${pathOf(xs.map((x,i)=>[x,Y2[i]]))}" fill="none" stroke="${cM}" stroke-width="1.4"/>`+segLine(xs,Y1,zs,zc,2.2);
-   g+=`<circle cx="${xe}" cy="${Y1[Y1.length-1]}" r="3.5" fill="${zc[zl]}"/>`+endLbl([[kf(lr[1]),Y1[Y1.length-1],zc[zl],800],['실현',Y2[Y2.length-1],cM]],xe,H-m.b);
+   g+=`<circle cx="${xe}" cy="${Y1[Y1.length-1]}" r="3.5" fill="${zc[zl]}"/>`+endLbl([[kf(lr[1]*K),Y1[Y1.length-1],zc[zl],800],['실현',Y2[Y2.length-1],cM]],xe,H-m.b);
    svg.insertAdjacentHTML('beforeend',g);
    const dot=el(svg,'circle',{r:4,stroke:cC,'stroke-width':1.5,visibility:'hidden'});
-   hover($('bpc'),svg,$('bpt'),W,m,xs,i=>{const r=S[i];dot.setAttribute('cx',xs[i]);dot.setAttribute('cy',Y1[i]);dot.setAttribute('fill',zc[zs[i]]);dot.setAttribute('visibility','visible');
-     return `${r[0]}<br>BTC <b>${usd(r[1])}</b><br>실현가격 <b>${usd(r[2])}</b> (${pc(r[1],r[2])})<br>Z ${r[3].toFixed(2)} · <b style="color:${zc[zs[i]]}">${nm[zs[i]]}</b>`});
+   hover($('bpc'),svg,$('bpt'),W,m,xs,i=>{const r=SP[i];dot.setAttribute('cx',xs[i]);dot.setAttribute('cy',Y1[i]);dot.setAttribute('fill',zc[zs[i]]);dot.setAttribute('visibility','visible');
+     return `${r[0]}<br>BTC <b>${pxTip(r[1],K)}</b><br>실현가격 <b>${pxTip(r[2],K)}</b> (${pc(r[1],r[2])})<br>Z ${r[3].toFixed(2)} · <b style="color:${zc[zs[i]]}">${nm[zs[i]]}</b>`});
    const h0=$('bpc')._hide;$('bpc')._hide=()=>{h0();dot.setAttribute('visibility','hidden')}}
 }
 

@@ -648,9 +648,10 @@ main>.tab .subnav::before{left:calc(-1*var(--gx));right:calc(-1*var(--gx))}
 /* 전략 화면 현재가 머리(시안 C) */
 .pxh{margin:2px 0 16px;padding-bottom:14px;border-bottom:1px solid var(--line)}.pxh small{display:block;color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}
 .pxtop{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.curtg{display:inline-flex;background:var(--fill,var(--bg));border-radius:999px;padding:3px;flex:none}
-.curtg button{font:inherit;font-size:14px;font-weight:700;border:0;background:none;color:var(--mut);border-radius:999px;min-width:44px;min-height:34px;cursor:pointer}
-.curtg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.curtg{display:inline-flex;align-items:center;background:var(--fill,var(--bg));border:0;border-radius:999px;padding:3px;flex:none;font:inherit;cursor:pointer;min-height:44px}
+.curtg span{font-size:14px;font-weight:700;color:var(--mut);border-radius:999px;min-width:40px;padding:6px 0;text-align:center}
+.curtg span.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.curtg:focus-visible{outline:2px solid var(--q);outline-offset:2px}
 .pxbig{display:block;font-size:clamp(36px,10vw,46px);font-weight:800;letter-spacing:-.03em;line-height:1.12;margin:2px 0 4px;font-variant-numeric:tabular-nums}
 .pxbig.none{color:var(--mut)}
 .pxrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.pxrow small{display:inline}.pxrow em{font-style:normal;font-weight:700}
